@@ -16,7 +16,8 @@ if [ ! -d gcc ]; then
   (cd gcc && git sparse-checkout set gcc/testsuite/gcc.c-torture/execute)
 fi
 if [ ! -d llvm-project ]; then
-  git clone -q --depth 1 --filter=blob:none --sparse https://github.com/llvm/llvm-project.git llvm-project
+  # the libc++ tests of the release the sysroot's libc++ comes from (wasi-sdk 35: LLVM 23.1.6)
+  git clone -q --depth 1 --filter=blob:none --sparse --branch "${LIBCXX_TESTS_TAG:-llvmorg-23.1.6}" https://github.com/llvm/llvm-project.git llvm-project
   (cd llvm-project && git sparse-checkout set libcxx/test)
 fi
 echo "suites are in $DEST"
