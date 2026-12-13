@@ -20,7 +20,8 @@ A browser C/C++ playground (clang and lld as WebAssembly, Monaco, many targets, 
 
 ## NOT tested anywhere yet
 - A physical Mac, macOS versions other than 15, SDL3 windows and the GPU on macOS.
-- Windows ARM64, real Windows, BSDs, real ARM/RISC-V boards, real DOS hardware/MS-DOS, Firefox and Safari.
+- Real Windows (a run on the owner's PC with `tests/windows_bundle` is under way), Windows ARM64 on real hardware, BSDs, real ARM/RISC-V boards,
+  real DOS hardware/MS-DOS, Firefox and Safari. Windows ARM64 under QEMU: the owner reports that SDL3 and the default sample ran fine there.
 - Darling cannot run in the cloud container (the kernel has no module support, so no darling-mach); do not spend time on it.
 
 ## Running `.github/workflows/macos.yml` again (done once, see above)
@@ -30,7 +31,10 @@ A browser C/C++ playground (clang and lld as WebAssembly, Monaco, many targets, 
 3. Download the artifacts `macos-logs-macos-15` and `macos-logs-macos-15-intel` (self_test_native.log, self_test_playground.log, c_torture_O2.log, c_torture_O0.log).
 4. Read them: any `FAIL NEW` in a c-torture log, any `FAIL` line in the self-test logs, and whether the playground-built arm64 and x86-64 programs ran.
    Explanations for known failures are in `tests/wasi/c_torture_notes.json` and `c_torture_target_notes.json`; add notes for new ones.
-Next, Windows if wanted: `node tests/run_c_torture_here.js` with clang or MinGW gcc, and run `win_c_test.exe` from the sample.
+Next, Windows: `node tests/windows_bundle/make_bundle.js <work dir>` builds the Windows self-test (x64 and ARM64) and c-torture at -O2 and -O0
+for windows-x86_64 with the page's code and zips them with `run.cmd`/`run.ps1`. Nothing has to be installed on the PC: extract, double-click
+`run.cmd`, send back `results-<date>.txt`, which compares every program with its Wine result. (`node tests/run_c_torture_here.js` with clang or
+MinGW gcc on the PC tests that compiler instead of the playground.)
 
 ## Rules the owner set (keep following them)
 - Do not send or push the upstream proposal for the APE-DOS magic.
