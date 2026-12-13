@@ -26,7 +26,9 @@ with zipfile.ZipFile(out, 'w', zipfile.ZIP_DEFLATED, compresslevel=6) as z:
     if loader:
         add_file(z, loader, top + 'WebView2Loader.dll', 0o644)
     readme = open(os.path.join(here, '..', 'native', f'README-package-{app}.txt')).read()
-    z.writestr(top + 'README.txt', readme.replace('\n', '\r\n') if windows else readme)
+    zi = zipfile.ZipInfo(top + 'README.txt', date_time=zipfile.ZipInfo.from_file(program).date_time)
+    zi.external_attr, zi.compress_type = (0o100644 << 16), zipfile.ZIP_DEFLATED
+    z.writestr(zi, readme.replace('\n', '\r\n') if windows else readme)
     for root, dirs, files in os.walk(site):
         dirs[:] = sorted(d for d in dirs if d not in skip_dirs)
         for f in sorted(files):
