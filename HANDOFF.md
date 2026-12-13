@@ -11,19 +11,26 @@ A browser C/C++ playground (clang and lld as WebAssembly, Monaco, many targets, 
 - Wine 9 ran: Windows x86-64 programs, the Windows self-test (150 checks), c-torture (1611/1702 at -O2), and the c-torture runner as a Windows program
   (Windows Node + clang.exe under Wine). Wine 9 aborts in a very large environment, so start it with `env -i HOME=... PATH=... WINEPREFIX=...`.
 
-## NOT tested anywhere yet (no Mac or real Windows was available)
-- Real macOS (Intel and Apple silicon): the Mach-O programs the page builds, the POSIX self-test, c-torture with Apple clang.
+## Done and tested on GitHub's macOS runners (2026-12-13; virtual machines on Apple hardware, not physical Macs)
+- macOS 15.8.3, Apple clang 17.0.0 (Xcode 16.4), on `macos-15` (Apple silicon) and `macos-15-intel`. Results and reasons are in the README
+  ("macOS on GitHub") and `tests/wasi/c_torture_target_notes.json`.
+- POSIX self-test: 202/202 built by Apple clang, and 202/202 for the programs the page built (arm64 natively, x86-64 under Rosetta and natively on Intel).
+- c-torture with Apple clang: no unexplained failures left; alias-2 and alias-3 fail on both (Mach-O has no aliases), alloca-1 and pr92904 on Apple
+  silicon (clang's Apple arm64 target). These four now have target notes, so the next run should exit 0.
+
+## NOT tested anywhere yet
+- A physical Mac, macOS versions other than 15, SDL3 windows and the GPU on macOS.
 - Windows ARM64, real Windows, BSDs, real ARM/RISC-V boards, real DOS hardware/MS-DOS, Firefox and Safari.
 - Darling cannot run in the cloud container (the kernel has no module support, so no darling-mach); do not spend time on it.
 
-## The next step: run `.github/workflows/macos.yml` on GitHub's macOS runners
-1. Push this tree to the GitHub repository (it is about 150 MB; no file is over 100 MB). The workflow has `workflow_dispatch`, so it only appears in the
-   Actions tab once it is on the default branch.
+## Running `.github/workflows/macos.yml` again (done once, see above)
+1. The tree is on GitHub (EdHeller/testing); its default branch is `claude/stoic-hamilton-0hgccp`, which has the workflow. The workflow has
+   `workflow_dispatch`, so it only appears in the Actions tab on the default branch.
 2. Actions -> "macOS" -> Run workflow. It runs on `macos-15` (Apple silicon) and `macos-15-intel` (check the runner names are still valid).
 3. Download the artifacts `macos-logs-macos-15` and `macos-logs-macos-15-intel` (self_test_native.log, self_test_playground.log, c_torture_O2.log, c_torture_O0.log).
 4. Read them: any `FAIL NEW` in a c-torture log, any `FAIL` line in the self-test logs, and whether the playground-built arm64 and x86-64 programs ran.
    Explanations for known failures are in `tests/wasi/c_torture_notes.json` and `c_torture_target_notes.json`; add notes for new ones.
-Do the same on Windows if wanted: `node tests/run_c_torture_here.js` with clang or MinGW gcc, and run `win_c_test.exe` from the sample.
+Next, Windows if wanted: `node tests/run_c_torture_here.js` with clang or MinGW gcc, and run `win_c_test.exe` from the sample.
 
 ## Rules the owner set (keep following them)
 - Do not send or push the upstream proposal for the APE-DOS magic.
