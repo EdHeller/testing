@@ -90,9 +90,12 @@ on the target is a target-specific failure. `c_torture_target_notes.json` explai
 | Linux ARM 32-bit (musl, static; QEMU) | 1614 / 1702 | 1626 / 1702 | the same three, and `frame-address` at `-O2` |
 | Linux RISC-V 64 (musl, static; QEMU) | 1617 / 1702 | 1625 / 1702 | `991014-1` |
 | DOS (DJGPP; run in DOSBox-X) | 1611 / 1702 | 1622 / 1702 | `loop-2f`, `loop-2g` (no `mmap`), `pr105613`, `pr84748`, `pr93213` (`__int128` does not exist on 32-bit x86), `pr28982b` (default stack), `pr41463` (`size_t`), `pr78622` (printf `%hhd`); at `-O2` also `20010122-1` (needs frame pointers) |
-| Windows x86-64 (MinGW; run with Wine 9) | 1611 / 1702 | 1618 / 1702 | `loop-2f`, `loop-2g` (no `sys/mman.h`), `pr78622` (msvcrt printf has no `hh`), `comp-goto-1`, `pr36339` (`long` is 32 bits on Windows and the test keeps a pointer in it) |
+| Windows x86-64 (MinGW; run with Wine 9) | 1611 / 1702 | 1618 / 1702 | `loop-2f`, `loop-2g` (no `sys/mman.h`), `pr78622` (Wine's printf has no `hh`; passes on real Windows), `comp-goto-1`, `pr36339` (`long` is 32 bits on Windows and the test keeps a pointer in it) |
 
-Wine 9 aborts (`free(): invalid pointer`) when it starts in a very large environment, so the harness and `pg_main_test.js` give it a small one (HOME, PATH, WINEPREFIX). Windows ARM64 and macOS cannot be run here.
+Wine 9 aborts (`free(): invalid pointer`) when it starts in a very large environment, so the harness and `pg_main_test.js` give it a small one (HOME, PATH, WINEPREFIX). Windows ARM64 and macOS cannot be run here (macOS: see "macOS on GitHub" in the top README).
+
+Real Windows (2026-12-13; Windows 11 Home 10.0.26300, x64, Intel Core Ultra 9 275HX; `tests/windows_bundle`, the same programs as the Wine run): 1610 of 1635 programs pass at `-O2` and 1618 of 1634 at `-O0`. Every failure is one Wine has too, with Windows' own exit codes (`abort` is `0xC0000409`), except: `pr78622` passes (Wine's printf lacks `hh`, the UCRT has it), and at `-O2` Microsoft Defender would not start the `builtin-prefetch-1` program ("contains a virus or potentially unwanted software"), a false positive on this small unsigned test program; its `-O0` build ran and passed. The Windows self-test passes 150 of 150 there.
+
 
 The remaining failures are not about the target: they fail on WASI too (GCC extensions clang does not have, tests that need GCC's optimizer, and so on); 80 tests fail on WASI and on all six of the others at `-O2`.
 The same tests pass at `-O0` and fail at `-O2` on 12 (x86-64), 10 (ARM64), 11 (i386), 13 (ARM), 9 (RISC-V) and 12 (DOS) programs; they are all explained in the notes. `-O3` (and `-Os` on x86-64) on Linux x86-64, ARM64, i386, ARM and RISC-V 64 give exactly the `-O2` results (there is no WASI baseline at `-O3`: the script says so and you compare with the `-O2` baseline of the target).

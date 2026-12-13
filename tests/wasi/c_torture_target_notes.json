@@ -39,7 +39,7 @@
  },
  "pr78622.c": {
   "dos-i386": "DJGPP's printf ignores the C99 hh modifier: %hhd of 4105 prints 4105, not 9 (the test needs a C99 runtime)",
-  "windows-x86_64": "the Windows C runtime (msvcrt) printf has no C99 hh modifier: %hhd of 4105 prints 4105, not 9"
+  "windows-x86_64": "fails under Wine 9 only: its printf ignores the C99 hh modifier (%hhd of 4105 prints 4105, not 9). The programs use the UCRT (api-ms-win-crt-*.dll), whose printf has hh: the test passes on real Windows 11 (x64, at -O2 and -O0)"
  },
  "20010122-1.c": {
   "dos-i386": "requires frame pointers (the test's own dg-skip-if for -fomit-frame-pointer): clang omits them at -O2 here; passes at -O0",

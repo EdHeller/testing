@@ -18,9 +18,15 @@ A browser C/C++ playground (clang and lld as WebAssembly, Monaco, many targets, 
 - c-torture with Apple clang: no unexplained failures left; alias-2 and alias-3 fail on both (Mach-O has no aliases), alloca-1 and pr92904 on Apple
   silicon (clang's Apple arm64 target). These four now have target notes, so the next run should exit 0.
 
+## Done and tested on a real Windows PC (2026-12-13, the owner's: Windows 11 Home 10.0.26300, x64)
+- With `tests/windows_bundle` (the page's own builds, nothing installed): the Windows self-test 150/150; c-torture 1610/1635 programs at -O2 and
+  1618/1634 at -O0, every failure one that Wine has too, except `pr78622`, which passes (the note blaming the C runtime was wrong: it is Wine's
+  printf). Defender refused to start the -O2 `builtin-prefetch-1` program as malware (a false positive; its -O0 build passed). Details in
+  `tests/wasi/README.md`. Programs built for Windows can be flagged by Defender like this; signing them is not done.
+
 ## NOT tested anywhere yet
 - A physical Mac, macOS versions other than 15, SDL3 windows and the GPU on macOS.
-- Real Windows (a run on the owner's PC with `tests/windows_bundle` is under way), Windows ARM64 on real hardware, BSDs, real ARM/RISC-V boards,
+- Windows ARM64 on real hardware, SDL3 programs on real Windows, Windows 10, BSDs, real ARM/RISC-V boards,
   real DOS hardware/MS-DOS, Firefox and Safari. Windows ARM64 under QEMU: the owner reports that SDL3 and the default sample ran fine there.
 - Darling cannot run in the cloud container (the kernel has no module support, so no darling-mach); do not spend time on it.
 
