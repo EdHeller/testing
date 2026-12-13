@@ -29,6 +29,7 @@ A browser C/C++ playground (clang and lld as WebAssembly, Monaco, many targets, 
   administrators or in Developer Mode), and the `readlink`, directory count and clean-up checks that depend on it; `chmod 0600` (no Unix
   permission bits); `execl("/bin/sh")` (there is no /bin/sh; `system` and `popen` pass, they use Cosmopolitan's built-in shell).
   The exit code shows as 256: Cosmopolitan reports exit status 1 to Windows shifted left by 8.
+- Cosmopolitan hello and the `_Thread_local` test (main thread and a second thread) give the right output on Windows 11.
 
 ## Done and tested on the BSDs (2026-12-13; FreeBSD 15.2 and NetBSD 11.1, x86-64 virtual machines under QEMU without KVM)
 - Cosmopolitan x86-64 and fat programs: hello, threads with `_Thread_local`, the POSIX self-test 186/186, c-torture at -O2 with the same 21
