@@ -21,7 +21,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Tools
-        run: brew install llvm ninja
+        run: brew install llvm ninja coreutils gnu-tar   # (the script uses GNU realpath -m and tar --sort)
       - name: SDL
         run: |
           git clone -q https://github.com/libsdl-org/SDL sdl
@@ -30,7 +30,7 @@ jobs:
       - name: Build
         run: |
           llvm=$(brew --prefix llvm)/bin
-          PATH=$llvm:$PATH LLVM_SUFFIX= CLANG=$llvm/clang LLVM_STRIP=$llvm/llvm-strip \
+          PATH=$(brew --prefix coreutils)/libexec/gnubin:$(brew --prefix gnu-tar)/libexec/gnubin:$llvm:$PATH LLVM_SUFFIX= CLANG=$llvm/clang LLVM_STRIP=$llvm/llvm-strip \
             bash build/make_sdl3_macos_cocoa.sh sdl "$(xcrun --show-sdk-path)" work out
           xcrun --show-sdk-version | sed 's/^/macOS SDK used for the build (not packed): /' | tee -a sdl-commit.txt
           "$llvm/clang" --version | head -1 | tee -a sdl-commit.txt
