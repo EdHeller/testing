@@ -16,6 +16,9 @@ def rewrite(tar, replace, add=()):
         members = [(m, t.extractfile(m).read() if m.isfile() else None) for m in t.getmembers()]
     names = {m.name for m, _ in members}
     with tarfile.open(path + '.new', 'w', format=tarfile.GNU_FORMAT) as t:
+        # every parent directory gets its own entry (the page's untar makes a directory only from an entry)
+        for d in sorted({'/'.join(n.split('/')[:i]) for n in names for i in range(1, n.rstrip('/').count('/') + 1)} - {n.rstrip('/') for n in names}):
+            di = tarfile.TarInfo(d); di.type = tarfile.DIRTYPE; di.mode = 0o755; t.addfile(di); names.add(d)
         for m, data in members:
             if m.name in replace:
                 data = open(replace[m.name], 'rb').read(); m.size = len(data); m.mode = 0o755

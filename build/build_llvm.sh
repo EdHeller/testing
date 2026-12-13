@@ -13,9 +13,16 @@
 # Needs a host compiler + cmake + ninja, to build llvm-tblgen etc. natively first.
 #
 # LLVM upstream does not support WASI as a host. The patch in build/llvm-wasi.patch
-# (derived from https://github.com/YoWASP/llvm-project, rebased to LLVM 23.1.5)
+# (derived from https://github.com/YoWASP/llvm-project, rebased to LLVM 23.1.5; applies unchanged to 23.1.7)
 # must be applied to the llvm-project checkout first:
 #   git -C <llvm-project> apply build/llvm-wasi.patch
+#
+# The sysroot's C++ libraries come from wasi-sdk, so clang must emit the exception handling calls those libraries
+# provide. wasi-sdk 35 builds its LLVM 23.1.6 with two patches (a new Wasm EH personality ABI, PRs 209282 and 222747,
+# and the wasm32-webp2 target); its libunwind and libc++abi only work with code built that way, so apply them too:
+#   git -C <llvm-project> apply build/wasi-sdk-35/llvm-toolchain-pr-209282-and-pr-222747.patch build/wasi-sdk-35/llvm-toolchain-webp2.patch
+# (copied from https://github.com/WebAssembly/wasi-sdk/tree/wasi-sdk-35/src, Apache-2.0 WITH LLVM-exception, see build/wasi-sdk-35/LICENSE).
+# Without them, C++ with exceptions fails to link: undefined symbol _Unwind_CallPersonality.
 set -euo pipefail
 
 SDK=$(realpath "$1")
@@ -60,4 +67,4 @@ cmake -G Ninja -S "$SRC/llvm" -B "$WORK/wasm" \
   -DLLD_BUILD_TOOLS=ON -DLLD_WASM_ONLY=$([ -n "${LLD_WASM_ONLY:-}" ] && echo ON || echo OFF)
 
 ninja -C "$WORK/wasm" -j"$JOBS" clang lld clang-format ${EXTRA_TARGETS:-}
-echo "clang: $WORK/wasm/bin/clang.wasm   lld: $WORK/wasm/bin/lld.wasm   clang-format: $WORK/wasm/bin/clang-format"
+echo "clang: $WORK/wasm/bin/clang   lld: $WORK/wasm/bin/lld   clang-format: $WORK/wasm/bin/clang-format   (wasm files; the site ships them xz -9e -T0 --check=crc32 as clang.xz, lld.xz, ...)"

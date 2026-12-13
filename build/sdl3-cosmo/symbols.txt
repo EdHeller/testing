@@ -98,6 +98,8 @@ SDL_CreateGPUSampler
 SDL_CreateGPUShader
 SDL_CreateGPUTexture
 SDL_CreateGPUTransferBuffer
+SDL_CreateGPUXRSession
+SDL_CreateGPUXRSwapchain
 SDL_CreateHapticEffect
 SDL_CreateMutex
 SDL_CreatePalette
@@ -123,6 +125,7 @@ SDL_CreateThreadWithPropertiesRuntime
 SDL_CreateTray
 SDL_CreateTrayMenu
 SDL_CreateTraySubmenu
+SDL_CreateTrayWithProperties
 SDL_CreateWindow
 SDL_CreateWindowAndRenderer
 SDL_CreateWindowWithProperties
@@ -139,6 +142,7 @@ SDL_DestroyCursor
 SDL_DestroyEnvironment
 SDL_DestroyGPUDevice
 SDL_DestroyGPURenderState
+SDL_DestroyGPUXRSwapchain
 SDL_DestroyHapticEffect
 SDL_DestroyMutex
 SDL_DestroyPalette
@@ -170,6 +174,7 @@ SDL_EGL_GetProcAddress
 SDL_EGL_GetWindowSurface
 SDL_EGL_SetAttributeCallbacks
 SDL_EnableScreenSaver
+SDL_EncodeURL
 SDL_EndGPUComputePass
 SDL_EndGPUCopyPass
 SDL_EndGPURenderPass
@@ -189,8 +194,10 @@ SDL_FlushEvents
 SDL_FlushIO
 SDL_FlushRenderer
 SDL_GDKResumeGPU
+SDL_GDKResumeRenderer
 SDL_GDKSuspendComplete
 SDL_GDKSuspendGPU
+SDL_GDKSuspendRenderer
 SDL_GL_CreateContext
 SDL_GL_DestroyContext
 SDL_GL_ExtensionSupported
@@ -216,6 +223,7 @@ SDL_GamepadConnected
 SDL_GamepadEventsEnabled
 SDL_GamepadHasAxis
 SDL_GamepadHasButton
+SDL_GamepadHasCapSense
 SDL_GamepadHasSensor
 SDL_GamepadSensorEnabled
 SDL_GenerateMipmapsForGPUTexture
@@ -238,6 +246,7 @@ SDL_GetAudioDeviceChannelMap
 SDL_GetAudioDeviceFormat
 SDL_GetAudioDeviceGain
 SDL_GetAudioDeviceName
+SDL_GetAudioDeviceProperties
 SDL_GetAudioDriver
 SDL_GetAudioFormatName
 SDL_GetAudioPlaybackDevices
@@ -255,6 +264,7 @@ SDL_GetAudioStreamQueued
 SDL_GetBasePath
 SDL_GetBooleanProperty
 SDL_GetCPUCacheLineSize
+SDL_GetCachePath
 SDL_GetCameraDriver
 SDL_GetCameraFormat
 SDL_GetCameraID
@@ -275,6 +285,7 @@ SDL_GetCurrentDisplayMode
 SDL_GetCurrentDisplayOrientation
 SDL_GetCurrentRenderOutputSize
 SDL_GetCurrentThreadID
+SDL_GetCurrentThreadName
 SDL_GetCurrentTime
 SDL_GetCurrentVideoDriver
 SDL_GetCursor
@@ -288,6 +299,8 @@ SDL_GetDefaultCursor
 SDL_GetDefaultLogOutputFunction
 SDL_GetDefaultTextureScaleMode
 SDL_GetDesktopDisplayMode
+SDL_GetDeviceFormFactor
+SDL_GetDeviceFormFactorName
 SDL_GetDirect3D9AdapterIndex
 SDL_GetDisplayBounds
 SDL_GetDisplayContentScale
@@ -315,6 +328,7 @@ SDL_GetGPURendererDevice
 SDL_GetGPUShaderFormats
 SDL_GetGPUSwapchainTextureFormat
 SDL_GetGPUTextureFormatFromPixelFormat
+SDL_GetGPUXRSwapchainFormats
 SDL_GetGamepadAppleSFSymbolsNameForAxis
 SDL_GetGamepadAppleSFSymbolsNameForButton
 SDL_GetGamepadAxis
@@ -324,6 +338,7 @@ SDL_GetGamepadButton
 SDL_GetGamepadButtonFromString
 SDL_GetGamepadButtonLabel
 SDL_GetGamepadButtonLabelForType
+SDL_GetGamepadCapSense
 SDL_GetGamepadConnectionState
 SDL_GetGamepadFirmwareVersion
 SDL_GetGamepadFromID
@@ -401,6 +416,8 @@ SDL_GetJoystickProductForID
 SDL_GetJoystickProductVersion
 SDL_GetJoystickProductVersionForID
 SDL_GetJoystickProperties
+SDL_GetJoystickSensorData
+SDL_GetJoystickSensorDataRate
 SDL_GetJoystickSerial
 SDL_GetJoystickType
 SDL_GetJoystickTypeForID
@@ -438,9 +455,12 @@ SDL_GetNumJoystickBalls
 SDL_GetNumJoystickButtons
 SDL_GetNumJoystickHats
 SDL_GetNumLogicalCPUCores
+SDL_GetNumProperties
 SDL_GetNumRenderDrivers
 SDL_GetNumVideoDrivers
 SDL_GetNumberProperty
+SDL_GetOpenHarmonyInternalStoragePath
+SDL_GetOpenHarmonySDKVersion
 SDL_GetOriginalMemoryFunctions
 SDL_GetPathInfo
 SDL_GetPenDeviceType
@@ -475,11 +495,13 @@ SDL_GetRectUnion
 SDL_GetRectUnionFloat
 SDL_GetRelativeMouseState
 SDL_GetRenderClipRect
+SDL_GetRenderClipRectFloat
 SDL_GetRenderColorScale
 SDL_GetRenderDrawBlendMode
 SDL_GetRenderDrawColor
 SDL_GetRenderDrawColorFloat
 SDL_GetRenderDriver
+SDL_GetRenderHDRHeadroom
 SDL_GetRenderLogicalPresentation
 SDL_GetRenderLogicalPresentationRect
 SDL_GetRenderMetalCommandEncoder
@@ -491,6 +513,7 @@ SDL_GetRenderTarget
 SDL_GetRenderTextureAddressMode
 SDL_GetRenderVSync
 SDL_GetRenderViewport
+SDL_GetRenderViewportFloat
 SDL_GetRenderWindow
 SDL_GetRenderer
 SDL_GetRendererFromTexture
@@ -556,10 +579,12 @@ SDL_GetTrayEntryChecked
 SDL_GetTrayEntryEnabled
 SDL_GetTrayEntryLabel
 SDL_GetTrayEntryParent
+SDL_GetTrayIconRect
 SDL_GetTrayMenu
 SDL_GetTrayMenuParentEntry
 SDL_GetTrayMenuParentTray
 SDL_GetTraySubmenu
+SDL_GetTrayVisible
 SDL_GetUserFolder
 SDL_GetVersion
 SDL_GetVideoDriver
@@ -623,6 +648,7 @@ SDL_HasSSE2
 SDL_HasSSE3
 SDL_HasSSE41
 SDL_HasSSE42
+SDL_HasSVE2
 SDL_HasScreenKeyboardSupport
 SDL_HideCursor
 SDL_HideWindow
@@ -642,14 +668,19 @@ SDL_IsAudioDevicePlayback
 SDL_IsChromebook
 SDL_IsDeXMode
 SDL_IsGamepad
+SDL_IsGooglePlayOnPC
 SDL_IsJoystickHaptic
 SDL_IsJoystickVirtual
 SDL_IsMainThread
 SDL_IsMouseHaptic
+SDL_IsPhone
 SDL_IsTV
 SDL_IsTablet
+SDL_IsUbuntuTouch
 SDL_JoystickConnected
 SDL_JoystickEventsEnabled
+SDL_JoystickHasSensor
+SDL_JoystickSensorEnabled
 SDL_KillProcess
 SDL_LoadBMP
 SDL_LoadBMP_IO
@@ -657,11 +688,15 @@ SDL_LoadFile
 SDL_LoadFileAsync
 SDL_LoadFile_IO
 SDL_LoadFunction
+SDL_LoadJPG
+SDL_LoadJPG_IO
 SDL_LoadObject
 SDL_LoadPNG
 SDL_LoadPNG_IO
 SDL_LoadSurface
 SDL_LoadSurface_IO
+SDL_LoadTexture
+SDL_LoadTexture_IO
 SDL_LoadWAV
 SDL_LoadWAV_IO
 SDL_LockAudioStream
@@ -719,6 +754,9 @@ SDL_OpenStorage
 SDL_OpenTitleStorage
 SDL_OpenURL
 SDL_OpenUserStorage
+SDL_OpenXR_GetXrGetInstanceProcAddr
+SDL_OpenXR_LoadLibrary
+SDL_OpenXR_UnloadLibrary
 SDL_OutOfMemory
 SDL_PauseAudioDevice
 SDL_PauseAudioStreamDevice
@@ -777,6 +815,7 @@ SDL_ReleaseWindowFromGPUDevice
 SDL_ReloadGamepadMappings
 SDL_RemoveEventWatch
 SDL_RemoveHintCallback
+SDL_RemoveNotification
 SDL_RemovePath
 SDL_RemoveStoragePath
 SDL_RemoveSurfaceAlternateImages
@@ -811,6 +850,8 @@ SDL_RenderTextureTiled
 SDL_RenderViewportSet
 SDL_ReportAssertion
 SDL_RequestAndroidPermission
+SDL_RequestNotificationPermission
+SDL_RequestOpenHarmonyPermission
 SDL_ResetAssertionReport
 SDL_ResetHint
 SDL_ResetHints
@@ -875,6 +916,9 @@ SDL_SetGPUBlendConstants
 SDL_SetGPUBufferName
 SDL_SetGPURenderState
 SDL_SetGPURenderStateFragmentUniforms
+SDL_SetGPURenderStateSamplerBindings
+SDL_SetGPURenderStateStorageBuffers
+SDL_SetGPURenderStateStorageTextures
 SDL_SetGPUScissor
 SDL_SetGPUStencilReference
 SDL_SetGPUSwapchainParameters
@@ -893,6 +937,7 @@ SDL_SetInitialized
 SDL_SetJoystickEventsEnabled
 SDL_SetJoystickLED
 SDL_SetJoystickPlayerIndex
+SDL_SetJoystickSensorEnabled
 SDL_SetJoystickVirtualAxis
 SDL_SetJoystickVirtualBall
 SDL_SetJoystickVirtualButton
@@ -914,17 +959,23 @@ SDL_SetPointerPropertyWithCleanup
 SDL_SetPrimarySelectionText
 SDL_SetRelativeMouseTransform
 SDL_SetRenderClipRect
+SDL_SetRenderClipRectFloat
 SDL_SetRenderColorScale
 SDL_SetRenderDrawBlendMode
 SDL_SetRenderDrawColor
 SDL_SetRenderDrawColorFloat
+SDL_SetRenderHDRHeadroom
 SDL_SetRenderLogicalPresentation
+SDL_SetRenderLogicalPresentationRect
 SDL_SetRenderScale
 SDL_SetRenderTarget
 SDL_SetRenderTextureAddressMode
 SDL_SetRenderVSync
 SDL_SetRenderViewport
+SDL_SetRenderViewportFloat
 SDL_SetScancodeName
+SDL_SetSoftwareRendererSurface
+SDL_SetSoftwareRendererWindow
 SDL_SetStringProperty
 SDL_SetSurfaceAlphaMod
 SDL_SetSurfaceBlendMode
@@ -948,7 +999,9 @@ SDL_SetTrayEntryChecked
 SDL_SetTrayEntryEnabled
 SDL_SetTrayEntryLabel
 SDL_SetTrayIcon
+SDL_SetTrayMenuOpenCallback
 SDL_SetTrayTooltip
+SDL_SetTrayVisible
 SDL_SetWindowAlwaysOnTop
 SDL_SetWindowAspectRatio
 SDL_SetWindowBordered
@@ -963,6 +1016,7 @@ SDL_SetWindowMaximumSize
 SDL_SetWindowMinimumSize
 SDL_SetWindowModal
 SDL_SetWindowMouseGrab
+SDL_SetWindowMousePassthrough
 SDL_SetWindowMouseRect
 SDL_SetWindowOpacity
 SDL_SetWindowParent
@@ -985,10 +1039,13 @@ SDL_ShowAndroidToast
 SDL_ShowCursor
 SDL_ShowFileDialogWithProperties
 SDL_ShowMessageBox
+SDL_ShowNotification
+SDL_ShowNotificationWithProperties
 SDL_ShowOpenFileDialog
 SDL_ShowOpenFolderDialog
 SDL_ShowSaveFileDialog
 SDL_ShowSimpleMessageBox
+SDL_ShowTrayMenu
 SDL_ShowWindow
 SDL_ShowWindowSystemMenu
 SDL_SignalAsyncIOQueue
@@ -1016,6 +1073,7 @@ SDL_TextInputActive
 SDL_TimeFromWindows
 SDL_TimeToDateTime
 SDL_TimeToWindows
+SDL_TryLockJoysticks
 SDL_TryLockMutex
 SDL_TryLockRWLockForReading
 SDL_TryLockRWLockForWriting
@@ -1055,6 +1113,8 @@ SDL_Vulkan_GetPresentationSupport
 SDL_Vulkan_GetVkGetInstanceProcAddr
 SDL_Vulkan_LoadLibrary
 SDL_Vulkan_UnloadLibrary
+SDL_WGPU_CreateSurface
+SDL_WGPU_DestroySurface
 SDL_WaitAndAcquireGPUSwapchainTexture
 SDL_WaitAsyncIOResult
 SDL_WaitCondition
@@ -1097,6 +1157,7 @@ SDL_abs
 SDL_acos
 SDL_acosf
 SDL_aligned_alloc
+SDL_aligned_alloc_zero
 SDL_aligned_free
 SDL_asin
 SDL_asinf
@@ -1268,3 +1329,6 @@ SDL_wcsnlen
 SDL_wcsnstr
 SDL_wcsstr
 SDL_wcstol
+SDL_wcstoll
+SDL_wcstoul
+SDL_wcstoull

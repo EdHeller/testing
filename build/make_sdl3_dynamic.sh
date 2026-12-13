@@ -15,6 +15,8 @@ set -euo pipefail
 SDL=$(realpath "$1"); MINGW=$(realpath "$2"); MAC=$(realpath "$3"); WORK=$(realpath -m "$4"); OUT=$(realpath -m "$5")
 CLANG=${CLANG:-clang-20}; AR=${LLVM_AR:-llvm-ar-20}; LIPO=${LLVM_LIPO:-llvm-lipo-20}; STRIP=${LLVM_STRIP:-llvm-strip}
 mkdir -p "$WORK" "$OUT"
+# SDL's version, for the dylib's current_version
+SDLVER=$(awk '/#define SDL_(MAJOR|MINOR|MICRO)_VERSION/{v=v (v?".":"") $3} END{print v}' "$SDL/include/SDL3/SDL_version.h")
 tarit() { (cd "$1" && tar --format=gnu --sort=name --owner=0 --group=0 --numeric-owner -cf "$2" "${@:3}"); }
 LIBS=$WORK/libs; rm -rf "$LIBS"; mkdir -p "$LIBS"/{windows-x86_64,windows-aarch64,macos-universal,linux-x86_64}
 
@@ -65,7 +67,7 @@ for arch in x86_64 arm64; do
     (cd "$r/obj" && for n in $($AR t "$lib" | awk '!seen[$0]++'); do $AR x "$lib" "$n"; done)
     sed 's/^/_/' "$(dirname "$0")/sdl3-cosmo/symbols.txt" > "$r/exports.txt"
     lld -flavor darwin -arch $arch -platform_version macos $minos 11.0.0 -dylib -install_name @rpath/libSDL3.0.dylib \
-      -compatibility_version 1.0.0 -current_version 3.4.0 -syslibroot "$r/root/sysroots/macos-$arch" \
+      -compatibility_version 1.0.0 -current_version $SDLVER -syslibroot "$r/root/sysroots/macos-$arch" \
       -exported_symbols_list "$r/exports.txt" -o "$r/libSDL3.0.dylib" "$r"/obj/* \
       "$r/root/sysroots/macos-$arch/usr/lib/libclang_rt.osx.a" "${extra[@]}" -lSystem -undefined dynamic_lookup 2>&1 \
       | grep -v "newer than target minimum" || true

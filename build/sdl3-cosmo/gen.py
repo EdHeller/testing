@@ -66,7 +66,11 @@ def typed_prototype(ret, params):
     return ret, out
 # (these use types of one platform's own headers, which the headers here leave out: they stay with the generic forwarder)
 NO_TYPED = {'SDL_GetGDKDefaultUser', 'SDL_GetGDKTaskQueue', 'SDL_RequestAndroidPermission', 'SDL_SetWindowsMessageHook', 'SDL_SetiOSAnimationCallback',
-            'SDL_Vulkan_CreateSurface', 'SDL_Vulkan_DestroySurface', 'SDL_Vulkan_GetPresentationSupport'}
+            'SDL_Vulkan_CreateSurface', 'SDL_Vulkan_DestroySurface', 'SDL_Vulkan_GetPresentationSupport',
+            # (SDL 3.5: WebGPU and OpenXR handles from SDL_wgpu.h and SDL_openxr.h, which SDL.h does not include, and an OpenHarmony-only callback type)
+            'SDL_WGPU_CreateSurface', 'SDL_WGPU_DestroySurface', 'SDL_OpenXR_GetXrGetInstanceProcAddr', 'SDL_OpenXR_LoadLibrary',
+            'SDL_OpenXR_UnloadLibrary', 'SDL_CreateGPUXRSession', 'SDL_CreateGPUXRSwapchain', 'SDL_DestroyGPUXRSwapchain',
+            'SDL_GetGPUXRSwapchainFormats', 'SDL_RequestOpenHarmonyPermission'}
 protos = {}
 if len(sys.argv) > 5:
     for n, (r, p) in read_prototypes(sys.argv[5]).items():
