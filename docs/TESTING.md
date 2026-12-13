@@ -30,13 +30,15 @@ The c-torture counts give passes out of the programs that built. The failures ar
 | macOS 15, Apple silicon (GitHub runner) | macOS arm64 | 202 / 202 | 1610 / 1701 (Apple clang) | 1621 / 1701 (Apple clang) |
 | macOS 15, Apple silicon, Rosetta | macOS x86-64 | 202 / 202 | – | – |
 | macOS 15, Intel (GitHub runner) | macOS x86-64 | 202 / 202 | 1615 / 1701 (Apple clang) | 1627 / 1701 (Apple clang) |
-| Linux x86-64 | Cosmopolitan x86-64 and fat | 186 / 186 | 1607 / 1628 | – |
-| FreeBSD 15.2 x86-64 (QEMU virtual machine) | Cosmopolitan x86-64 and fat | 186 / 186 | 1607 / 1628 | – |
-| NetBSD 11.1 x86-64 (QEMU virtual machine) | Cosmopolitan x86-64 and fat | 186 / 186 | 1607 / 1628 | – |
-| QEMU (user mode) | Cosmopolitan ARM64, and the ARM64 half of fat | 186 / 186 | 1606 / 1625 | – |
-| Windows 11 x64 (a real PC) | Cosmopolitan fat | 178 / 186 | – | – |
+| Linux x86-64 | Cosmopolitan x86-64 and fat | 186 / 186 | 1607 / 1628 | 1618 / 1627 |
+| FreeBSD 15.2 x86-64 (QEMU virtual machine) | Cosmopolitan x86-64 and fat (cosmocc 4.0.2) | 186 / 186 | 1607 / 1628 | – |
+| NetBSD 11.1 x86-64 (QEMU virtual machine) | Cosmopolitan x86-64 and fat (cosmocc 4.0.2) | 186 / 186 | 1607 / 1628 | – |
+| QEMU (user mode) | Cosmopolitan ARM64, and the ARM64 half of fat | 186 / 186 | 1606 / 1625 | 1615 / 1624 |
+| Windows 11 x64 (a real PC) | Cosmopolitan fat (cosmocc 4.0.2) | 178 / 186 | – | – |
 
 On macOS, c-torture was built by Apple clang, not by the page. The self-test there was run both ways.
+
+Cosmopolitan programs are linked with the cosmocc 5.0.0 libraries. The rows marked 4.0.2 were run before the move and not again (the BSD virtual machines are gone, and Windows needs a new bundle run); on Linux and ARM64, 5.0.0 fails exactly the same c-torture tests as 4.0.2.
 
 ## What fails, and why
 
