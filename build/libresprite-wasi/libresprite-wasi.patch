@@ -1,0 +1,350 @@
+--- a/CMakeLists.txt
++++ b/CMakeLists.txt
+@@ -179,7 +179,13 @@
+ include_directories(${PNG_INCLUDE_DIRS})
+ 
+ # libwebp
+-find_package(WEBP QUIET)
++if(WEBP_LIBRARIES_OVERRIDE)   # given by the WebAssembly build, which has no pkg-config
++  set(WEBP_FOUND TRUE)
++  set(WEBP_LIBRARIES ${WEBP_LIBRARIES_OVERRIDE})
++  include_directories(${WEBP_INCLUDE_OVERRIDE})
++else()
++  find_package(WEBP QUIET)
++endif()
+ if(WEBP_FOUND)
+   message(STATUS "Enabling WEBP support")
+   include_directories(${WEBP_INCLUDE_DIRS})
+--- a/src/app/CMakeLists.txt
++++ b/src/app/CMakeLists.txt
+@@ -87,6 +87,10 @@
+   file/pixly_format.cpp
+   file/png_format.cpp
+   file/qoi_format.cpp
++  file/retro_formats.cpp
++  file/more_formats.cpp
++  file/tiff_format.cpp
++  file/camera_raw_format.cpp
+   file/she_format.cpp
+   file/tga_format.cpp
+   file/webp_format.cpp
+@@ -358,6 +362,7 @@
+   script/api/entry_script.cpp
+   script/api/filesystem_script.cpp
+   script/api/http_internal.cpp
++  script/api/http_internal_wasm.cpp
+   script/api/http_script.cpp
+   script/api/server_script.cpp
+   script/api/server_script_wasm.cpp
+@@ -493,3 +498,6 @@
+ # The script API includes httplib.h (http_internal.cpp): link the target so
+ # its compile definitions (CPPHTTPLIB_OPENSSL_SUPPORT) match httplib.cpp.
+ target_link_libraries(app-lib PRIVATE httplib)
++foreach(f script/api/http_internal.cpp script/api/http_internal_wasm.cpp script/api/server_script.cpp script/api/server_script_wasm.cpp script/api/child_process_script.cpp script/api/child_process_script_wasm.cpp script/api/filesystem_script.cpp commands/cmd_install_script.cpp commands/cmd_exit.cpp commands/cmd_share.cpp)
++  set_source_files_properties(${CMAKE_CURRENT_SOURCE_DIR}/${f} PROPERTIES COMPILE_DEFINITIONS "__EMSCRIPTEN__=1;EMSCRIPTEN=1")
++endforeach()
+--- a/src/app/file/bmp_format.cpp
++++ b/src/app/file/bmp_format.cpp
+@@ -596,6 +596,8 @@
+   unsigned long biSize;
+   PixelFormat pixelFormat;
+   int format;
++  unsigned long hdrmasks[3] = {0, 0, 0};
++  bool hdrmasksValid = false;
+ 
+   FileHandle handle(open_file_with_exception(fop->filename(), "rb"));
+   FILE* f = handle.get();
+@@ -624,7 +626,27 @@
+     if (infoheader.biCompression != BI_BITFIELDS)
+       read_bmicolors(fop, fileheader.bfOffBits - 26, f, false);
+   }
++  else if (biSize == 52 || biSize == 56 || biSize == 64 || biSize == 108 || biSize == 124) {
++    // BITMAPV2/V3/OS2-2/V4/V5 header (written by GIMP, Photoshop, Windows ...): the first 40 bytes are the usual info header, then
++    // (for bitfields) the colour masks and fields we do not need (colour space, gamma, profile).
++    format = BMP_OPTIONS_FORMAT_WINDOWS;
++    if (read_win_bminfoheader(f, &infoheader) != 0)
++      return false;
++    unsigned long extra = biSize - 40;
++    if (infoheader.biCompression == BI_BITFIELDS && extra >= 12) {
++      hdrmasks[0] = fgetl(f);
++      hdrmasks[1] = fgetl(f);
++      hdrmasks[2] = fgetl(f);
++      hdrmasksValid = true;
++      extra -= 12;
++    }
++    while (extra-- > 0)
++      fgetc(f);
++    if (infoheader.biCompression != BI_BITFIELDS || hdrmasksValid)
++      read_bmicolors(fop, (int)fileheader.bfOffBits - 14 - (int)biSize, f, true);
++  }
+   else {
++    fop->setError("Unsupported BMP header.\n");
+     return false;
+   }
+ 
+@@ -637,9 +659,16 @@
+ 
+   /* bitfields have the 'mask' for each component */
+   if (infoheader.biCompression == BI_BITFIELDS) {
+-    rmask = fgetl(f);
+-    gmask = fgetl(f);
+-    bmask = fgetl(f);
++    if (hdrmasksValid) {
++      rmask = hdrmasks[0];
++      gmask = hdrmasks[1];
++      bmask = hdrmasks[2];
++    }
++    else {
++      rmask = fgetl(f);
++      gmask = fgetl(f);
++      bmask = fgetl(f);
++    }
+   }
+   else
+     rmask = gmask = bmask = 0;
+--- a/src/app/file/jpeg_format.cpp
++++ b/src/app/file/jpeg_format.cpp
+@@ -38,7 +38,7 @@
+   // Data for JPEG files
+   class JpegOptions : public FormatOptions {
+   public:
+-    float quality;              // 1.0 maximum quality.
++    float quality = 1.0f;       // 1.0 maximum quality (an initial value: batch runs never ask)
+   };
+ 
+   const char* onGetName() const override { return "jpeg"; }
+@@ -134,8 +134,12 @@
+   // Read file header, set default decompression parameters.
+   jpeg_read_header(&cinfo, TRUE);
+ 
++  // CMYK and YCCK pictures (Photoshop, print) come out of libjpeg as four channels: converted to RGB below
++  const bool cmyk = cinfo.jpeg_color_space == JCS_CMYK || cinfo.jpeg_color_space == JCS_YCCK;
+   if (cinfo.jpeg_color_space == JCS_GRAYSCALE)
+     cinfo.out_color_space = JCS_GRAYSCALE;
++  else if (cmyk)
++    cinfo.out_color_space = JCS_CMYK;
+   else
+     cinfo.out_color_space = JCS_RGB;
+ 
+@@ -144,8 +148,8 @@
+ 
+   // Create the image.
+   Image* image = fop->sequenceImage(
+-    (cinfo.out_color_space == JCS_RGB ? IMAGE_RGB:
+-                                        IMAGE_GRAYSCALE),
++    (cinfo.out_color_space != JCS_GRAYSCALE ? IMAGE_RGB:
++                                              IMAGE_GRAYSCALE),
+     cinfo.output_width,
+     cinfo.output_height);
+   if (!image) {
+@@ -197,9 +201,19 @@
+         dst_address = (uint32_t*)image->getPixelAddress(0, cinfo.output_scanline-1+y);
+ 
+         for (x=0; x<image->width(); x++) {
+-          r = *(src_address++);
+-          g = *(src_address++);
+-          b = *(src_address++);
++          if (cmyk) {
++            // Adobe files store the inks inverted (255 = no ink), others the plain amounts
++            int c = *(src_address++), m = *(src_address++), ye = *(src_address++), k = *(src_address++);
++            if (!cinfo.saw_Adobe_marker) { c = 255 - c; m = 255 - m; ye = 255 - ye; k = 255 - k; }
++            r = (c * k + 127) / 255;
++            g = (m * k + 127) / 255;
++            b = (ye * k + 127) / 255;
++          }
++          else {
++            r = *(src_address++);
++            g = *(src_address++);
++            b = *(src_address++);
++          }
+           *(dst_address++) = rgba(r, g, b, 255);
+         }
+       }
+--- a/src/app/file/webp_format.cpp
++++ b/src/app/file/webp_format.cpp
+@@ -27,6 +27,7 @@
+ #include "webp_options.xml.h"
+ 
+ #include <cstdio>
++#include <cstring>
+ #include <cstdlib>
+ #include <algorithm>
+ #include <map>
+@@ -34,6 +35,7 @@
+ // Include webp libraries
+ #include <webp/decode.h>
+ #include <webp/encode.h>
++#include <webp/demux.h>
+ 
+ namespace app {
+ 
+@@ -100,6 +102,34 @@
+     return false;
+   }
+ 
++  // An animated WebP: the still image decoder below cannot read it, so give the first frame, composited as it is shown (the
++  // later frames are not loaded).
++  {
++    WebPBitstreamFeatures features;
++    if (WebPGetFeatures(data, len, &features) == VP8_STATUS_OK && features.has_animation) {
++      WebPData webpData = {data, (size_t)len};
++      WebPAnimDecoderOptions options;
++      WebPAnimDecoderOptionsInit(&options);
++      options.color_mode = MODE_RGBA;
++      options.use_threads = 0;
++      WebPAnimDecoder* anim = WebPAnimDecoderNew(&webpData, &options);
++      WebPAnimInfo info;
++      uint8_t* frame = nullptr;
++      int timestamp = 0;
++      if (!anim || !WebPAnimDecoderGetInfo(anim, &info) || !WebPAnimDecoderGetNext(anim, &frame, &timestamp)) {
++        if (anim) WebPAnimDecoderDelete(anim);
++        fop->setError("Cannot decode the animated WebP file\n");
++        return false;
++      }
++      Image* image = fop->sequenceImage(IMAGE_RGB, info.canvas_width, info.canvas_height);
++      if (!image) { WebPAnimDecoderDelete(anim); return false; }
++      fop->sequenceSetHasAlpha(true);
++      std::memcpy(image->getPixelAddress(0, 0), frame, (size_t)info.canvas_width * info.canvas_height * 4);
++      WebPAnimDecoderDelete(anim);
++      return true;
++    }
++  }
++
+   WebPDecoderConfig config;
+   if (!WebPInitDecoderConfig(&config)) {
+     fop->setError("WebP decoder cannot load this webp file version\n");
+--- a/src/app/job.cpp
++++ b/src/app/job.cpp
+@@ -59,7 +59,11 @@
+ 
+ void Job::startJob()
+ {
++#ifdef __wasi__
++  thread_proc(this);   // no threads on WebAssembly (WASI): the job runs to completion here
++#else
+   m_thread = new base::thread(&Job::thread_proc, this);
++#endif
+ 
+   if (m_alert_window) {
+     m_alert_window->openWindowInForeground();
+--- a/src/app/task_manager.h
++++ b/src/app/task_manager.h
+@@ -134,9 +134,11 @@
+         m_timer.reset(new ui::Timer(10));
+         m_timer->Tick.connect(&TaskManager::onTick, this);
+       }
++#ifndef __wasi__   // WebAssembly (WASI) has no threads: onTick() runs the pending tasks on the UI thread instead
+       for (std::size_t i = 0; i < threads.size(); ++i) {
+         threads[i] = std::thread([this, i]{this->thread(i);});
+       }
++#endif
+     }
+ 
+     ~TaskManager() {
+@@ -153,14 +155,19 @@
+       }
+ 
+       for (auto& thread : threads)
+-        thread.join();
++        if (thread.joinable())
++          thread.join();
+     }
+ 
+     void thread(int id) {
+       std::shared_ptr<detail::Task> task;
+ 
++#ifdef __wasi__
++      for (bool once = true; once; once = false) {   // one pass: take one pending task, run it here
++#else
+       while (isAlive) {
+         std::this_thread::sleep_for(std::chrono::milliseconds(50));
++#endif
+ 
+         {
+           std::lock_guard<std::mutex> guard(pendingMutex);
+@@ -219,6 +226,9 @@
+     }
+ 
+     void onTick() {
++#ifdef __wasi__
++      this->thread(0);
++#endif
+       std::size_t maxTasks;
+       {
+         std::lock_guard<std::recursive_mutex> guard(readyMutex);
+--- a/src/base/CMakeLists.txt
++++ b/src/base/CMakeLists.txt
+@@ -82,3 +82,4 @@
+     target_link_libraries(base-lib ${DL_LIBRARY})
+   endif()
+ endif()
++set_source_files_properties(${CMAKE_CURRENT_SOURCE_DIR}/launcher.cpp PROPERTIES COMPILE_DEFINITIONS "__EMSCRIPTEN__=1;EMSCRIPTEN=1")
+--- a/src/she/sdl3/she.cpp
++++ b/src/she/sdl3/she.cpp
+@@ -1012,7 +1012,7 @@
+   //To do: consider hinting `wayland,x11` as default SDL Video Driver on Wayland once clippy is replaced with SDL3 clipboard
+ 
+   if (SDL_Init(SDL_INIT_VIDEO | SDL_INIT_EVENTS) == false) {
+-    std::cerr << "Critical: Could not initialize SDL3. Aborting." << std::endl;
++    std::cerr << "Critical: Could not initialize SDL3 (" << SDL_GetError() << "). Aborting." << std::endl;
+     return -1;
+   }
+   SDL_SetEventEnabled(SDL_EVENT_FINGER_MOTION, true);
+--- a/third_party/CMakeLists.txt
++++ b/third_party/CMakeLists.txt
+@@ -7,6 +7,7 @@
+   add_definitions(-D_CRT_SECURE_NO_WARNINGS)
+ endif(MSVC)
+ 
++add_subdirectory(pixman)
+ add_subdirectory(simpleini)
+ add_subdirectory(modp_b64)
+ add_subdirectory(quickjs-amalgam)
+--- a/third_party/httplib/CMakeLists.txt
++++ b/third_party/httplib/CMakeLists.txt
+@@ -1,30 +1,2 @@
+-# cmake support for cpp-httplib (vendored, MIT license)
+-
+-add_library(httplib
+-  httplib.cpp
+-)
+-
+-target_include_directories(httplib PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
+-set_target_properties(httplib PROPERTIES CXX_STANDARD 11 CXX_STANDARD_REQUIRED ON)
+-
+-find_package(Threads REQUIRED)
+-target_link_libraries(httplib PUBLIC Threads::Threads)
+-
+-# Winsock2 for the socket layer
+-if(WIN32)
+-  target_link_libraries(httplib PUBLIC ws2_32)
+-endif()
+-
+-# https support; the build falls back to plain http when OpenSSL is absent
+-find_package(OpenSSL QUIET)
+-if(OpenSSL_FOUND)
+-  target_compile_definitions(httplib PUBLIC CPPHTTPLIB_OPENSSL_SUPPORT)
+-  target_link_libraries(httplib PUBLIC OpenSSL::SSL OpenSSL::Crypto)
+-  # the Windows system CA cert store (load_system_certs_on_windows)
+-  if(WIN32)
+-    target_link_libraries(httplib PUBLIC crypt32)
+-  endif()
+-elseif(NOT EMSCRIPTEN)
+-  # the web build never links httplib, so only warn for native builds
+-  message(WARNING "OpenSSL not found: script fetch() on https URLs will fail at runtime")
+-endif()
++add_library(httplib INTERFACE)
++target_include_directories(httplib INTERFACE ${CMAKE_CURRENT_SOURCE_DIR})
+--- a/third_party/pixman/CMakeLists.txt
++++ b/third_party/pixman/CMakeLists.txt
+@@ -96,6 +96,10 @@
+     set(PIXMAN_CFLAGS ${PIXMAN_CFLAGS} "-msse2" "-Winline" "-mssse3" "-Winline")
+ endif()
+ 
++if("${CMAKE_SYSTEM_NAME}" STREQUAL "WASI")
++  list(REMOVE_ITEM PIXMAN_CFLAGS "-DHAVE_PTHREADS=1" "-DUSE_OPENMP=1")
++  list(APPEND PIXMAN_CFLAGS "-DSIZEOF_LONG=4")
++endif()
+ add_library(pixman STATIC ${PIXMAN_SRC})
+ target_compile_options(pixman PRIVATE ${PIXMAN_CFLAGS})
+ target_include_directories(pixman PRIVATE pixman "${CMAKE_CURRENT_BINARY_DIR}")

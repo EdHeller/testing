@@ -1,0 +1,83 @@
+{
+ "991014-1.c": {
+  "*": "clang refuses an array of 2^62 elements ('array is too large') that GCC accepts; on the 32-bit targets (WASI, DOS) the same test is small enough"
+ },
+ "frame-address.c": {
+  "*": "passes at -O0: at -O2 clang turns `return check_fa_work (c, f) != 0;` into a tail call (GCC's noipa attribute, which the test relies on to prevent that, is unknown to clang), so the frame whose address is taken is gone"
+ },
+ "medce-1.c": {
+  "*": "needs the optimizer to remove the calls to link_error: at -O0 the link fails by design"
+ },
+ "loop-2f.c": {
+  "dos-i386": "uses mmap: DJGPP's libc has none (MAP_PRIVATE is not declared)",
+  "windows-x86_64": "no sys/mman.h in the MinGW headers (mmap is POSIX)"
+ },
+ "loop-2g.c": {
+  "dos-i386": "uses mmap: DJGPP's libc has none (MAP_PRIVATE is not declared)",
+  "windows-x86_64": "no sys/mman.h in the MinGW headers (mmap is POSIX)"
+ },
+ "pr105613.c": {
+  "dos-i386": "__int128 does not exist on a 32-bit x86 target (WebAssembly's wasm32 has it)",
+  "linux-i386": "__int128 does not exist on a 32-bit target (WebAssembly's wasm32 has it)",
+  "linux-arm": "__int128 does not exist on a 32-bit target (WebAssembly's wasm32 has it)"
+ },
+ "pr84748.c": {
+  "dos-i386": "__int128 does not exist on a 32-bit x86 target (WebAssembly's wasm32 has it)",
+  "linux-i386": "__int128 does not exist on a 32-bit target (WebAssembly's wasm32 has it)",
+  "linux-arm": "__int128 does not exist on a 32-bit target (WebAssembly's wasm32 has it)"
+ },
+ "pr93213.c": {
+  "dos-i386": "__int128 does not exist on a 32-bit x86 target (WebAssembly's wasm32 has it)",
+  "linux-i386": "__int128 does not exist on a 32-bit target (WebAssembly's wasm32 has it)",
+  "linux-arm": "__int128 does not exist on a 32-bit target (WebAssembly's wasm32 has it)"
+ },
+ "pr28982b.c": {
+  "dos-i386": "needs a stack of 512 KB (dg-require-stack-size 0x80100), DJGPP's default is smaller: `unsigned _stklen = 0x100000;` in the program makes it pass"
+ },
+ "pr41463.c": {
+  "dos-i386": "clang's __SIZE_TYPE__ is unsigned int, DJGPP's size_t is long unsigned int: the test's own `extern void *malloc (__SIZE_TYPE__);` conflicts with <stdlib.h>"
+ },
+ "pr78622.c": {
+  "dos-i386": "DJGPP's printf ignores the C99 hh modifier: %hhd of 4105 prints 4105, not 9 (the test needs a C99 runtime)",
+  "windows-x86_64": "the Windows C runtime (msvcrt) printf has no C99 hh modifier: %hhd of 4105 prints 4105, not 9"
+ },
+ "20010122-1.c": {
+  "dos-i386": "requires frame pointers (the test's own dg-skip-if for -fomit-frame-pointer): clang omits them at -O2 here; passes at -O0",
+  "linux-i386": "walks the stack with __builtin_return_address(1) and, by the test's own dg-skip-if, requires frame pointers; fails on WASI too and was not investigated further for this target",
+  "linux-arm": "walks the stack with __builtin_return_address(1) and, by the test's own dg-skip-if, requires frame pointers; fails on WASI too and was not investigated further for this target",
+  "linux-riscv64": "walks the stack with __builtin_return_address(1) and, by the test's own dg-skip-if, requires frame pointers; fails on WASI too and was not investigated further for this target"
+ },
+ "990208-1.c": {
+  "*": "GCC's label values: the test expects different addresses for `&&here` in two inlined copies; fails at -O2 only"
+ },
+ "pr64242.c": {
+  "*": "GCC's __builtin_setjmp/__builtin_longjmp with a corrupted buffer and alloca; clang's lowering differs; fails at -O2 only"
+ },
+ "990413-2.c": {
+  "linux-aarch64": "clang does not support this GCC builtin on AArch64"
+ },
+ "built-in-setjmp.c": {
+  "linux-aarch64": "clang does not support __builtin_setjmp on AArch64"
+ },
+ "pr84521.c": {
+  "linux-aarch64": "clang does not support __builtin_setjmp on AArch64"
+ },
+ "alias-1.c": {
+  "*": "uses GCC's optimize(\"-fno-strict-aliasing\") function attribute, which clang ignores: it passes when the whole file is built with -fno-strict-aliasing (checked on Linux x86-64)"
+ },
+ "20031003-1.c": {
+  "*": "undefined behaviour: (int)2147483648.0f is out of range for int; the test expects the value GCC folds it to (INT_MAX, with -fno-trapping-math), clang does not give that"
+ },
+ "20101011-1.c": {
+  "*": "needs GCC's -fnon-call-exceptions (a division by zero that is kept so the SIGFPE handler runs); clang does not provide that. ARM64 and RISC-V skip the test because division by zero does not trap there"
+ },
+ "comp-goto-1.c": {
+  "windows-x86_64": "long is 32 bits on 64-bit Windows (LLP64) while the test stores a pointer in unsigned long, so the address is cut to 32 bits and the program faults"
+ },
+ "pr36339.c": {
+  "windows-x86_64": "long is 32 bits on 64-bit Windows (LLP64) while the test stores a pointer in unsigned long, so the address is cut to 32 bits and the program faults"
+ },
+ "pr19687.c": {
+  "clang 18 (host compiler)": "clang 18 at -O2 reads the members of `union U t = {}` as undefined (it zero-fills only the first member) and compiles main to nothing, so the exit status is garbage; the playground's clang and its output pass"
+ }
+}

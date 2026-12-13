@@ -1,0 +1,10 @@
+CFLAGS = -O1
+SRC = $(wildcard *.c)
+all: app.wasm
+app.wasm: $(SRC) Makefile
+	$(CC) $(CFLAGS) $(SRC) -o $@
+hello:
+	@echo hello from $(MAKE)
+clean:
+	rm -f app.wasm
+.PHONY: all hello clean

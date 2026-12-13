@@ -1,0 +1,5 @@
+# Add these lines to the book.toml you already have (in the root folder of the book, next to src/). Only needed for line numbers.
+# If your book.toml already has an [output.html.playground] table, put the two lines into it.
+[output.html.playground]
+editable = true
+line-numbers = true

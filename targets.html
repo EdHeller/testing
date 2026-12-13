@@ -1,0 +1,76 @@
+<!--
+ Copyright 2020 WebAssembly Community Group participants
+
+ Licensed under the Apache License, Version 2.0 (the "License");
+ you may not use this file except in compliance with the License.
+ You may obtain a copy of the License at
+
+     http://www.apache.org/licenses/LICENSE-2.0
+
+ Unless required by applicable law or agreed to in writing, software
+ distributed under the License is distributed on an "AS IS" BASIS,
+ WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ See the License for the specific language governing permissions and
+ limitations under the License.
+-->
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1"/>
+<title>wasm-clang: build for any target</title>
+<link rel="manifest" href="manifest.webmanifest"/>
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png"/>
+<link rel="icon" type="image/png" href="icons/icon-192.png"/>
+<meta name="theme-color" content="#1e1e1e"/>
+<meta name="mobile-web-app-capable" content="yes"/>
+<meta name="apple-mobile-web-app-capable" content="yes"/>
+<meta name="apple-mobile-web-app-title" content="wasm-clang"/>
+<link rel="stylesheet" href="demo.css"/>
+</head>
+<body>
+<main>
+  <nav class="nav"><a href="index.html">Playground</a> · <a href="targets.html">All targets</a> · <a href="demo.html">Link C, C++ and assembly</a> · <a href="classic.html">Original editor</a></nav>
+  <h1>Build for any target</h1>
+  <p>clang and lld, running in your browser as WebAssembly, with every LLVM
+     backend and every linker format (ELF, PE/COFF, Mach-O, wasm). Pick a
+     target, build it, and download a real program for that system.
+     Nothing is uploaded anywhere.</p>
+
+  <h2>One target</h2>
+  <p><select id="target"></select> <span id="runsOn"></span></p>
+  <div class="source"><header><b>program source</b><span id="note"></span></header>
+    <textarea id="source" spellcheck="false"></textarea></div>
+  <p class="actions"><button id="build" disabled>Build</button>
+    <span id="status">Loading&hellip;</span></p>
+  <section id="results" hidden>
+    <pre id="output"></pre>
+    <table><thead><tr><th>File</th><th>What it is</th><th>Size</th><th></th></tr></thead>
+      <tbody id="files"></tbody></table>
+  </section>
+
+  <h2>Every target</h2>
+  <p>Builds the sample program for all targets, one after another, and checks
+     each output file.</p>
+  <p class="actions"><button id="buildAll" disabled>Test every target</button>
+    <span id="allStatus"></span></p>
+  <table id="matrix" hidden>
+    <thead><tr><th>Target</th><th>Triple</th><th>Result</th><th>Size</th><th></th></tr></thead>
+    <tbody id="matrixBody"></tbody>
+  </table>
+
+  <h2>6502</h2>
+  <p>The vasm assembler is included for 6502 code.</p>
+  <div class="source"><header><b>program.s</b><span>6502 assembly</span></header>
+    <textarea id="source6502" spellcheck="false"></textarea></div>
+  <p class="actions"><button id="build6502" disabled>Assemble</button>
+    <span id="status6502"></span></p>
+  <table id="table6502" hidden><tbody id="files6502"></tbody></table>
+
+  <details><summary>Build log</summary><pre id="log"></pre></details>
+</main>
+<script src="targets_data.js"></script>
+<script src="targets.js"></script>
+<script src="pwa.js"></script>
+</body>
+</html>

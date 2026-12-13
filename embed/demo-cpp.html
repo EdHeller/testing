@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1"/>
+<title>Runnable C and C++ code blocks</title>
+<style>
+  body { font: 16px/1.5 system-ui, sans-serif; max-width: 46rem; margin: 2rem auto; padding: 0 1rem; }
+  pre { background: #f6f6f6; padding: .75em 1em; border-radius: 4px; overflow: auto; }
+  code { font-family: Menlo, Consolas, monospace; font-size: .9em; }
+</style>
+</head>
+<body>
+<h1>Runnable C and C++</h1>
+<p>Press <b>Run</b>: the code is compiled by clang and run by your browser. Press <b>Edit</b> to change it.</p>
+
+<pre><code class="language-c">#include &lt;stdio.h&gt;
+
+int main(void) {
+  for (int i = 1; i &lt;= 5; ++i) {
+    printf("%d squared is %d\n", i, i * i);
+  }
+  return 0;
+}
+</code></pre>
+
+<p>A block that starts in edit mode and reads input:</p>
+<pre><code class="language-c editable" data-stdin="Ada">#include &lt;stdio.h&gt;
+
+int main(void) {
+  char name[64];
+  if (scanf("%63s", name) == 1) printf("Hello, %s!\n", name);
+  return 0;
+}
+</code></pre>
+
+<p>Lines that start with <code>//~ </code> are hidden here but are part of the program:</p>
+<pre><code class="language-c">//~ #include &lt;stdio.h&gt;
+//~ int main(void) {
+  puts("only this line is shown");
+//~   return 0;
+//~ }
+</code></pre>
+
+<p>C++ works the same way (this one uses the standard library):</p>
+<pre><code class="language-cpp">#include &lt;algorithm&gt;
+#include &lt;iostream&gt;
+#include &lt;string&gt;
+#include &lt;vector&gt;
+
+int main() {
+  std::vector&lt;std::string&gt; words = {"wasm", "clang", "lld"};
+  std::sort(words.begin(), words.end());
+  for (const auto&amp; w : words) std::cout &lt;&lt; w &lt;&lt; " has " &lt;&lt; w.size() &lt;&lt; " letters\n";
+}
+</code></pre>
+
+<p>With <code>data-exceptions</code>, C++ <code>throw</code> and <code>catch</code> work:</p>
+<pre><code class="language-cpp" data-exceptions>#include &lt;iostream&gt;
+#include &lt;stdexcept&gt;
+
+int main() {
+  try {
+    throw std::runtime_error("boom");
+  } catch (const std::exception&amp; e) {
+    std::cout &lt;&lt; "caught: " &lt;&lt; e.what() &lt;&lt; "\n";
+  }
+}
+</code></pre>
+
+<p>Mistakes are reported like this:</p>
+<pre><code class="language-c">int main(void) { return missing; }
+</code></pre>
+
+<script src="wasm-clang/wasm-clang-embed.js"></script>
+</body>
+</html>

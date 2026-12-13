@@ -1,0 +1,306 @@
+<!--
+ Copyright 2020 WebAssembly Community Group participants
+
+ Licensed under the Apache License, Version 2.0 (the "License");
+ you may not use this file except in compliance with the License.
+ You may obtain a copy of the License at
+
+     http://www.apache.org/licenses/LICENSE-2.0
+
+ Unless required by applicable law or agreed to in writing, software
+ distributed under the License is distributed on an "AS IS" BASIS,
+ WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ See the License for the specific language governing permissions and
+ limitations under the License.
+-->
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"/>
+<link rel="manifest" href="manifest.webmanifest"/>
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png"/>
+<link rel="icon" type="image/png" href="icons/icon-192.png"/>
+<meta name="theme-color" content="#1e1e1e"/>
+<meta name="mobile-web-app-capable" content="yes"/>
+<meta name="apple-mobile-web-app-capable" content="yes"/>
+<meta name="apple-mobile-web-app-title" content="wasm-clang"/>
+<title>wasm-clang playground</title>
+<link rel="stylesheet" href="vendor/monaco/vs/editor/editor.main.css"/>
+<link rel="stylesheet" href="playground.css"/>
+</head>
+<body>
+<div id="app">
+  <header id="titlebar">
+    <span class="brand" title="wasm-clang playground">&#x276F;_ wasm-clang</span>
+    <nav id="menubar" aria-label="Menu"></nav>
+    <button id="commandCenter" class="command-center" title="Command Palette (Ctrl+Shift+P) &middot; Go to File (Ctrl+P)">
+      <span class="cc-icon">&#x1F50D;</span><span id="projectName">Search files and commands</span></button>
+    <span class="titlebar-end"></span>
+    <button id="themeBtn" class="tb" title="Dark mode (click for light mode)" aria-label="Switch between dark and light mode">
+        <svg class="icon-moon" viewBox="0 0 24 24"><path d="M20.5 14.5A8.5 8.5 0 0 1 9.5 3.5a9 9 0 1 0 11 11z"/></svg>
+        <svg class="icon-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4.2"/><path d="M11 1h2v3h-2zm0 19h2v3h-2zM1 11h3v2H1zm19 0h3v2h-3zM4.2 5.6l1.4-1.4 2.1 2.1-1.4 1.4zm12.1 12.1 1.4-1.4 2.1 2.1-1.4 1.4zM5.6 19.8l-1.4-1.4 2.1-2.1 1.4 1.4zM17.7 7.7l-1.4-1.4 2.1-2.1 1.4 1.4z"/></svg></button>
+  </header>
+
+  <div id="body">
+    <nav id="activitybar" aria-label="Activity Bar">
+      <button id="abExplorer" class="ab active" title="Explorer (Ctrl+Shift+E)" aria-label="Explorer">
+        <svg viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8zm-1 1.5L18.5 9H13zM6 4h6v6h6v10H6z"/></svg></button>
+    </nav>
+
+    <aside id="filesPanel" aria-label="Side Bar">
+      <div class="view" id="viewExplorer">
+        <div class="panel-title">
+          <span id="explorerTitle">EXPLORER</span>
+          <span class="file-tools">
+            <button id="newFile" title="New file" aria-label="New file">
+              <svg viewBox="0 0 16 16"><path d="M9.5 1H4a1 1 0 0 0-1 1v12a1 1 0 0 0 1 1h4v-1H4V2h5v3.5h3.5V8H14V5zM10 2.4 12.6 5H10zM12 9v2h-2v1h2v2h1v-2h2v-1h-2V9z"/></svg></button>
+            <button id="newFolder" title="New folder" aria-label="New folder">
+              <svg viewBox="0 0 16 16"><path d="M7 3 6 2H2a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h6v-1H2V3h3.6l1 1H13v3h1V4a1 1 0 0 0-1-1zm5 6v2h-2v1h2v2h1v-2h2v-1h-2V9z"/></svg></button>
+            <button id="uploadBtn" title="Upload files from your computer" aria-label="Upload files">
+              <svg viewBox="0 0 16 16"><path d="M8 1 4 5l.7.7L7.5 3v8h1V3l2.8 2.7L12 5zM2 12v3h12v-3h-1v2H3v-2z"/></svg></button>
+            <button id="downloadAll" title="Download every file as a .tar archive" aria-label="Download all as .tar">
+              <svg viewBox="0 0 16 16"><path d="M7.5 1v8L4.7 6.3 4 7l4 4 4-4-.7-.7L8.5 9V1zM2 12v3h12v-3h-1v2H3v-2z"/></svg></button>
+          </span>
+        </div>
+        <ul id="fileList" tabindex="0" role="tree"></ul>
+        <p class="hint" id="dropHint">Drop files or folders here. Right-click for more. Dimmed files are not part of the build.</p>
+        <input type="file" id="uploadInput" multiple hidden>
+        <input type="file" id="uploadDirInput" webkitdirectory hidden>
+      </div>
+      <div class="view" id="viewRun">
+        <div class="panel-title"><span>RUN AND BUILD</span></div>
+        <div class="runview">
+          <details class="rsec" id="secBuild" open>
+            <summary>Build and run</summary>
+            <div class="rsec-body">
+          <label class="field col">Sample
+            <select id="sample"><option value="">Load a sample&hellip;</option></select></label>
+          <label class="field col">Build for
+            <select id="target"></select></label>
+          <button id="build" disabled title="Compile and link for the chosen system, then download the result (Ctrl+Shift+B)">Build</button>
+          <label id="wasm3Label" title="Compile for WebAssembly 3.0: tail calls, extended constants, SIMD and relaxed SIMD (and the exnref form of exceptions when that box is ticked). Turn off for the widest browser support.">
+            <input type="checkbox" id="wasm3" checked> WebAssembly 3.0</label>
+          <label id="ehLabel" title="Lets C++ throw and catch exceptions in the WebAssembly program. Uses the standard WebAssembly 3.0 (exnref) encoding.">
+            <input type="checkbox" id="exceptions"> C++ exceptions</label>
+          <label id="debugLabel" title="Build the program so that the Pause button and breakpoints (click in the gutter of the editor, F9) can stop it. Programs run a little slower in loops. With breakpoints the program is built without optimization.">
+            <input type="checkbox" id="debugging" checked> Pause and breakpoints</label>
+          <label class="field col">libc++ checks
+            <select id="hardening" title="What the C++ library checks while the program runs. Debug: an out-of-range std::vector[] or std::array[], front() or back() of an empty container, a null std::unique_ptr dereference and more stop the program with a message saying which. Fast and Extensive check less (a bare trap, no message); None checks nothing, so a mistake is undefined behaviour (it may seem to work or corrupt memory).">
+              <option value="debug">Debug (stops with a message)</option>
+              <option value="extensive">Extensive (stops, no message)</option>
+              <option value="fast">Fast (stops, no message)</option>
+              <option value="none">None (undefined behaviour)</option>
+            </select></label>
+            </div>
+          </details>
+          <details class="rsec" id="secCheck">
+            <summary>Check the code</summary>
+            <div class="rsec-body">
+          <label id="warnLabel" title="Show compiler warnings (-Wall -Wextra) in the Problems panel and as squiggles">
+            <input type="checkbox" id="warnings" checked> Warnings (-Wall -Wextra)</label>
+          <label id="liveLabel" title="A moment after you stop typing, check the code in the background and underline problems in the editor: red for errors, yellow for warnings (Check Code does the same on request, with more warnings).">
+            <input type="checkbox" id="liveCheck" checked> Underline problems as you type</label>
+          <label class="field col">Checks while typing
+            <select id="liveStrict" title="Which warnings are underlined as you type. The clang static analyzer is not part of this build; these are clang's own warnings.">
+              <option value="errors">Errors only</option>
+              <option value="normal">Normal (-Wall -Wextra, as Warnings)</option>
+              <option value="strict">Strict (adds -Wpedantic -Wshadow -Wconversion -Wformat=2 ...)</option>
+            </select></label>
+          <button id="lint" disabled title="Check every source file with extra warnings (-Wall -Wextra -Wpedantic -Wshadow) without linking or running">Check Code (Lint)</button>
+          <label class="field col">Analyzer checks
+            <select id="analyzerSet" title="Which checkers the analyzer runs.">
+              <option value="standard">Standard (core, C++, memory, strings, dead stores, array bounds)</option>
+              <option value="thorough">Thorough (adds security, nullability, taint, padding, portability)</option>
+            </select></label>
+          <button id="analyze" disabled title="Run the clang static analyzer over every source file: it follows the paths through your functions and reports a leak, a use after free, a null pointer dereference, a garbage value, a division by zero ... with the steps that lead there. Slower than Check Code.">Analyze (Static Analyzer)</button>
+          <label class="field col">Tidy checks
+            <input id="tidyChecks" type="text" spellcheck="false" title="The -checks= list: names or globs, a leading - removes. Example: bugprone-*,performance-*,-bugprone-easily-swappable-parameters"></label>
+          <button id="tidy" disabled title="Run clang-tidy over every source file: bug-prone code, modernization, performance and readability checks, many with a fix. Fetches clang-tidy (about 20 MB) the first time. A .clang-tidy file in the project replaces the list of checks.">Tidy (clang-tidy)</button>
+          <button id="tidyApply" hidden title="Make the changes clang-tidy suggested, in the editor (one step to undo).">Apply tidy fixes</button>
+            </div>
+          </details>
+          <details class="rsec" id="secHelp">
+            <summary>Editor help</summary>
+            <div class="rsec-body">
+          <label id="helpLabel" title="What the Monaco editor does for TypeScript, JSON and CSS, for C and C++: suggestions, hover, signature help, Go to Definition (F12), Find References, Rename (F2 in the editor), outline (Ctrl+Shift+O), folding, expand selection, links on #include, Run above main, quick fixes (Ctrl+.). It reads your project with a small scanner, not a language server.">
+            <input type="checkbox" id="codeHelp" checked> Code help (suggestions, hover, definitions)</label>
+          <label id="paramLabel" title="Show the name of each parameter before the argument of a call to a function of the project (add(a: 1, b: 2)).">
+            <input type="checkbox" id="paramHints"> Parameter name hints</label>
+          <label id="refLabel" title="Show how many times a function or class is used above it, like TypeScript does.">
+            <input type="checkbox" id="refLens"> Reference counts above functions</label>
+          <label id="clangLabel" title="Ask clang itself: the real type of a variable or expression when you hover it, the members of a variable after a dot, the overloads of a function while you type its call. It takes a second; the scanner answers meanwhile. Not asked while a program runs.">
+            <input type="checkbox" id="clangHelp" checked> Type info from clang</label>
+          <label id="typeHintLabel" title="Show the type clang finds for each variable declared with auto, after its name.">
+            <input type="checkbox" id="typeHints"> Show types of auto variables</label>
+            </div>
+          </details>
+          <details class="rsec" id="secFormat">
+            <summary>Formatting</summary>
+            <div class="rsec-body">
+          <label class="field col">Code style
+            <select id="fmtStyle" title="Used by Format Document (Shift+Alt+F). A .clang-format file in the project overrides this.">
+              <option value="LLVM">LLVM (2 spaces, braces on the same line)</option>
+              <option value="Google">Google (2 spaces, pointer next to the type)</option>
+              <option value="Chromium">Chromium (like Google for C and C++)</option>
+              <option value="Mozilla">Mozilla (return type on its own line, 2 spaces)</option>
+              <option value="WebKit">WebKit (4 spaces, braces on their own line for functions)</option>
+              <option value="Microsoft">Microsoft (4 spaces, braces on their own line)</option>
+              <option value="GNU">GNU (return type on its own line, space before parentheses)</option></select></label>
+          <button id="formatBtn" disabled title="Reformat the open file with clang-format (Shift+Alt+F)">Format Document</button>
+          <label id="fmtSaveLabel" title="Reformat the open file whenever you press Ctrl+S"><input type="checkbox" id="formatOnSave"> Format when saving (Ctrl+S)</label>
+            </div>
+          </details>
+        </div>
+      </div>
+    </aside>
+    <div id="sideBackdrop" hidden></div>
+    <div id="splitV" class="split v" role="separator" aria-orientation="vertical"></div>
+
+    <section id="main">
+      <div id="tabrow">
+        <div id="tabbar" role="tablist"><span id="filename" hidden></span></div>
+        <div id="editorActions">
+          <button id="run" class="act" disabled title="Run: compile and run in the browser as WebAssembly (F5 or Ctrl+Enter)" aria-label="Run">
+        <svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg></button>
+          <button id="pause" class="act" hidden title="Pause the program (F6)" aria-label="Pause">
+        <svg class="icon-pause" viewBox="0 0 24 24"><path d="M6 5h4v14H6zm8 0h4v14h-4z"/></svg><svg class="icon-play" viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg></button>
+          <button id="stop" class="act" hidden title="Stop the program" aria-label="Stop">
+        <svg viewBox="0 0 24 24"><path d="M6 6h12v12H6z"/></svg></button>
+        </div>
+      </div>
+      <div id="breadcrumbs" aria-label="Breadcrumbs"></div>
+      <div id="editorWrap">
+        <div id="editor"></div>
+        <textarea id="fallback" spellcheck="false" hidden></textarea>
+        <div id="binaryNote" class="binary" hidden></div>
+        <div id="imageEditor" class="binary imgeditor" hidden>
+          <div class="imgbar"><span id="imageEditorTitle"></span><span id="imageEditorNote"></span></div>
+          <div id="imageCanvasHost"></div>
+        </div>
+        <div id="loadNote" class="binary">Loading the editor&hellip;</div>
+        <div id="welcome" hidden>
+          <h2>wasm-clang</h2>
+          <p>Open a file from the Explorer, or <a href="#" id="welcomeNew">create a new one</a>.</p>
+          <p class="kbd">Run <kbd>Ctrl</kbd>+<kbd>Enter</kbd> &middot; Commands <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>P</kbd> &middot; Files <kbd>Ctrl</kbd>+<kbd>P</kbd></p>
+        </div>
+      </div>
+      <div id="splitH" class="split h" role="separator" aria-orientation="horizontal"></div>
+      <div id="bottom">
+        <div id="paneltabs" class="paneltabs" role="tablist">
+          <button id="tabProblems" class="tab" role="tab">PROBLEMS <span id="problemBadge" class="badge" hidden>0</span></button>
+          <button id="tabOutput" class="tab active" role="tab">OUTPUT</button>
+          <button id="tabCanvas" class="tab" role="tab">CANVAS</button>
+          <button id="tabBuild" class="tab" role="tab">BUILD</button>
+          <button id="tabDecompile" class="tab" role="tab">DECOMPILE</button>
+          <button id="tabCompiler" class="tab" role="tab">COMPILER</button>
+          <button id="tabLinker" class="tab" role="tab">LINKER</button>
+          <button id="tabMake" class="tab" role="tab">MAKE</button>
+          <span class="grow"></span>
+          <button id="panelClose" class="icon-btn" title="Hide the panel (Ctrl+J)" aria-label="Close Panel">&#x2715;</button>
+        </div>
+        <div id="panels">
+          <div id="problemsWrap" class="panel" hidden>
+            <p id="noProblems" class="note">No problems have been detected in the project.</p>
+            <ul id="problems"></ul>
+          </div>
+          <div id="outputWrap" class="panel">
+            <p id="featureNote" class="note"></p>
+            <pre id="diagnostics" class="output" hidden></pre>
+            <pre id="output" class="output">Press Run to compile and run your files.</pre>
+            <details id="stdinBox">
+              <summary>Input for the program (stdin)</summary>
+              <textarea id="stdin" class="plain" spellcheck="false" rows="3"></textarea>
+            </details>
+          </div>
+          <div id="canvasWrap" class="panel canvaswrap" hidden>
+            <canvas id="canvas" class="canvas"></canvas>
+            <p id="canvasNote" class="note"></p>
+          </div>
+          <div id="decompileWrap" class="panel" hidden>
+            <p class="note" id="decompNote">Build for a Linux, Windows or macOS target to see the C that Ghidra's decompiler recovers from the program it made.</p>
+            <label class="field" id="decompImageLabel" hidden>Program <select id="decompImage"></select></label>
+            <label class="field" id="decompFuncLabel" hidden>Function <select id="decompFunc"></select></label>
+            <pre id="decompOut" class="output"></pre>
+          </div>
+          <div id="compilerWrap" class="panel optpanel" hidden>
+            <label class="optrow">Options
+              <textarea id="compileFlags" class="plain" rows="2" spellcheck="false" placeholder="-O3 -DDEBUG=1 -std=c++20 -Wall -I."></textarea></label>
+            <div class="cmd"><span class="tag" id="compileFileLabel">Run</span><pre id="compileCommandRun" class="output"></pre></div>
+            <div class="cmd"><span class="tag" id="compileBuildLabel">Build</span><pre id="compileCommandBuild" class="output"></pre></div>
+          </div>
+          <div id="linkerWrap" class="panel optpanel" hidden>
+            <label class="optrow">Options
+              <textarea id="linkFlags" class="plain" rows="2" spellcheck="false" placeholder="SDL=dynamic  --stack-first  -z stack-size=2097152"></textarea></label>
+            <label class="optrow">Script
+              <select id="linkScript"><option value="">None</option></select></label>
+            <div class="cmd"><span class="tag">Run</span><pre id="linkCommandRun" class="output"></pre></div>
+            <div class="cmd"><span class="tag" id="linkBuildLabel">Build</span><pre id="linkCommandBuild" class="output"></pre></div>
+          </div>
+          <div id="makeWrap" class="panel optpanel" hidden>
+            <div class="makebar">
+              <span class="tag">make</span>
+              <input id="makeArgs" type="text" class="plain" spellcheck="false" placeholder="SDL=static   CC=&quot;clang --target=x86_64-w64-windows-gnu&quot;   info" autocomplete="off">
+              <button id="makeRun" title="Run the Makefile of the project (Ctrl+Shift+M)">Run</button>
+            </div>
+            <pre id="makeOut" class="output"></pre>
+            <div id="makeFiles" class="makefiles"></div>
+          </div>
+          <div id="buildWrap" class="panel" hidden>
+            <p id="targetNote" class="note"></p>
+            <p id="saveDataNote" class="note"></p>
+            <p id="buildStatus" class="note">Pick a system under Run and Build and press Build.</p>
+            <table id="files" hidden>
+              <thead><tr><th>File</th><th>What it is</th><th>Size</th><th></th></tr></thead>
+              <tbody id="filesBody"></tbody>
+            </table>
+            <p id="chmodHint" class="note"></p>
+          </div>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <footer id="statusbar">
+    <button id="sbProblems" class="sb" title="Problems (click to show)"><span id="sbErrors">&#x2297; 0</span> <span id="sbWarnings">&#x26A0; 0</span></button>
+    <span id="status" class="sb-text">Loading&hellip;</span>
+    <span class="grow"></span>
+    <span id="sbPos" class="sb-text" title="Line and column">Ln 1, Col 1</span>
+    <span id="sbIndent" class="sb-text" title="Indentation used by the editor; it follows the code style chosen under Run and Build (or a .clang-format file)">Spaces: 2</span>
+    <span class="sb-text">UTF-8</span>
+    <span class="sb-text">LF</span>
+    <button id="sbLang" class="sb" title="Language of this file">Plain Text</button>
+    <button id="sbTarget" class="sb" title="The system Build produces programs for (click to change)">wasm32-wasi</button>
+    <span id="sbWasm" class="sb-text" title="WebAssembly features used by Run"></span>
+  </footer>
+</div>
+<div id="dropOverlay" hidden>Drop to add to your project</div>
+<div id="ctxMenu" class="ctxmenu" hidden></div>
+<div id="palette" hidden>
+  <div class="palette-box">
+    <input id="paletteInput" spellcheck="false" autocomplete="off" aria-label="Command Palette">
+    <ul id="paletteList" role="listbox"></ul>
+  </div>
+</div>
+
+<script>
+  // Everything here is static: no server code, and no node at run time. Monaco
+  // is plain JavaScript files in vendor/monaco.
+  if (location.protocol === 'file:') {
+    document.addEventListener('DOMContentLoaded', () => {
+      document.getElementById('loadNote').textContent =
+          'Open this page through a web server (for example "python3 -m http.server" in this folder, then ' +
+          'http://localhost:8000/). Browsers do not allow workers or WebAssembly streaming from file:// pages.';
+    });
+  }
+</script>
+<script src="vendor/monaco/vs/loader.js"></script>
+<script src="wasmfeatures.js"></script>
+<script src="targets_data.js"></script>
+<script src="ghidra.js"></script>
+<script src="cppservice.js"></script>
+  <script src="make.js"></script>
+  <script src="playground.js"></script>
+<script src="pwa.js" data-banner></script>
+</body>
+</html>

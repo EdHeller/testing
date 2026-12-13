@@ -1,0 +1,62 @@
+# Runs on real macOS (GitHub-hosted runners): the C self-test, the programs this project's own Build makes for macOS, and GCC's c-torture tests.
+# Start it from the Actions tab ("Run workflow"). Everything it prints is also saved as the artifact "macos-logs-<runner>".
+name: macOS
+
+on:
+  workflow_dispatch:
+
+jobs:
+  macos:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-15, macos-15-intel]   # macOS 15 on Apple silicon, and on Intel
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Machine
+        run: |
+          mkdir -p logs
+          { uname -a; sw_vers; clang --version; node --version; } | tee logs/machine.txt
+
+      # 1. the POSIX self-test, built by this machine's clang
+      - name: C self-test (Apple clang)
+        run: |
+          set -o pipefail
+          cc -O1 -o mac_c_test tests/mac_c_test.c
+          ./mac_c_test | tee logs/self_test_native.log
+
+      # 2. the same file built by the playground's Build for macOS, then run here (this is the check Darling could not do)
+      - name: Playground-built macOS programs
+        run: |
+          set -o pipefail
+          for t in macos-arm64 macos-x86_64; do
+            node tests/build_target_program.js $t tests/mac_c_test.c "logs/mac_c_test_$t" 2>&1 | tee -a logs/playground_build.log
+          done
+          chmod +x logs/mac_c_test_*
+          native=$(uname -m); [ "$native" = x86_64 ] && other=arm64 || other=x86_64
+          if [ "$native" = x86_64 ]; then run_native=macos-x86_64; else run_native=macos-arm64; fi
+          echo "== $run_native (native)" | tee logs/self_test_playground.log
+          ./logs/mac_c_test_$run_native | tee -a logs/self_test_playground.log
+          # the other architecture: x86-64 on Apple silicon needs Rosetta, which the runner has; arm64 cannot run on Intel
+          if [ "$native" = arm64 ]; then
+            echo "== macos-x86_64 (Rosetta)" | tee -a logs/self_test_playground.log
+            arch -x86_64 ./logs/mac_c_test_macos-x86_64 | tee -a logs/self_test_playground.log || true
+          fi
+
+      # 3. c-torture with Apple clang (-O2 and -O0)
+      - name: c-torture, -O2
+        run: node tests/run_c_torture_here.js --opt 2 --log logs/c_torture_O2.log
+      - name: c-torture, -O0
+        if: always()
+        run: node tests/run_c_torture_here.js --opt 0 --log logs/c_torture_O0.log
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: macos-logs-${{ matrix.os }}
+          path: logs/

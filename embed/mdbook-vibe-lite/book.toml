@@ -1,0 +1,18 @@
+# book.toml: the file in the root folder of the book, next to the src/ and theme/ folders.
+
+[book]
+title = "Programming"
+description = "A book about programming."
+authors = []
+language = "en"
+src = "src"
+
+[output.html]
+default-theme = "ayu"
+preferred-dark-theme = "ayu"
+
+# Line numbers in the C and C++ code blocks. mdBook only turns them on together with editable = true. Delete these three lines for blocks
+# without line numbers.
+[output.html.playground]
+editable = true
+line-numbers = true

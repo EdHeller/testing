@@ -1,0 +1,18 @@
+{
+  "id": "./index.html",
+  "name": "wasm-clang playground",
+  "short_name": "wasm-clang",
+  "description": "A C/C++ playground: clang and lld run as WebAssembly in the browser, with builds for Linux, Windows, macOS, DOS and Cosmopolitan.",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "theme_color": "#1e1e1e",
+  "background_color": "#1e1e1e",
+  "categories": ["developer", "productivity"],
+  "icons": [
+    {"src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any"},
+    {"src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any"},
+    {"src": "icons/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable"}
+  ]
+}

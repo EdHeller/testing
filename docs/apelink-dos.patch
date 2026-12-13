@@ -1,0 +1,220 @@
+--- a/tool/build/apelink.c	2026-12-08 09:01:36.214447507 +0000
++++ b/tool/build/apelink.c	2026-12-08 09:01:47.181340450 +0000
+@@ -149,6 +149,12 @@
+   "  -B         force bypassing of any binfmt_misc loader\n"   \
+   "             by using alternative 'APEDBG=' file magic\n"   \
+   "\n"                                                         \
++  "  -D STUB    make the file start on dos by itself: STUB is\n" \
++  "             a real mode program (at most 16kb, no 0x27\n"  \
++  "             byte) that the dos header points at. needs the\n" \
++  "             windows bit in -V. replaces the 'MZqFpD='\n"   \
++  "             magic by \"MZ=a\\n\\0#\", see ape/loader.c\n"      \
++  "\n"                                                         \
+   "ARGUMENTS\n"                                                \
+   "\n"                                                         \
+   "  OUTPUT     is your ape executable\n"                      \
+@@ -259,6 +265,10 @@
+ static bool force_bypass_binfmt_misc;
+ static bool generate_debuggable_binary;
+ static bool dont_path_lookup_ape_loader;
++static char *dos_stub;
++static size_t dos_stub_size;
++static char *r_dos_e_cparhdr;
++static char *r_dos_e_lfarlc;
+ static Hacl_Hash_Blake2b_state_t *hasher;
+ _Alignas(4096) static char prologue[1048576];
+ static const char *macos_silicon_loader_source_path;
+@@ -373,6 +383,24 @@
+   HashInput(str, strlen(str));
+ }
+ 
++static char *LoadFile(const char *path, size_t *out_size) {
++  int fd;
++  char *data;
++  ssize_t size;
++  if ((fd = open(path, O_RDONLY)) == -1)
++    DieSys(path);
++  if ((size = lseek(fd, 0, SEEK_END)) == -1)
++    DieSys(path);
++  data = Malloc(size + 1);
++  if (pread(fd, data, size, 0) != size)
++    DieSys(path);
++  if (close(fd))
++    DieSys(path);
++  HashInput(data, size);
++  *out_size = size;
++  return data;
++}
++
+ static char *LoadSourceCode(const char *path) {
+   int fd;
+   size_t i;
+@@ -997,7 +1025,7 @@
+ static void GetOpts(int argc, char *argv[]) {
+   int opt, bits;
+   bool got_support_vector = false;
+-  while ((opt = getopt(argc, argv, "hvgsGBo:l:k:S:M:V:")) != -1) {
++  while ((opt = getopt(argc, argv, "hvgsGBD:o:l:k:S:M:V:")) != -1) {
+     switch (opt) {
+       case 'o':
+         outpath = optarg;
+@@ -1042,6 +1070,10 @@
+         HashInputString("-G");
+         dont_path_lookup_ape_loader = true;
+         break;
++      case 'D':
++        HashInputString("-D");
++        dos_stub = LoadFile(optarg, &dos_stub_size);
++        break;
+       case 'M':
+         HashInputString("-M");
+         macos_silicon_loader_source_path = optarg;
+@@ -1672,6 +1704,35 @@
+   return stpcpy(p, "; then\n");
+ }
+ 
++static char *TerminateDosHeader(char *p);
++
++// the dos header when -D is used. dos reads it as an exe: e_cblp=0x613d
++// ("=a"), e_cp=10 (the newline), e_crlc=0x23 ("#"), and loads 25.4kb of
++// the file from e_cparhdr*16 on (this is where the stub goes, see
++// PlaceDosStub). shells read line 1 as the assignment MZ=a (three letters
++// one of them lower case: zsh runs it as a script; no control character:
++// dash does too), line 2 (NUL # and header fields: any byte but newline)
++// as a comment, and line 3 starts the string that terminates at byte 40.
++static char *GenerateDosStubHeader(char *p) {
++  p = mempcpy(p, "MZ=a\n\0#\0", 8);  //  0: e_magic e_cblp e_cp e_crlc
++  r_dos_e_cparhdr = p;
++  p = WRITE16LE(p, 0);       //  8: e_cparhdr: module offset / 16 (fixed up)
++  p = WRITE16LE(p, 0x0b00);  // 10: e_minalloc: 64kb from the module start
++  p = WRITE16LE(p, 0x0b00);  // 12: e_maxalloc
++  p = WRITE16LE(p, 0x0800);  // 14: e_ss: module + 32kb, not in the code
++  p = WRITE16LE(p, 0x1000);  // 16: e_sp
++  p = WRITE16LE(p, 0);       // 18: e_csum
++  p = WRITE16LE(p, 2);       // 20: e_ip: the zero relocs patch word 0
++  p = WRITE16LE(p, 0);       // 22: e_cs
++  r_dos_e_lfarlc = p;
++  p = WRITE16LE(p, 0);       // 24: e_lfarlc: 35 zero relocs (fixed up)
++  p = WRITE16LE(p, 0xa00);   // 26: e_ovno: ends the comment (newline)
++  p = mempcpy(p, "MZ='", 4);  // 28: opens the string
++  memset(p, 0, 8);
++  p += 8;                     // 32: ... up to byte 40
++  return TerminateDosHeader(p);
++}
++
+ static char *FinishGeneratingDosHeader(char *p) {
+   p = WRITE16LE(p, 0x1000);  // 10: MZ: lowers upper bound load / 16
+   p = WRITE16LE(p, 0xf800);  // 12: MZ: roll greed on bss
+@@ -1688,7 +1749,10 @@
+   p = WRITE16LE(p, 0);       // 34
+   p = WRITE16LE(p, 0);       // 36
+   p = WRITE16LE(p, 0);       // 38
++  return TerminateDosHeader(p);
++}
+ 
++static char *TerminateDosHeader(char *p) {
+   // terminate the shell quote started earlier in the ape magic. the big
+   // concern with shell script quoting, is that binary content might get
+   // generated in the dos stub which has an ascii value that is the same
+@@ -1717,6 +1781,35 @@
+   return WRITE32LE(p, 0);
+ }
+ 
++// the stub (module) and 35 zero relocations go behind the headers. dos loads
++// the file up to byte 9*512+0x613d, so the stub has to be inside that, and
++// the bytes of e_cparhdr and e_lfarlc must not be newlines (see above)
++static bool HasNewline16(unsigned x) {
++  return (x & 255) == '\n' || ((x >> 8) & 255) == '\n';
++}
++
++static char *PlaceDosStub(char *p) {
++  char *relocs, *stub;
++  if (!dos_stub_size || dos_stub_size > 16384 ||
++      memchr(dos_stub, 0x27, dos_stub_size)) {
++    Die("-D", "stub must be 1..16384 bytes and have no 0x27 byte");
++  }
++  relocs = prologue + ROUNDUP(p - prologue, 16);
++  while (HasNewline16(relocs - prologue) ||
++         HasNewline16((relocs + 144 - prologue) / 16)) {
++    relocs += 16;
++  }
++  stub = relocs + 144;
++  if (stub - prologue + dos_stub_size > 9 * 512 + 0x613d) {
++    Die("-D", "headers too big: the stub would be out of reach for dos");
++  }
++  memset(relocs, 0, 144);
++  WRITE16LE(r_dos_e_cparhdr, (stub - prologue) / 16);
++  WRITE16LE(r_dos_e_lfarlc, relocs - prologue);
++  memcpy(stub, dos_stub, dos_stub_size);
++  return stub + dos_stub_size;
++}
++
+ static char *CopyMasterBootRecord(char *p) {
+   Elf64_Off off;
+   Elf64_Shdr *shdr;
+@@ -1988,6 +2081,8 @@
+       if (support_vector & (_HOSTWINDOWS | _HOSTMETAL)) {
+         p = FinishGeneratingDosHeader(p);
+       }
++    } else if ((support_vector & _HOSTWINDOWS) && dos_stub) {
++      p = GenerateDosStubHeader(p);
+     } else if (support_vector & _HOSTWINDOWS) {
+       p = stpcpy(p, "MZqFpD='\n\n");
+       p = FinishGeneratingDosHeader(p);
+@@ -1999,7 +2094,8 @@
+         p = stpcpy(p, "jartsr=\n");
+       }
+     }
+-    if (support_vector & _HOSTMETAL) {
++    if ((support_vector & _HOSTMETAL) && !dos_stub) {
++      // the boot sector starts with the mz header, which -D replaces
+       p = CopyMasterBootRecord(p);
+     }
+     p = stpcpy(p, "\n");
+@@ -2295,6 +2391,9 @@
+   for (i = 0; i < inputs.n; ++i) {
+     p = SecondPass2(p, inputs.p + i);
+   }
++  if (dos_stub) {
++    p = PlaceDosStub(p);
++  }
+   prologue_bytes = p - prologue;
+ 
+   // write the output file
+--- a/ape/loader.c	2026-12-08 09:01:36.216452378 +0000
++++ b/ape/loader.c	2026-12-08 09:01:36.256481619 +0000
+@@ -1093,6 +1093,7 @@
+      3. all elf printf lines must exist in the first 8192 bytes of file
+      4. elf program headers may appear anywhere in the binary */
+   if (READ64(ebuf->buf) == READ64("MZqFpD='") ||
++      READ64(ebuf->buf) == READ64("MZ=a\n\0#") ||  // apelink -D
+       READ64(ebuf->buf) == READ64("jartsr='") ||
+       READ64(ebuf->buf) == READ64("APEDBG='")) {
+     for (p = ebuf->buf; p < pe; ++p) {
+--- a/ape/ape-m1.c	2026-12-08 09:01:36.216501410 +0000
++++ b/ape/ape-m1.c	2026-12-08 09:01:36.256678252 +0000
+@@ -1105,6 +1105,7 @@
+      3. all elf printf lines must exist in the first 8192 bytes of file
+      4. elf program headers may appear anywhere in the binary */
+   if (READ64(ebuf->buf) == READ64("MZqFpD='") ||
++      READ64(ebuf->buf) == READ64("MZ=a\n\0#") ||  // apelink -D
+       READ64(ebuf->buf) == READ64("jartsr='") ||
+       READ64(ebuf->buf) == READ64("APEDBG='")) {
+     for (p = ebuf->buf; p < pe; ++p) {
+--- a/libc/calls/isapemagic.c	2026-12-08 09:01:36.218614524 +0000
++++ b/libc/calls/isapemagic.c	2026-12-08 09:01:36.257127529 +0000
+@@ -25,6 +25,7 @@
+ bool IsApeLoadable(char buf[8]) {
+   return READ32LE(buf) == READ32LE("\177ELF") ||
+          READ64LE(buf) == READ64LE("MZqFpD='") ||
++         READ64LE(buf) == READ64LE("MZ=a\n\0#") ||
+          READ64LE(buf) == READ64LE("jartsr='");
+ }
+ 
+@@ -33,5 +34,6 @@
+  */
+ bool IsApeMagic(const char buf[8]) {
+   return READ64LE(buf) == READ64LE("MZqFpD='") ||
++         READ64LE(buf) == READ64LE("MZ=a\n\0#") ||
+          READ64LE(buf) == READ64LE("jartsr='");
+ }

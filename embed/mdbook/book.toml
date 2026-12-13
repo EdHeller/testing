@@ -1,0 +1,12 @@
+[book]
+title = "Runnable C and C++"
+language = "en"
+src = "src"
+
+[output.html]
+# theme/head.hbs adds the script; the wasm-clang/ folder lives in src/.
+
+# Like "mdbook test" for Rust: "mdbook build" builds and runs every C/C++ block and fails when one is wrong.
+# (mdBook starts a renderer in book/c-test, hence the ../..) Remove this section if you do not have node 24 or newer.
+[output.c-test]
+command = "node --experimental-wasm-exnref ../../src/wasm-clang/mdbook-c-test.js"

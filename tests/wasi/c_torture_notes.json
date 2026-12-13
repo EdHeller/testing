@@ -1,0 +1,22 @@
+{
+ "20031003-1.c": "undefined behaviour: (int)2147483648.0f; GCC saturates with -fno-trapping-math, WebAssembly's i32.trunc traps (the saturating feature is not enabled)",
+ "20101011-1.c": "needs a SIGFPE handler (-fnon-call-exceptions): WebAssembly has no signals, division by zero traps",
+ "20230630-2.c": "GCC-specific bit-field layout with scalar_storage_order",
+ "20230630-4.c": "GCC-specific bit-field layout with scalar_storage_order",
+ "921202-1.c": "needs more than the 1 MB default stack (STACK_SIZE test); raise -z stack-size",
+ "alias-1.c": "WebAssembly has no symbol aliases that the optimizer can see (GCC alias attribute test)",
+ "alias-4.c": "WebAssembly has no symbol aliases that the optimizer can see (GCC alias attribute test)",
+ "bitfld-3.c": "GCC promotes wide bit-fields to a type of their own width; clang uses the declared type (different, both legal for >int bit-fields)",
+ "bitfld-5.c": "GCC promotes wide bit-fields to a type of their own width; clang uses the declared type",
+ "eeprof-1.c": "needs __builtin_return_address and -finstrument-functions hooks (GCC)",
+ "fprintf-chk-1.c": "tests GCC's _FORTIFY_SOURCE rewriting to glibc __fprintf_chk, which clang does not do",
+ "printf-chk-1.c": "tests GCC's _FORTIFY_SOURCE rewriting to glibc __printf_chk, which clang does not do",
+ "vfprintf-chk-1.c": "tests GCC's _FORTIFY_SOURCE rewriting to glibc __vfprintf_chk, which clang does not do",
+ "vprintf-chk-1.c": "tests GCC's _FORTIFY_SOURCE rewriting to glibc __vprintf_chk, which clang does not do",
+ "pr23135.c": "passes 128 KB structures by value: needs more than the 1 MB default stack at -O0",
+ "pr32244-1.c": "GCC promotes wide bit-fields to a type of their own width; clang uses the declared type",
+ "pr34971.c": "GCC promotes wide bit-fields to a type of their own width; clang uses the declared type",
+ "pr67037.c": "calls a function through a pointer of the wrong type (undefined behaviour); WebAssembly checks signatures",
+ "pr79043.c": "uses GCC's optimize(\"-fno-strict-aliasing\") function attribute, which clang ignores",
+ "pr79286.c": "uses GCC's optimize attribute, which clang ignores"
+}

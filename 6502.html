@@ -1,0 +1,55 @@
+<!--
+ Copyright 2020 WebAssembly Community Group participants
+
+ Licensed under the Apache License, Version 2.0 (the "License");
+ you may not use this file except in compliance with the License.
+ You may obtain a copy of the License at
+
+     http://www.apache.org/licenses/LICENSE-2.0
+
+ Unless required by applicable law or agreed to in writing, software
+ distributed under the License is distributed on an "AS IS" BASIS,
+ WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ See the License for the specific language governing permissions and
+ limitations under the License.
+-->
+<!DOCTYPE html>
+<head>
+<meta name="viewport" content="width=480">
+<link rel="manifest" href="manifest.webmanifest"/>
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png"/>
+<link rel="icon" type="image/png" href="icons/icon-192.png"/>
+<meta name="theme-color" content="#1e1e1e"/>
+<meta name="mobile-web-app-capable" content="yes"/>
+<meta name="apple-mobile-web-app-capable" content="yes"/>
+<meta name="apple-mobile-web-app-title" content="wasm-clang"/>
+<link rel="stylesheet" href="main.css"/>
+<link rel="stylesheet" href="vendor/lib/golden-layout/css/goldenlayout-base.css"/>
+<link rel="stylesheet" href="vendor/lib/golden-layout/css/themes/goldenlayout-light-theme.css"/>
+<link rel="stylesheet" href="vendor/lib/xterm/xterm.css"/>
+</head>
+<body>
+  <script src="vendor/lib/jquery.min.js"></script>
+  <script src="vendor/lib/ace/ace.js"></script>
+  <script src="vendor/lib/xterm/xterm.js"></script>
+  <script src="vendor/lib/xterm/addon-fit.js"></script>
+  <div id="all" class="horiz">
+    <div class="toolbar-left">
+      <select id="keyboard">
+        <option value="vim">vim</option>
+        <option value="emacs">emacs</option>
+        <option value="sublime">sublime</option>
+      </select>
+      <button id="download">download</button>
+      <a id="downloadLink" download="output.bin" class="hidden"></a>
+    </div>
+    <div class="toolbar-right">
+      <button id="reset">reset</button>
+    </div>
+    <div id="layout"></div>
+  </div>
+  <script src="shared.js"></script>
+  <script src="shared_web.js"></script>
+  <script src="6502.js"></script>
+<script src="pwa.js"></script>
+</body>

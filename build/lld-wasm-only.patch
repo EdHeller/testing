@@ -1,0 +1,80 @@
+diff --git a/lld/tools/lld/CMakeLists.txt b/lld/tools/lld/CMakeLists.txt
+index 1d1a7ff44..a1e99447b 100644
+--- a/lld/tools/lld/CMakeLists.txt
++++ b/lld/tools/lld/CMakeLists.txt
+@@ -24,15 +24,25 @@ function(lld_target_link_libraries target type)
+   target_link_libraries(${target} ${type} ${ARGN})
+ endfunction()
+ 
+-lld_target_link_libraries(lld
+-  PRIVATE
+-  lldCommon
+-  lldCOFF
+-  lldELF
+-  lldMachO
+-  lldMinGW
+-  lldWasm
+-  )
++option(LLD_WASM_ONLY "Build the lld tool with only the WebAssembly linker" OFF)
++if(LLD_WASM_ONLY)
++  target_compile_definitions(lld PRIVATE LLD_WASM_ONLY)
++  lld_target_link_libraries(lld
++    PRIVATE
++    lldCommon
++    lldWasm
++    )
++else()
++  lld_target_link_libraries(lld
++    PRIVATE
++    lldCommon
++    lldCOFF
++    lldELF
++    lldMachO
++    lldMinGW
++    lldWasm
++    )
++endif()
+ 
+ if(NOT LLD_SYMLINKS_TO_CREATE)
+   set(LLD_SYMLINKS_TO_CREATE
+diff --git a/lld/tools/lld/lld.cpp b/lld/tools/lld/lld.cpp
+index d6800fa1e..0611bf9f3 100644
+--- a/lld/tools/lld/lld.cpp
++++ b/lld/tools/lld/lld.cpp
+@@ -66,11 +66,18 @@ static unsigned inTestVerbosity() {
+   return v;
+ }
+ 
++#ifdef LLD_WASM_ONLY
++// Only the WebAssembly linker (for a small download).
++LLD_HAS_DRIVER(wasm)
++#define LLD_TOOL_DRIVERS {{lld::Wasm, &lld::wasm::link}}
++#else
+ LLD_HAS_DRIVER(coff)
+ LLD_HAS_DRIVER(elf)
+ LLD_HAS_DRIVER(mingw)
+ LLD_HAS_DRIVER(macho)
+ LLD_HAS_DRIVER(wasm)
++#define LLD_TOOL_DRIVERS LLD_ALL_DRIVERS
++#endif
+ 
+ int lld_main(int argc, char **argv, const llvm::ToolContext &) {
+   sys::Process::UseANSIEscapeCodes(true);
+@@ -87,7 +94,7 @@ int lld_main(int argc, char **argv, const llvm::ToolContext &) {
+   // exception handling and no memory cleanup on exit.
+   if (!inTestVerbosity()) {
+     int r =
+-        lld::unsafeLldMain(args, llvm::outs(), llvm::errs(), LLD_ALL_DRIVERS,
++        lld::unsafeLldMain(args, llvm::outs(), llvm::errs(), LLD_TOOL_DRIVERS,
+                            /*exitEarly=*/true);
+     return r;
+   }
+@@ -100,7 +107,7 @@ int lld_main(int argc, char **argv, const llvm::ToolContext &) {
+     inTestOutputDisabled = (i != 1);
+ 
+     // Execute one iteration.
+-    auto r = lldMain(args, llvm::outs(), llvm::errs(), LLD_ALL_DRIVERS);
++    auto r = lldMain(args, llvm::outs(), llvm::errs(), LLD_TOOL_DRIVERS);
+     if (!r.canRunAgain)
+       exitLld(r.retCode); // Exit now, can't re-execute again.
+ 

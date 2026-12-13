@@ -1,0 +1,3 @@
+xz-decompress.min.js is xz-decompress 0.2.3 (https://github.com/httptoolkit/xz-decompress), MIT licensed.
+It is based on xzwasm (c) Steve Sanderson (MIT), and contains xz-embedded by
+Lasse Collin and Igor Pavlov (public domain) and walloc (c) 2020 Igalia, S.L. (MIT).

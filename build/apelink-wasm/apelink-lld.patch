@@ -1,0 +1,12 @@
+--- a/apelink.c	2026-11-11 14:01:15.913529756 +0000
++++ b/apelink.c	2026-11-12 05:01:55.963990537 +0000
+@@ -1262,7 +1262,8 @@
+   st = GetElfSectionAddress(in->elf, in->size, sh);
+   if (!st || !ss)
+     Die(in->path, "missing elf symbol table");
+-  for (i = sh->sh_info; i < n; ++i) {
++  // wasm-clang: lld turns hidden symbols such as _start into local ones, so search them too.
++  for (i = 1; i < n; ++i) {
+     if (st[i].st_name && !strcmp(ss + st[i].st_name, name)) {
+       return st + i;
+     }

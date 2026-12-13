@@ -1,0 +1,20 @@
+# book.toml goes in the root folder of the book: the folder that holds src/ and theme/ (and, once you have built the book, book/).
+# You already have one. Do NOT replace it with this file: copy the lines you want into it (the title, authors and src of your own book stay).
+# Nothing here is needed for the code blocks, the Formatting button or the fonts to work; they are loaded by theme/head.hbs.
+
+[book]
+title = "My book"
+authors = ["Me"]
+language = "en"
+src = "src"
+
+[output.html]
+# The theme the book starts in (ayu, a dark one) and the one it uses on a computer set to dark mode; the paintbrush button changes it.
+default-theme = "ayu"
+preferred-dark-theme = "ayu"
+
+# Line numbers in the C and C++ code blocks (in the editor too). mdBook only passes line-numbers on to the page together with editable = true,
+# which also copies mdBook's own Rust editor files (a few hundred KB) into the book. Leave both out for blocks without line numbers.
+[output.html.playground]
+editable = true
+line-numbers = true
