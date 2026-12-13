@@ -83,6 +83,9 @@ download the result.
   Cosmopolitan's `-mtiny` libraries (the default ones need cosmocc's patched GNU ld), from cosmocc 5.0.0. On x86-64 one file of
   them is rebuilt with `build/cosmo-dlopen-tls.patch`: in 5.0.0 `cosmo_dlopen` calls host libraries (SDL3) on Cosmopolitan's own
   thread pointer, and the host C library crashes at its first thread-local access (`build/make_cosmo_sysroots.sh` explains).
+  x86-64 and fat builds also give `program.elf`: the same x86-64 program as a plain ELF file with the BSD notes (`apelink -V elf`). It starts
+  by name on Linux, FreeBSD and NetBSD (tested), where NetBSD's shell refuses the `.com` (its first line holds NUL bytes). It carries the
+  OpenBSD note too, but was not run on OpenBSD.
 - **DOS 32-bit, DJGPP style** (`dos-i386`): C programs for 32-bit protected-mode DOS. clang compiles (as for `i386-pc-windows-gnu`),
   `cofffix.js` turns the object into what DJGPP's COFF linker expects, and DJGPP's own GNU ld (binutils 2.30, built to WebAssembly
   as `djld.xz`; `build/make_djgpp_ld.sh` rebuilds it from the vanilla binutils 2.30 source, see docs/DOS_IN_APE.md) links it with DJGPP's libc into a DOS `.exe` (go32 stub + COFF). `CWSDPMI.EXE`, the DPMI host, is offered
@@ -130,6 +133,8 @@ The whole site is static: `python3 -m http.server 8000` in its folder is all tha
   and nothing to start first. Downloads go through one Save As window (a script in the page hands the bytes to the program). `build/package_desktop_native.py`
   zips it with `WebView2Loader.dll` and the site; the Windows x64 program was cross compiled on Linux with llvm-mingw (the recipe is in that
   script). Tried on Windows 11 (opens, downloads work). macOS and Linux builds are the same source but were not built or run.
+  The Rust source (`desktop-native/`) is not in this repository, only the built Windows package; see "Native app with Wasmtime" below
+  for how a package gets the current site.
 - **The compiler without Node:** `wasmcc` for Windows with wasmtime instead of Node (`build/gen_wasmcc_cmd.py` writes `wasmcc.cmd`; clang.wasm,
   lld and the sysroot folder go next to `wasmtime.exe`). The command lines were run on Linux through wasmtime's Python bindings; `wasmcc.cmd` and
   `wasmtime.exe` themselves were not tried.
@@ -327,4 +332,12 @@ with the project's files as root and working directory, plus `/tmp`.
 
 ## Native app with Wasmtime (Linux, macOS, Windows)
 
-`wasmtime-app/` is the playground in a native window (wry: WebKitGTK, WKWebView, WebView2) in which clang, lld and the WASI programs run natively in an embedded Wasmtime instead of the browser engine. A small local HTTP server serves the site and a `/_native/*` API (files, untar, run); `shared.js` detects it and uses `NativeFS`/`runNative`. The first start compiles clang and lld (about a minute) and caches the machine code. Build and package notes: `wasmtime-app/README-build.txt`, `build/package_wasmtime_app.py`. Test: `node tests/playground/pg_native_test.js <url>` against `--server`. Only Linux x86-64 was run; the Windows and macOS builds are cross compiled and untested. The LibreSprite editor and Ghidra stay browser-only.
+`wasmtime-app/` is the playground in a native window (wry: WebKitGTK, WKWebView, WebView2) in which clang, lld and the WASI programs run natively in an embedded Wasmtime instead of the browser engine. A small local HTTP server serves the site and a `/_native/*` API (files, untar, run); `shared.js` detects it and uses `NativeFS`/`runNative`. The first start compiles clang and lld (about a minute) and caches the machine code. Only Linux x86-64 was run; the Windows and macOS builds are cross compiled and untested. The LibreSprite editor and Ghidra stay browser-only.
+
+The Rust source of the app (`wasmtime-app/`, with its `README-build.txt` and `build/package_wasmtime_app.py`) is not in this repository; only the
+built packages are (`wasm-clang-wasmtime-linux-x86_64.zip`, `-windows-x86_64.zip`, `-macos.zip`, and the desktop app `wasm-clang-desktop-win-x64.zip`).
+The programs read every page file from the `site` folder next to them, so a new site needs no new program:
+`build/repackage_native.py <package.zip> <site folder> <output.zip>` replaces the `site` folder of a package (keeping the program, `WebView2Loader.dll`
+and README.txt as they are). The page tests take `PG_URL` to run against the app: start it with `--server --site <repo> --port 8765` and run, for
+example, `PG_URL=http://127.0.0.1:8765 node tests/playground/pg_cosmo_test.js .` (2026-12-13, Linux x86-64: `pg_cosmo_test`, `pg_cosmo_fat_test`
+and `pg_linker_flags_test` pass against the app with clang and lld run by Wasmtime).

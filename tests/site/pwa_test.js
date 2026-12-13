@@ -36,7 +36,8 @@ check(await p.isVisible('#pwaHint button:has-text("Install")'),'install hint wit
 await p.screenshot({path:process.env.PWA_SHOT||'/tmp/_pwa_hint.png'});await p.click('#pwaHint button:has-text("Not now")');
 // keep offline
 const res=await p.evaluate(()=>window.pwaKeepOffline());check(res.failed===0&&res.done>=6,'keep-offline cached '+res.done+'/'+res.total+' files');
-const names=await p.evaluate(async()=>await caches.keys());check(names.includes('wasm-clang-shell-v8')&&names.includes('wasm-clang-assets-v2')&&!names.includes('wasm-clang-assets-v1')&&!names.includes('v7'),'caches: '+names);
+const SW=fs.readFileSync(path.join(process.argv[2],'service_worker.js'),'utf8'),shellV=/SHELL_VERSION = '([^']+)'/.exec(SW)[1],assetV=/ASSET_VERSION = '([^']+)'/.exec(SW)[1];
+const names=await p.evaluate(async()=>await caches.keys());check(names.length===2&&names.includes('wasm-clang-shell-'+shellV)&&names.includes('wasm-clang-assets-'+assetV),'caches are the current ones (shell '+shellV+', assets '+assetV+'): '+names);
 // go offline and reload
 p.on('requestfailed',r=>console.log('REQFAIL',r.url(),r.failure()&&r.failure().errorText));p.on('console',m=>/fetch|fail/i.test(m.text())&&console.log('CONSOLE',m.text().slice(0,200)));
 await ctx.setOffline(true);

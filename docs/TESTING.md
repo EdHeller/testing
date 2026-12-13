@@ -65,7 +65,7 @@ c-torture tests that fail on **every** target, WebAssembly included, are left ou
 | Cosmopolitan on Windows | self-test: `symlink`, `readlink`, directory count, clean-up | fail | Windows creates symbolic links only for administrators or in Developer Mode; the other three depend on the link |
 | Cosmopolitan on Windows | self-test: `chmod 0600` | fails | Windows has no Unix permission bits |
 | Cosmopolitan on Windows | self-test: `execl("/bin/sh")` | fails | Windows has no `/bin/sh`. `system()` and `popen()` pass, because they use Cosmopolitan's built-in shell |
-| NetBSD | Cosmopolitan programs started by name | refused | NetBSD's `/bin/sh` will not read a file containing NUL bytes. Start them with the loader: `ape-x86_64.elf program.com` (from `sysroot-cosmo-ape.tar.xz`) |
+| NetBSD | `program.com` started by name | refused | the shell will not read a file with NUL bytes, and the `.com`'s first line must hold them (the DOS and PE headers). Use `program.elf`, which the build gives next to it and which starts by name (tested on NetBSD 11.1 and FreeBSD 15.2: self-test 186/186, threads, `cosmo_dlopen`), or start the `.com` with the loader: `ape-x86_64.elf program.com` |
 
 The reasons for every c-torture failure are in `tests/wasi/c_torture_target_notes.json`. Harness details and what the runs changed are in `tests/wasi/README.md`.
 

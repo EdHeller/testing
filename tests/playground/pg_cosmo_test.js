@@ -2,7 +2,8 @@
 // C++ program, run it (x86-64 natively, ARM64 under qemu-aarch64-static) and check the Windows side
 // statically (there is no Windows here; see pecheck.js). Then a C program with a _Thread_local variable used by two threads,
 // and a function that keeps more values live across library calls than there are free callee-saved registers (ARM64: the
-// libraries keep the thread pointer in x28, so user code must not use x28; x86-64: they read it from %gs, not %fs).
+// libraries keep the thread pointer in x28, so user code must not use x28; x86-64: they read it through __get_tls_<reg>).
+// x86-64 also gives program.elf, the plain ELF form (with the NetBSD and OpenBSD notes) that starts by name where the shell refuses the .com.
 const {start,check,summary,fs}=require('./pg2_lib.js');const checkPE=require('./pecheck.js');const cp=require('child_process');
 const SRC=`#include <iostream>
 #include <string>
@@ -42,13 +43,17 @@ await p.goto(t.url+'/index.html');await p.waitForFunction(()=>window.playgroundR
 for(const [target,name] of [['cosmo-x86_64','program.com'],['cosmo-aarch64','program.aarch64.elf']]){
   const r=await p.evaluate(async({target,src,name})=>{
     const r=await request({id:'project',target,files:[{path:'main.cpp',bytes:new TextEncoder().encode(src).buffer,build:true}],wasm3:[],warn:[],run:false});
-    return {ok:r.ok,msg:r.message,bytes:(r.files||[]).filter(f=>f.name===name).map(f=>[...new Uint8Array(f.bytes)])};
+    return {ok:r.ok,msg:r.message,bytes:(r.files||[]).filter(f=>f.name===name).map(f=>[...new Uint8Array(f.bytes)]),
+            elf:(r.files||[]).filter(f=>f.name==='program.elf').map(f=>[...new Uint8Array(f.bytes)])};
   },{target,src:SRC.replace('<string>','<string>\n#include <stdexcept>'),name});
   check(r.ok&&r.bytes.length===1,target+' builds: '+(r.msg||''));if(!r.ok)continue;
   const f=`/tmp/_cosmo_${target}`;fs.writeFileSync(f,Buffer.from(r.bytes[0]));fs.chmodSync(f,0o755);
   const run=target==='cosmo-x86_64'?cp.spawnSync(f,{encoding:'utf8'}):cp.spawnSync('qemu-aarch64-static',[f],{encoding:'utf8'});
   check(run.status===0&&/cosmopolitan 42/.test(run.stdout)&&/caught boom/.test(run.stdout),target+' runs ('+(target==='cosmo-x86_64'?'natively':'qemu-aarch64')+'): '+JSON.stringify(run.stdout)+run.stderr.slice(0,100));
-  if(target==='cosmo-x86_64'){const pe=checkPE(Buffer.from(r.bytes[0]));check(pe.length===0,'Windows PE headers and import table are well formed: '+pe.join('; '));}
+  if(target==='cosmo-x86_64'){const pe=checkPE(Buffer.from(r.bytes[0]));check(pe.length===0,'Windows PE headers and import table are well formed: '+pe.join('; '));
+    const e=Buffer.from(r.elf[0]||[]);check(e.length>64&&e.readUInt32BE(0)===0x7f454c46&&e.includes('NetBSD\0')&&e.includes('OpenBSD\0'),'program.elf is an ELF file with the NetBSD and OpenBSD notes ('+e.length+' bytes)');
+    const g='/tmp/_cosmo_elf';fs.writeFileSync(g,e);fs.chmodSync(g,0o755);const er=cp.spawnSync(g,{encoding:'utf8'});
+    check(er.status===0&&er.stdout===run.stdout,'program.elf starts by name and prints the same: '+JSON.stringify(er.stdout));}
 }
 for(const [target,name] of [['cosmo-x86_64','program.com'],['cosmo-aarch64','program.aarch64.elf']]){
   const r=await p.evaluate(async({target,src,name})=>{

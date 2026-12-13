@@ -7,7 +7,7 @@
 // (.xz/.tar.xz toolchain and sysroots, wasm, Monaco; cache-first, kept across shell versions).
 // Bump SHELL_VERSION when the precache list changes; bump ASSET_VERSION only to drop all downloaded toolchains.
 const SHELL_VERSION = 'v10';
-const ASSET_VERSION = 'v2';   // v2: djld.xz and the SDL3 DOS sysroots were rebuilt under the same names
+const ASSET_VERSION = 'v3';   // v3: the Cosmopolitan sysroots (cosmocc 5.0.0) replaced the 4.0.2 ones under the same names
 const SHELL_CACHE = 'wasm-clang-shell-' + SHELL_VERSION;
 const ASSET_CACHE = 'wasm-clang-assets-' + ASSET_VERSION;
 const expectedCaches = [SHELL_CACHE, ASSET_CACHE];

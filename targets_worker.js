@@ -617,6 +617,15 @@ async function loadWasiEh() {
   wasiEhLoaded = true;
 }
 
+// The x86-64 program as a plain ELF file with the OpenBSD and NetBSD notes (apelink -V elf: one input, Unix systems only).
+// The .com starts with a shell script whose first line holds NUL bytes (the DOS and PE headers), and NetBSD's /bin/sh
+// refuses those, so there the .com only starts through the APE loader. This file starts by name on Linux, FreeBSD and
+// NetBSD (tested; it has the OpenBSD note too, untested there). Not on Windows or macOS: use program.com there.
+async function cosmoUnixElf(files) {
+  await tool('apelink', 'apelink', '-V', 'elf', '-s', '-o', 'program.elf', 'program.com.dbg');
+  files.push({name: 'program.elf', kind: 'x86-64 ELF for Linux and the BSDs (starts by name on NetBSD, whose shell refuses program.com)', bytes: readFile('program.elf')});
+}
+
 // Builds a project for both Cosmopolitan architectures and joins them into one fat
 // "actually portable executable" with apelink (Cosmopolitan's linker, running as
 // apelink.wasm), the way cosmocc does.
@@ -757,6 +766,7 @@ async function buildCosmoFat(msg, target) {
   if (!bytes) bytes = (await link({x86: `${lib}/ape-x86_64.elf`, arm: `${lib}/ape-aarch64.elf`, m1: `${lib}/ape-m1.c`})).buffer;
   files.push({name: 'program.com', kind: dosAlone ? 'Cosmopolitan fat executable (x86-64, ARM64 and DOS: DOS runs it by itself, with the 32-bit DOS program at its end)' : dosExe ? 'Cosmopolitan fat executable (x86-64 and ARM64, with the DOS program at its end: run it on DOS with APEDOS.EXE)' : 'Cosmopolitan fat executable (x86-64 and ARM64)', bytes, primary: true});
   files.push(...dosFiles);
+  await cosmoUnixElf(files);
   for (const f of target.extraFiles || []) files.push({name: f.name, kind: f.kind, bytes: readFile(f.from.replace(/^\//, ''))});
   addSdlLibraries(files);
   linkerOutputs(files);
@@ -1110,6 +1120,7 @@ async function buildProject(msg) {
     exeBytes = (await withMacPayload(new Uint8Array(exeBytes), sources, includeDirs, anyCxx)).buffer;
   }
   files.push({name: exe, kind: `${target.label} executable`, bytes: exeBytes, primary: true});
+  if (target.os === 'cosmo' && target.arch === 'x86_64') await cosmoUnixElf(files);
   for (const f of target.extraFiles || []) files.push({name: f.name, kind: f.kind, bytes: readFile(f.from.replace(/^\//, ''))});
   addSdlLibraries(files);
   linkerOutputs(files);
