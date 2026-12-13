@@ -22,6 +22,7 @@ The c-torture counts give passes out of the programs that built. The failures ar
 | QEMU (user mode) | Linux ARM 32-bit (musl) | – | 1614 / 1702 | 1626 / 1702 |
 | QEMU (user mode) | Linux RISC-V 64 (musl) | – | 1617 / 1702 | 1625 / 1702 |
 | DOSBox-X | DOS (DJGPP) | – | 1611 / 1702 | 1622 / 1702 |
+| DOSBox-X, FreeDOS 1.3 (QEMU), Linux shells, ARM64 (QEMU) | Cosmopolitan fat + DOS (`program.com` runs on DOS by itself) | 32 / 32 page checks | – | – |
 | Wine 9 | Windows x86-64 | 150 / 150 | 1611 / 1702 | 1618 / 1702 |
 | Windows 11 x64 (a real PC) | Windows x86-64 | 150 / 150 | 1610 / 1635 | 1618 / 1634 |
 | Windows 11 x64 (a real PC) | SDL3 graphics sample (x64) | window opens, exits 0 | – | – |

@@ -118,6 +118,11 @@ async function buildIn(site, target, files, extra = ['program.com']) {
   const gitTop = sh('git', ['-C', sitePath, 'rev-parse', '--show-prefix']).stdout.trim();
   const workerAt = r => sh('git', ['-C', sitePath, 'show', `${r}:${gitTop}targets_worker.js`], {maxBuffer: 1 << 28}).stdout;
   const rev = process.env.DOS_BASE_REV || sh('git', ['-C', sitePath, 'log', '--format=%H', '--', 'targets_worker.js']).stdout.split('\n').filter(Boolean).find(h => !/apestub/.test(workerAt(h)));
+  if (!rev) {   // (a repository whose history starts after apestub.js was added has no such version)
+    console.log('SKIP plain fat byte comparison: no version of targets_worker.js without apestub in the git history (set DOS_BASE_REV)');
+    fs.rmSync(tmp, {recursive: true, force: true});
+    process.exit(summary() ? 1 : 0);
+  }
   const old = path.join(tmp, 'oldsite'); fs.mkdirSync(old);
   for (const n of fs.readdirSync(sitePath)) if (n !== 'targets_worker.js' && n !== 'apestub.js' && n !== 'tests' && n !== '.git') fs.symlinkSync(path.join(sitePath, n), path.join(old, n));
   fs.writeFileSync(path.join(old, 'targets_worker.js'), workerAt(rev), 'latin1');
