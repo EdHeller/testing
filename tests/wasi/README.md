@@ -94,7 +94,7 @@ on the target is a target-specific failure. `c_torture_target_notes.json` explai
 | Cosmopolitan ARM64 (run under QEMU) | 1606 / 1625 built | not run | the same |
 | Windows x86-64 (MinGW; run with Wine 9) | 1611 / 1702 | 1618 / 1702 | `loop-2f`, `loop-2g` (no `sys/mman.h`), `pr78622` (Wine's printf has no `hh`; passes on real Windows), `comp-goto-1`, `pr36339` (`long` is 32 bits on Windows and the test keeps a pointer in it) |
 
-Wine 9 aborts (`free(): invalid pointer`) when it starts in a very large environment, so the harness and `pg_main_test.js` give it a small one (HOME, PATH, WINEPREFIX). Windows ARM64 and macOS cannot be run here (macOS: see "macOS on GitHub" in the top README).
+Wine 9 aborts (`free(): invalid pointer`) when it starts in a very large environment, so the harness and `pg_main_test.js` give it a small one (HOME, PATH, WINEPREFIX). Windows ARM64 and macOS cannot be run here (macOS: see `docs/TESTING.md`).
 
 Real Windows (2026-12-13; Windows 11 Home 10.0.26300, x64, Intel Core Ultra 9 275HX; `tests/windows_bundle`, the same programs as the Wine run): 1610 of 1635 programs pass at `-O2` and 1618 of 1634 at `-O0`. Every failure is one Wine has too, with Windows' own exit codes (`abort` is `0xC0000409`), except: `pr78622` passes (Wine's printf lacks `hh`, the UCRT has it), and at `-O2` Microsoft Defender would not start the `builtin-prefetch-1` program ("contains a virus or potentially unwanted software"), a false positive on this small unsigned test program; its `-O0` build ran and passed. The Windows self-test passes 150 of 150 there.
 

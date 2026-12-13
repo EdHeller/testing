@@ -8,6 +8,16 @@ Most of the JavaScript code can be found here. If you're interested in the imple
 
 Some notes on how I built this, sorry that they are relatively sparse: https://gist.github.com/binji/b7541f9740c21d7c6dac95cbc9ea6fca
 
+# Documentation
+
+- This README: what the playground does and how it is built.
+- [`docs/TESTING.md`](docs/TESTING.md): where it was tested, what fails and why, how to test on a real system.
+- [`tests/wasi/README.md`](tests/wasi/README.md): the test kit (WASI, c-torture on every target, libc++).
+- [`embed/README.md`](embed/README.md): runnable code blocks for web pages and mdBook.
+- [`docs/PWA.md`](docs/PWA.md): installing the site as an app.
+- [`docs/DOS_IN_APE.md`](docs/DOS_IN_APE.md): how the "Cosmopolitan fat + DOS" target puts a DOS program in an APE file.
+- [`docs/UPSTREAM_PROPOSAL_APE_DOS.md`](docs/UPSTREAM_PROPOSAL_APE_DOS.md): a draft proposal, not sent.
+
 # Directory structure
 
 ## Shared utilities
@@ -235,102 +245,12 @@ In the **Linker** tab's Options, `SDL=static` or `SDL=dynamic` does the same for
 Three samples in the dropdown (and the command palette) are too big to live inside `playground.js`, so they are gzipped JSON in `samples/`, fetched and unpacked in the page when you pick them (and kept for offline use by the service worker):
 
 - **GCC c-torture tests (C, make check)**: GCC's `gcc.c-torture/execute` suite, 1701 programs, with a `Makefile`. On the WebAssembly (WASI) target `make check` builds and runs them all, `make check ONLY=20000` only those with 20000 in the name, `make check OPT=-O0` changes the optimization level. Each test gets the options its own `dg-options` ask for. A failure that is also in the WASI baseline is printed `FAIL name (expected)` (GCC extensions, GCC optimizer tests); `FAIL name NEW` is the one to look at. On the other targets the programs are only built; run them on that system. Rebuild with `node build/make_ctorture_sample.js <gcc.c-torture/execute dir>`.
-- **C self-test (C, Linux/macOS/Cosmopolitan)**: `tests/mac_c_test.c` (see "macOS C self-check") as `main.c`. Build it for a POSIX target, download the program and run it there. It needs processes, sockets and threads, so not for WASI or DOS. Run so far: 186/186 for musl (x86-64; ARM64 under QEMU) and 188/188 for glibc (x86-64), and Cosmopolitan x86-64, ARM64 (QEMU) and fat on Linux, FreeBSD 15.2 and NetBSD 11.1 (the x86-64 half; NetBSD through the APE loader); 202/202 on macOS (GitHub's runners). The `cosmocc` 4.0.2 libraries the page uses have no `llround`, so that one check is left out there. Rebuild with `node build/make_c_selftest_sample.js`.
+- **C self-test (C, Linux/macOS/Cosmopolitan)**: `tests/mac_c_test.c` (see "macOS C self-check") as `main.c`. Build it for a POSIX target, download the program and run it there. It needs processes, sockets and threads, so not for WASI or DOS. Results: [`docs/TESTING.md`](docs/TESTING.md). Rebuild with `node build/make_c_selftest_sample.js`.
 - **C self-test, Windows (C)**: `tests/win_c_test.c`, the Windows counterpart (150 checks): LLP64 types, printf/scanf, strings, math, time, files, `CreateProcess`, setjmp, Win32 threads and atomics, wide characters and UTF-8 conversion, `LoadLibrary`. Choose the Windows x86-64 target, download `program.exe` and run it on Windows. It also runs under Wine (`tests/playground/pg_samples_test.js` does that when Wine is installed). It leaves out what Windows has no equivalent of: fork, signals, sockets, `mmap`.
 
 `tests/playground/pg_samples_test.js` loads them and runs part of the c-torture suite in the page.
 
-**macOS on GitHub.** `.github/workflows/macos.yml` (start it from the Actions tab) runs on GitHub's macOS runners, Apple silicon and Intel (virtual machines on Apple hardware, not physical Macs: the Apple silicon kernel reports `RELEASE_ARM64_VMAPPLE`): the C self-test built by Apple clang, the self-test built by this project's own Build for macOS (arm64 natively; x86-64 natively on Intel and under Rosetta on Apple silicon), and c-torture at `-O2` and `-O0`. The logs are saved as an artifact. `tests/build_target_program.js <target> <file> <out>` is the command it uses to build with the page's code.
-
-First run (2026-12-13, macOS 15.8.3, Apple clang 17.0.0 from Xcode 16.4): the self-test passes all 202 checks on both machines, built by Apple clang and by the page's code (arm64 natively and x86-64 under Rosetta on Apple silicon, x86-64 natively on Intel; the two programs the page built were byte for byte the same on both runners). c-torture with Apple clang, of 1701: Apple silicon 1610 pass at `-O2` and 1621 at `-O0`, Intel 1615 and 1627. Failing beyond the expected lists: `alias-2` and `alias-3` on both (Mach-O has no symbol aliases) and, on Apple silicon only, `alloca-1` and `pr92904` (clang's Apple arm64 target; the reasons are in `tests/wasi/c_torture_target_notes.json`). Not covered: a physical Mac, macOS versions other than 15, SDL3 windows and the GPU.
-
-**Windows without installing anything.** `node tests/windows_bundle/make_bundle.js <work dir>` builds, with the page's own code, the Windows C self-test (x64 and ARM64) and the c-torture programs at `-O2` and `-O0` for Windows x86-64, and zips them with `run.cmd` and `run.ps1` (Windows PowerShell 5.1 or later). On the PC: extract, double-click `run.cmd`; it runs everything (each test in an empty folder, 20 s limit) and writes `results-<date>.txt`, with every c-torture result next to the one Wine gave (`tests/wasi/baseline_c_torture_windows-x86_64_O*.json`) and folder names written without the user name. First run, on Windows 11 x64 with Windows PowerShell 5.1: the self-test passes 150 of 150, and c-torture fails only where it fails under Wine, except that `pr78622` passes and Defender blocked one program as a false positive (details in `tests/wasi/README.md`, under the targets table).
-
-**Running c-torture on a real system.** `node tests/run_c_torture_here.js [--opt 2] [--jobs 4] [--only text] [--cc clang]` builds and runs all the tests with the C compiler of the machine it is started on (clang, gcc or cc; Node is the only other need) and writes a log (one line per test: `PASS`, `FAIL (expected)`, `FAIL (known on some target)` or `FAIL NEW`, with the reason, then the totals and the compiler version) and a JSON file with the results. It takes the tests from `samples/c-torture.json.gz`, so it needs no GCC checkout. Use it on a real Mac, a real Windows PC (with clang or MinGW gcc in the PATH), a BSD or a real ARM or RISC-V board, and send back the `.log`. It exits 1 if there is a NEW failure. To try it without the system: `--cc x86_64-w64-mingw32-gcc --run wine64 --exe .exe` (MinGW gcc and Wine on Linux; start node with a small environment, `env -i HOME=$HOME PATH=$PATH WINEPREFIX=... node ...`, because Wine 9 aborts in a huge one). The runner was also run as a real Windows program: Windows Node 24 and llvm-mingw's `clang.exe` (clang 23.1.7, UCRT) under Wine, with no `--run` (`wine64 node.exe tests\run_c_torture_here.js --cc <path>\clang.exe`; start it with its output redirected to files, because Node under Wine fails on a pipe): 1610 pass, 0 NEW failures, as in the page. On the run that was made with MinGW gcc 13 and `--run`: 1674 pass; the failures that are not on the lists are 12 recent (2023-25) GCC tests that this old MinGW gcc does not pass either.
-
-## Cosmopolitan, fat binaries and dynamic SDL3
-
-- **Cosmopolitan fat (x86-64 + ARM64)** compiles the project twice and joins the two programs with
-  `apelink`, Cosmopolitan's own linker, running as WebAssembly (`apelink.xz`, built by
-  `build/make_apelink_wasm.sh` from Cosmopolitan's unmodified `tool/build/apelink.c` plus one small patch). The result is
-  one `program.com` for Linux, macOS, Windows and the BSDs on Intel/AMD, and Linux and macOS on ARM64. The x86-64 half
-  was run natively on Linux, FreeBSD 15.2 and NetBSD 11.1 (NetBSD's `/bin/sh` will not start an APE file: run it as
-  `ape-x86_64.elf program.com`, the loader from `sysroot-cosmo-ape.tar.xz`), and the ARM64 half under qemu with
-  Cosmopolitan's `ape-aarch64.elf` loader. Thread-local variables: the Cosmopolitan libraries keep the thread pointer at
-  `%gs:0x30` (x86-64) and in `x28` (ARM64), where clang's code does not look, so after the link the worker rewrites
-  clang's thread-pointer loads to the library's (`cosmoTlsRewrite` in `targets_worker.js`), and on ARM64 it compiles
-  with `x18` and `x28` reserved, as the libraries are. Before that, `_Thread_local` crashed, and on ARM64 any function
-  that happened to use `x28` across a library call could crash too. `apelink` runs with `-s`: the WebAssembly build
-  cannot read symbol tables, and programs that use the time zone functions (which bring a zip) needed one. The Windows
-  and macOS halves could not be run here (the Wine and Darling available cannot start any APE, not even one
-  built by the official `cosmocc`), so test them on a real machine.
-  lld's output needs a few fixes to the GNU-ld linker scripts before apelink accepts it; `make_cosmo_sysroots.sh` applies them.
-- **SDL3 on Cosmopolitan** is never built into the program. `libSDL3.a` there is a thin layer
-  (`build/sdl3-cosmo/gen.py`, `build/make_sdl3_cosmo.sh`) that, the first time SDL is used, opens the SDL3 library of the
-  system the program runs on (`SDL3.dll`, `libSDL3.so.0` or `libSDL3.dylib`, first next to the program, then wherever
-  the system looks; the environment variable `SDL3_LIBRARY` names one explicitly) with `cosmo_dlopen()`, and forwards
-  every SDL call through `cosmo_dltramp()`. A Build offers those libraries as downloads to keep next to the program.
-  **Windows:** SDL3.dll uses the Microsoft calling convention and a Cosmopolitan program the System V one, and `cosmo_dltramp()` only
-  converts integer arguments. So the generated layer has a typed wrapper for each SDL function (the prototypes are read from the SDL
-  headers when it is built) that calls the DLL as a Windows function when it runs on Windows (floating point and struct arguments are
-  right), the printf style functions (`SDL_Log`, `SDL_SetError`, `SDL_snprintf`, `SDL_RenderDebugTextFormat` ...) are formatted by the
-  program, and `SDL_RunApp` and `SDL_EnterAppMainCallbacks` run in the program (the DLL would call `SDL_AppInit` and the others with the
-  wrong convention). What cannot work on Windows is any other function pointer you hand SDL (timers, event filters, thread functions,
-  callback audio streams, log functions). Not run on Windows yet: this was only checked on Linux, and the Windows branch by reading
-  the machine code (`SDL_RenderLine` puts the renderer in `rcx`, the floats in `xmm1`..`xmm3` and the last one on the stack). A failure to
-  load `SDL3.dll` now shows a message box as well, since a program started by a double click closes its console at once.
-  `SDL3.dll` is the full Windows build (WASAPI and DirectSound audio, Direct3D 11/12 and OpenGL renderers, GPU API, Vulkan, HIDAPI, XInput, DirectInput, camera, dialogs; 3.4 MB for x86-64). Tested on Windows 11 with the full build: a Cosmopolitan program opens a Direct3D 11 window and uses WASAPI audio. Cosmopolitan's own exception handlers turn every exception into a crash signal, including ones a graphics driver throws and catches itself, so the layer removes them when SDL3.dll is first loaded and puts back one that passes on only exceptions raised by the program's own code (`tests/winprobe/diag.c` traces this step by step).
-
-  **Linux SDL3 libraries:** the `libSDL3.so.0` the site offers for the glibc targets (x86-64, ARM64, ARM, i386, RISC-V 64) and, for Cosmopolitan, x86-64 as `libSDL3.so.0` and ARM64 as `libSDL3-aarch64.so.0` is a full build (`build/make_sdl3_linux_full.sh`): X11, Wayland, KMS/DRM, OpenGL/GLES, Vulkan, ALSA, PulseAudio, PipeWire, JACK, sndio, joysticks, haptics, sensors, camera and dialogs, loaded from the system when used, so it needs only glibc 2.34 or newer (Ubuntu 22.04, Debian 12). With no display it falls back to the dummy video driver. Tested here headless and against a virtual X11 display (X11 driver, OpenGL renderer); not on real audio, Wayland or game controllers. Run here: x86-64 natively (X11 on a virtual display), ARM64, ARM and RISC-V 64 under qemu and i386 natively (window and driver lists, no display). The dynamic (`SDL=dynamic`) libraries of the musl Linux targets (`build/make_sdl3_linux_dynamic.sh`, full build by default, `HEADLESS=1` for the old one) are the same full build; run here with the musl loader on x86-64 and i386 and (under qemu) ARM64, ARM and RISC-V 64: dummy fallback and drawing; X11 could not be tried because the system libraries here are glibc ones. The macOS ones are unchanged.
-  The sample **SDL3 tour, fat Cosmopolitan (C)** (`tests/playground/pg_sdl_tour_test.js`) uses it for a fat binary and goes
-  through the SDL3 options in tables at the top of the file: every `SDL_INIT_*` subsystem, hints, a window made with a property
-  bag (resizable, borderless, always on top, high pixel density, fullscreen, hidden, maximized, transparent), the renderer
-  (vsync modes, logical presentation, blend mode, primitives, `SDL_RenderGeometry`, a streaming texture, the built-in debug
-  font), an audio stream playing a tone, joysticks and gamepads (with rumble), keyboard, text input, mouse (relative mode,
-  wheel), touch, clipboard, drag and drop, and a report of the system (CPU features, power, locale, displays, audio devices,
-  paths). Options can also be given as words on the command line (`program.com audio=0 vsync=2 fullscreen`). With no display
-  it uses SDL's dummy drivers and saves `sdl_frame.bmp`. Tested: it builds, runs natively on Linux x86-64 headless, takes
-  command line options, and stops with a clear message when the library is missing. Not tested: a real window, sound, a
-  gamepad, camera, or the macOS and Windows runs of this particular sample.
-- **Linux (glibc)** targets build ordinary dynamically linked glibc programs, so the system's own libraries can be used: glibc, libm and, for C++,
-  libstdc++ come from the machine the program runs on (glibc 2.35 or newer: Ubuntu 22.04+, Debian 12+, Fedora 36+), and SDL3 is loaded from
-  `libSDL3.so.0`, either the headless one offered with the build or the system's (any build with that soname and SDL's exported functions works). Built
-  from Ubuntu 22.04's glibc 2.35 headers and GCC 12's libstdc++ headers (`build/make_glibc_sysroots.sh`), with a shared SDL3 per
-  architecture (`build/make_sdl3_glibc.sh`). Run for all five architectures, C and C++ with exceptions
-  (x86-64 natively; the others under qemu, `tests/playground/pg_sdl_glibc_test.js`).
-- **`SDL=dynamic` on Linux** makes a musl program that imports musl's functions from the loader and SDL3 from `libSDL3.so.0` next to it
-  (`build/make_sdl3_linux_dynamic.sh`: a shared SDL3 per architecture, plus a link-time stub of musl's public symbols, since musl's libc *is* the
-  loader). It runs where musl is installed: Alpine, or `sudo apt install musl` on Debian/Ubuntu. Run for all five architectures
-  (x86-64 natively, the rest under qemu), including C++ with exceptions.
-- **`SDL=dynamic`** (Windows and macOS targets; Linux above): the program is linked against `SDL3.dll`'s import library
-  or `libSDL3.0.dylib` (`build/make_sdl3_dynamic.sh`) instead of embedding SDL, and the library is offered as a download.
-  You can replace the DLL or dylib with the official one. Linux programs are linked statically against musl, so they cannot load shared libraries.
-- **Intel Macs** have no `dlopen()` in Cosmopolitan (the program is a static Mach-O with no dynamic linker), and a real polyfill
-  would mean running Apple's dyld inside the process, which cannot be tested without a Mac. Instead, a Cosmopolitan program that uses SDL3
-  also carries a native macOS Intel build of itself and the SDL3 dylib (appended to the file, see `withMacPayload` in `targets_worker.js`);
-  `libSDL3.a`'s start-up code (`gen.py`) unpacks them into `$TMPDIR/.cosmo-sdl-*/` and runs the native program on an Intel Mac. The same source is
-  compiled twice, so Cosmopolitan-only code in a program that uses SDL3 cannot be compiled for the Mac copy (the build then says so and leaves the copy out).
-- **Other limits of Cosmopolitan's dlopen**: on Linux the first `cosmo_dlopen()` compiles a
-  small helper with the system `cc` (so `libSDL3.a` puts a ready made one, `build/make_dlopen_helpers.sh`, in `$TMPDIR/.cosmo/` when there is
-  no compiler); OpenBSD is unsupported. The libSDL3.0.dylib handed out has SDL's Cocoa window driver with Metal and OpenGL and falls
-  back to the dummy drivers without a window server (`build/make_sdl3_dynamic.sh` also builds a headless one for tests).
-- jart/cosmopolitan#1478 (programs that `cosmo_dlopen()` a host library and call into it crash on Linux x86-64 in builds after
-  commit 5ddb5c2, which moved the TLS block from `%gs` to `%fs`): the cosmocc 4.0.2 libraries used here still use `%gs` and are not
-  affected (`tests/playground/pg_cosmo_dlopen_test.js` checks this, and `make_cosmo_sysroots.sh` warns when given libraries that use `%fs`).
-
-## Runnable code blocks for web pages and mdBook (`embed/`)
-
-`embed/wasm-clang-embed.js` turns `language-c` and `language-cpp` code blocks into editable, runnable ones
-(Run / Edit / Reset / Copy / show hidden lines), compiled and run in the visitor's browser in a real WASI runtime (arguments, stdin, environment, files, `/tmp`, UTF-8). `embed/mdbook-c-test.js` is `mdbook test` for C and C++ (also an mdBook renderer, so `mdbook build` fails when a block is wrong). `build/package_embed.sh c|cpp` packs a minimal
-static bundle (see `embed/README.md`).
-
-## WebAssembly 3.0
-
-Programs are compiled with the WebAssembly 3.0 features the browser accepts (checked by `wasmfeatures.js`):
-tail calls, extended constants, SIMD and relaxed SIMD, and exnref exception handling when C++ exceptions are on.
-The page shows which were used. Untick *WebAssembly 3.0* for output that runs on older engines. (memory64, multiple memories
-and GC aren't used: a C library for 64-bit memories doesn't exist for WASI preview 1, and C/C++ has no use for GC types.
-The compiler binaries themselves are ordinary WebAssembly built by wasi-sdk.)
+Where these and the other tests were run, what fails and why, and how to run them on a real system: [`docs/TESTING.md`](docs/TESTING.md).
 
 ## Old computers: what the output needs
 
