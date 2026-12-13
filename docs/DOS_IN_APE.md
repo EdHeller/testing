@@ -124,7 +124,7 @@ and a program with the whole SDL3 library (1.79 MB), linked with the same inputs
 sources are unknown), and the committed `djld.xz` was replaced by it because the script reproduces it and the outputs are equal.
 
 **SDL3 for DOS.** The lost build was SDL 3.4.20 (which has no DOS port) plus a driver written for the playground (`DOS_VideoInit`, `DOS_PollKeyboard`, a VESA 2.0 linear frame buffer); its sources were never found.
-Upstream SDL has since got its own DOS port: `libsdl-org/SDL`, main branch (tested: commit e6c2806289a9, 3.5.0-dev), `src/video/dos` (VGA mode 13h, VESA VBE 1.2 and 2.0, linear and banked frame buffers, page flipping, software
+Upstream SDL has since got its own DOS port: `libsdl-org/SDL`, main branch (tested: commits e6c2806289a9 and 43aa26b5490b, 3.5.0-dev; the shipped build is 43aa26b5490b), `src/video/dos` (VGA mode 13h, VESA VBE 1.2 and 2.0, linear and banked frame buffers, page flipping, software
 cursor), `src/timer/dos`, `src/core/dos` (a cooperative thread scheduler), `src/audio/dos` (Sound Blaster), `src/joystick/dos`, `src/main/dos`, `build-scripts/i586-pc-msdosdjgpp.cmake`, `docs/README-dos.md`.
 `build/make_sdl3_dos.sh` builds that with the DJGPP gcc 12.2 of `kit/dj/djgpp` (cmake + ninja, static, no tests/examples) and packs `libSDL3.a` and the headers in the layout of the old tarballs
 (`sysroots/dos-i386/lib/libSDL3.a`, `sysroots/dos-i386/include/SDL3/*.h`). Two things differ from the lost build: the headers and the library are SDL 3.5.0-dev (a git revision, not a release), and the library needs `-lm`

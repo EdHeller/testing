@@ -292,17 +292,18 @@ http://www.compilers.de/vasm.html).
 Everything in `build/` and `memfs_src/` is needed to reproduce `clang`, `lld`,
 `memfs` and `sysroot.tar` from a [wasi-sdk](https://github.com/WebAssembly/wasi-sdk)
 release and an [llvm-project](https://github.com/llvm/llvm-project) checkout
-(currently wasi-sdk 34 and LLVM 23.1.5):
+(currently wasi-sdk 35 and LLVM 23.1.7; the SDL3 add-ons are SDL main at 43aa26b, 3.5.0):
 
 ```bash
 # memfs
 make -C memfs_src WASI_SDK=/path/to/wasi-sdk && cp memfs_src/memfs memfs
 
-# clang + lld (LLVM needs a patch to build for WASI; see build/build_llvm.sh)
-git -C /path/to/llvm-project apply $PWD/build/llvm-wasi.patch
-build/build_llvm.sh /path/to/wasi-sdk /path/to/llvm-project /path/to/workdir
-cp /path/to/workdir/wasm/bin/clang.wasm clang
-cp /path/to/workdir/wasm/bin/lld.wasm lld
+# clang + lld (LLVM needs a patch to build for WASI, and wasi-sdk 35's two patches so that
+# C++ exceptions match its libraries; see build/build_llvm.sh)
+git -C /path/to/llvm-project apply $PWD/build/llvm-wasi.patch \
+  $PWD/build/wasi-sdk-35/llvm-toolchain-pr-209282-and-pr-222747.patch $PWD/build/wasi-sdk-35/llvm-toolchain-webp2.patch
+EXTRA_TARGETS=clang-tidy build/build_llvm.sh /path/to/wasi-sdk /path/to/llvm-project /path/to/workdir
+for f in clang lld clang-format clang-tidy; do xz -9e -T0 --check=crc32 -c /path/to/workdir/wasm/bin/$f > $f.xz; done
 
 # sysroot
 build/make_sysroot.sh /path/to/wasi-sdk

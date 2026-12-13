@@ -4,7 +4,7 @@
 # (3.4.x) has no DOS port; the first version of these sysroots was built from 3.4.20 with a driver of its own, whose sources were lost.
 #
 # Usage: build/make_sdl3_dos.sh <SDL source dir> <DJGPP dir> <llvm-ar dir> <output dir> [work dir]
-#   SDL source:  git clone --depth 1 https://github.com/libsdl-org/SDL   (main; tested with commit e6c2806289a9, which says 3.5.0)
+#   SDL source:  git clone --depth 1 https://github.com/libsdl-org/SDL   (main; tested with commits e6c2806289a9 and 43aa26b5490b, which say 3.5.0)
 #   DJGPP dir:   the tree with bin/i586-pc-msdosdjgpp-gcc (kit/dj/djgpp: the build-djgpp gcc 12.2 tarball)
 #   llvm-ar dir: a directory with llvm-ar and llvm-ranlib (wasi-sdk's bin); DJGPP's own ar needs libfl.so.2 of the host, which is not always installed
 # Output: sysroot-sdl3-dos-i386.tar.xz (sysroots/dos-i386/lib/libSDL3.a) and sysroot-sdl3-dos-headers.tar.xz (sysroots/dos-i386/include/SDL3/*.h),
