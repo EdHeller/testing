@@ -23,6 +23,12 @@ A browser C/C++ playground (clang and lld as WebAssembly, Monaco, many targets, 
   1618/1634 at -O0, every failure one that Wine has too, except `pr78622`, which passes (the note blaming the C runtime was wrong: it is Wine's
   printf). Defender refused to start the -O2 `builtin-prefetch-1` program as malware (a false positive; its -O0 build passed). Details in
   `tests/wasi/README.md`. Programs built for Windows can be flagged by Defender like this; signing them is not done.
+- The SDL3 graphics sample (x64, built by the page) opens its window and exits 0 on Windows 11.
+- The Cosmopolitan fat self-test on Windows 11: 178 of 186. The 8 failures are Windows differences, not page bugs: `ftruncate` on a file
+  opened with `O_APPEND` (Cosmopolitan opens it for appending only), so the size check after it; `symlink` (Windows allows it only to
+  administrators or in Developer Mode), and the `readlink`, directory count and clean-up checks that depend on it; `chmod 0600` (no Unix
+  permission bits); `execl("/bin/sh")` (there is no /bin/sh; `system` and `popen` pass, they use Cosmopolitan's built-in shell).
+  The exit code shows as 256: Cosmopolitan reports exit status 1 to Windows shifted left by 8.
 
 ## Done and tested on the BSDs (2026-12-13; FreeBSD 15.2 and NetBSD 11.1, x86-64 virtual machines under QEMU without KVM)
 - Cosmopolitan x86-64 and fat programs: hello, threads with `_Thread_local`, the POSIX self-test 186/186, c-torture at -O2 with the same 21
@@ -35,7 +41,7 @@ A browser C/C++ playground (clang and lld as WebAssembly, Monaco, many targets, 
 
 ## NOT tested anywhere yet
 - A physical Mac, macOS versions other than 15, SDL3 windows and the GPU on macOS.
-- Windows ARM64 on real hardware, SDL3 programs on real Windows, Windows 10, OpenBSD, the BSDs on ARM64 or real hardware, real ARM/RISC-V boards,
+- Windows ARM64 on real hardware, Windows 10, OpenBSD, the BSDs on ARM64 or real hardware, real ARM/RISC-V boards,
   real DOS hardware/MS-DOS, Firefox and Safari. Windows ARM64 under QEMU: the owner reports that SDL3 and the default sample ran fine there.
 - Darling cannot run in the cloud container (the kernel has no module support, so no darling-mach); do not spend time on it.
 
