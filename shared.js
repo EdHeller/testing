@@ -922,7 +922,7 @@ class Tar {
   }
 }
 
-// The file system of the native app (wasmtime-app/): the tools it runs see the same files, as a real folder. The same calls as MemFS, each one a
+// The file system of the native app (native/wasmtime-app/): the tools it runs see the same files, as a real folder. The same calls as MemFS, each one a
 // synchronous request to the app (a worker may make those), so the code that adds, reads and removes files does not change.
 class NativeFS {
   constructor(options) {

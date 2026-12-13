@@ -1,7 +1,7 @@
 const {chromium}=require('playwright');const fs=require('fs');
 (async()=>{const b=await chromium.launch();const p=await b.newPage();
 await p.addInitScript('window.ipc={postMessage:m=>{(window.__m=window.__m||[]).push(m)}};');
-await p.addInitScript(fs.readFileSync('/tmp/wt/dl.js','utf8'));
+await p.addInitScript(fs.readFileSync(require('path').join(__dirname,'..','native','shell','src','dl.js'),'utf8'));
 await p.goto('data:text/html,<a id=x download="hello world.txt">x</a><button id=y>y</button>');
 const r=await p.evaluate(async()=>{
   const bytes=new Uint8Array(70000).map((_,i)=>i%251);

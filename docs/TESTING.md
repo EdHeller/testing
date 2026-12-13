@@ -75,7 +75,7 @@ The reasons for every c-torture failure are in `tests/wasi/c_torture_target_note
 - Windows ARM64 on real hardware (only under QEMU); Windows 10.
 - OpenBSD; the BSDs on ARM64 or on real hardware.
 - Real ARM and RISC-V boards; real DOS hardware and MS-DOS; Firefox and Safari.
-- The Wasmtime app on Windows and macOS (it is cross-compiled for them).
+- The native apps (`native/`) on Windows and macOS: cross-compiled for Windows here, built for both by `.github/workflows/native.yml`, but not run here.
 
 ## Running the tests on a real system
 

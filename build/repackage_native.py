@@ -7,8 +7,8 @@ The packages are a program (plus WebView2Loader.dll on Windows), README.txt and 
       the playground in a window, with clang and lld run natively by an embedded Wasmtime (the page asks it through /_native/*,
       see NativeFS in shared.js); --server runs it without a window
   wasm-clang-desktop-win-x64.zip: the playground in a WebView2 window, with the toolchain run by the web view (no server)
-Their programs read every page file from "site", so a new site needs no new program. The source of the programs
-(wasmtime-app/ and desktop-native/, Rust) is not in this repository: only the built packages are kept.
+Their programs read every page file from "site", so a new site needs no new program. The programs' source is native/
+(Rust); build/package_native.py makes a package from a freshly built program.
 Everything except site/ is copied from <package.zip> as it is; site/ is the folder given (for example `git archive HEAD`
 unpacked, without tests/). Files that are compressed already are stored, the rest deflated."""
 import os, sys, zipfile

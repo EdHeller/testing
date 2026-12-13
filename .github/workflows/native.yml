@@ -1,0 +1,83 @@
+# Builds the native programs (native/: the desktop window and the Wasmtime app) on Windows, macOS and Linux, checks the Wasmtime app
+# with native/tests/smoke_test.py (clang and wasm-ld run natively on the runner), and on Linux also with page tests in Chromium.
+# Start it from the Actions tab ("Run workflow"). The packages (program + site) are saved as the artifacts "wasm-clang-*".
+name: Native apps
+
+on:
+  workflow_dispatch:
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            name: windows-x86_64
+          - os: macos-15
+            name: macos
+          - os: ubuntu-24.04
+            name: linux-x86_64
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+
+      - name: Linux libraries (WebKitGTK)
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y libwebkit2gtk-4.1-dev libgtk-3-dev xvfb
+
+      - name: Build
+        working-directory: native
+        run: |
+          if [ "$RUNNER_OS" = macOS ]; then
+            # one program for both kinds of Mac
+            rustup target add x86_64-apple-darwin aarch64-apple-darwin
+            cargo build --release --locked --target aarch64-apple-darwin
+            cargo build --release --locked --target x86_64-apple-darwin
+            mkdir -p target/release
+            for p in wasm-clang-desktop wasm-clang-wasmtime; do
+              lipo -create -output target/release/$p target/aarch64-apple-darwin/release/$p target/x86_64-apple-darwin/release/$p
+            done
+          else
+            cargo build --release --locked
+          fi
+          cargo test --release --locked
+
+      - name: Smoke test (Wasmtime app, no window)
+        run: |
+          exe=native/target/release/wasm-clang-wasmtime; [ "$RUNNER_OS" = Windows ] && exe=$exe.exe
+          "$exe" --server --site . --port 8765 > server.log 2>&1 &
+          python3 native/tests/smoke_test.py 8765 || python native/tests/smoke_test.py 8765
+          cat server.log
+
+      - name: Page tests (Linux, Chromium against the Wasmtime app)
+        if: runner.os == 'Linux'
+        run: |
+          npm install --no-save playwright
+          npx playwright install --with-deps chromium
+          for t in pg_cosmo_test pg_linker_flags_test pg_fs_test; do
+            PG_URL=http://127.0.0.1:8765 NODE_PATH=$PWD/node_modules node tests/playground/$t.js "$PWD"
+          done
+          NODE_PATH=$PWD/node_modules node tests/desktop_download_script_test.js
+
+      - name: Package
+        run: |
+          mkdir -p dist
+          if [ "$RUNNER_OS" = Windows ]; then
+            loader=$(ls native/target/release/build/webview2-com-sys-*/out/x64/WebView2Loader.dll | head -1)
+            python build/package_native.py desktop native/target/release/wasm-clang-desktop.exe "$loader" . dist/wasm-clang-desktop-${{ matrix.name }}.zip
+            python build/package_native.py wasmtime native/target/release/wasm-clang-wasmtime.exe "$loader" . dist/wasm-clang-wasmtime-${{ matrix.name }}.zip
+          else
+            python3 build/package_native.py desktop native/target/release/wasm-clang-desktop '' . dist/wasm-clang-desktop-${{ matrix.name }}.zip
+            python3 build/package_native.py wasmtime native/target/release/wasm-clang-wasmtime '' . dist/wasm-clang-wasmtime-${{ matrix.name }}.zip
+          fi
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: wasm-clang-native-${{ matrix.name }}
+          path: dist/*.zip
+          compression-level: 0

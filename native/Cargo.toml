@@ -1,0 +1,25 @@
+# The playground as native programs (see README.md): `desktop` shows the site in the system's web view; `wasmtime-app` also runs the
+# compiler tools natively in Wasmtime. `shell` is what both share: the window, downloads and finding the site folder.
+[workspace]
+resolver = "2"
+members = ["shell", "desktop", "wasmtime-app"]
+
+[workspace.package]
+version = "2.0.0"
+edition = "2021"
+rust-version = "1.97"
+license = "Apache-2.0 WITH LLVM-exception"
+
+[workspace.dependencies]
+wry = { version = "0.58", features = ["devtools"] }
+tao = "0.38"
+rfd = { version = "0.18", default-features = false }
+webbrowser = "1"
+base64 = "0.22"
+dirs = "6"
+
+[profile.release]
+opt-level = 3
+lto = "thin"
+codegen-units = 4
+strip = true

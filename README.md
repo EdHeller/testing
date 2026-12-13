@@ -128,13 +128,10 @@ The whole site is static: `python3 -m http.server 8000` in its folder is all tha
 
 ### Without a web server, and without Node
 
-- **A window of its own (no server):** `desktop-native/` is a small Rust program (`wry`/`tao`: the system's web view, WebView2 on Windows)
-  that shows the files of the `site` folder next to it through a private address (`https://app.localhost/` on Windows), so there is no port
-  and nothing to start first. Downloads go through one Save As window (a script in the page hands the bytes to the program). `build/package_desktop_native.py`
-  zips it with `WebView2Loader.dll` and the site; the Windows x64 program was cross compiled on Linux with llvm-mingw (the recipe is in that
-  script). Tried on Windows 11 (opens, downloads work). macOS and Linux builds are the same source but were not built or run.
-  The Rust source (`desktop-native/`) is not in this repository, only the built Windows package; see "Native app with Wasmtime" below
-  for how a package gets the current site.
+- **A window of its own (no server):** `native/desktop/` is a small Rust program (`wry`/`tao`: the system's web view, WebView2 on Windows,
+  WKWebView on macOS, WebKitGTK on Linux) that shows the files of the `site` folder next to it through a private address
+  (`https://app.localhost/` on Windows, `app://localhost/` elsewhere), so there is no port and nothing to start first. Downloads go through
+  one Save As window (a script in the page hands the bytes to the program). See "Native apps" below.
 - **The compiler without Node:** `wasmcc` for Windows with wasmtime instead of Node (`build/gen_wasmcc_cmd.py` writes `wasmcc.cmd`; clang.wasm,
   lld and the sysroot folder go next to `wasmtime.exe`). The command lines were run on Linux through wasmtime's Python bindings; `wasmcc.cmd` and
   `wasmtime.exe` themselves were not tried.
@@ -330,14 +327,25 @@ diagnostics) and our own UTF-8 and program tests. See `tests/wasi/README.md`. Th
 implementation; every string that crosses the boundary (file names, arguments, environment, text) is UTF-8. Programs run in their own file system
 with the project's files as root and working directory, plus `/tmp`.
 
-## Native app with Wasmtime (Linux, macOS, Windows)
+## Native apps (Linux, macOS, Windows)
 
-`wasmtime-app/` is the playground in a native window (wry: WebKitGTK, WKWebView, WebView2) in which clang, lld and the WASI programs run natively in an embedded Wasmtime instead of the browser engine. A small local HTTP server serves the site and a `/_native/*` API (files, untar, run); `shared.js` detects it and uses `NativeFS`/`runNative`. The first start compiles clang and lld (about a minute) and caches the machine code. Only Linux x86-64 was run; the Windows and macOS builds are cross compiled and untested. The LibreSprite editor and Ghidra stay browser-only.
+`native/` is a Cargo workspace (Rust) with two programs and the code they share (`native/shell/`: the window, downloads, links, finding the
+site). How to build and package them is in `native/README.md`.
 
-The Rust source of the app (`wasmtime-app/`, with its `README-build.txt` and `build/package_wasmtime_app.py`) is not in this repository; only the
-built packages are (`wasm-clang-wasmtime-linux-x86_64.zip`, `-windows-x86_64.zip`, `-macos.zip`, and the desktop app `wasm-clang-desktop-win-x64.zip`).
+- `native/desktop/` (`wasm-clang-desktop`): the playground in a window, with no server; everything runs in the web view, as in a browser.
+- `native/wasmtime-app/` (`wasm-clang-wasmtime`): the same window, but clang, lld and the other WASI tools run natively in an embedded
+  Wasmtime instead of the web view's engine. A small server on 127.0.0.1 serves the site and a `/_native/*` API (files, untar, run);
+  `shared.js` detects it and uses `NativeFS`/`runNative`. The first start compiles clang and lld (about 40 s here) and caches the machine
+  code. `--server` runs it without a window, for any browser. The LibreSprite editor, Ghidra and the programs started with Run stay in the
+  web view.
+
+Tested (2026-12-13, Linux x86-64): with `wasm-clang-wasmtime --server --site . --port 8765`, these page tests pass with
+`PG_URL=http://127.0.0.1:8765 node tests/playground/<test>.js .`: `pg_cosmo_test`, `pg_cosmo_fat_test`, `pg_cosmo_dos_test`,
+`pg_cosmo_dlopen_test`, `pg_linker_flags_test`, `pg_linker_test`, `pg_compiler_flags_test`, `pg_sdl_dynamic_test`,
+`pg_project_upload_test`, `pg_fs_test` and `pg_dos_test`; so does `native/tests/smoke_test.py`. Both windows were opened under Xvfb
+(WebKitGTK): Run compiles and runs the sample in each, and Download saves through the Save As window. The Windows programs were cross
+compiled (`x86_64-pc-windows-gnu`) but not started; macOS was not built here. The workflow `.github/workflows/native.yml` builds and checks
+both programs on Windows, macOS and Linux runners and uploads the packages.
+
 The programs read every page file from the `site` folder next to them, so a new site needs no new program:
-`build/repackage_native.py <package.zip> <site folder> <output.zip>` replaces the `site` folder of a package (keeping the program, `WebView2Loader.dll`
-and README.txt as they are). The page tests take `PG_URL` to run against the app: start it with `--server --site <repo> --port 8765` and run, for
-example, `PG_URL=http://127.0.0.1:8765 node tests/playground/pg_cosmo_test.js .` (2026-12-13, Linux x86-64: `pg_cosmo_test`, `pg_cosmo_fat_test`
-and `pg_linker_flags_test` pass against the app with clang and lld run by Wasmtime).
+`build/repackage_native.py <package.zip> <site folder> <output.zip>` replaces the `site` folder of a package.

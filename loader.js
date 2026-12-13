@@ -31,7 +31,7 @@ async function fetchBuffer(filename) {
   return response.arrayBuffer();
 }
 
-// Served by the native app (a Wasmtime program, see wasmtime-app/)? It answers /_native/info; then the tools run there, as native code, on real
+// Served by the native app (a Wasmtime program, see native/wasmtime-app/)? It answers /_native/info; then the tools run there, as native code, on real
 // files, and this worker only sends requests to it (see NativeFS and API.runNative in shared.js).
 const nativeApp = (() => {
   try {
