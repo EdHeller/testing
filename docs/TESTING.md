@@ -31,14 +31,14 @@ The c-torture counts give passes out of the programs that built. The failures ar
 | macOS 15, Apple silicon, Rosetta | macOS x86-64 | 202 / 202 | – | – |
 | macOS 15, Intel (GitHub runner) | macOS x86-64 | 202 / 202 | 1615 / 1701 (Apple clang) | 1627 / 1701 (Apple clang) |
 | Linux x86-64 | Cosmopolitan x86-64 and fat | 186 / 186 | 1607 / 1628 | 1618 / 1627 |
-| FreeBSD 15.2 x86-64 (QEMU virtual machine) | Cosmopolitan x86-64 and fat (cosmocc 4.0.2) | 186 / 186 | 1607 / 1628 | – |
-| NetBSD 11.1 x86-64 (QEMU virtual machine) | Cosmopolitan x86-64 and fat (cosmocc 4.0.2) | 186 / 186 | 1607 / 1628 | – |
+| FreeBSD 15.2 x86-64 (QEMU virtual machine) | Cosmopolitan x86-64 and fat | 186 / 186 | 1607 / 1628 | 1618 / 1627 |
+| NetBSD 11.1 x86-64 (QEMU virtual machine) | Cosmopolitan x86-64 and fat | 186 / 186 | 1607 / 1628 | 1618 / 1627 |
 | QEMU (user mode) | Cosmopolitan ARM64, and the ARM64 half of fat | 186 / 186 | 1606 / 1625 | 1615 / 1624 |
 | Windows 11 x64 (a real PC) | Cosmopolitan fat (cosmocc 4.0.2) | 178 / 186 | – | – |
 
 On macOS, c-torture was built by Apple clang, not by the page. The self-test there was run both ways.
 
-Cosmopolitan programs are linked with the cosmocc 5.0.0 libraries. The rows marked 4.0.2 were run before the move and not again (the BSD virtual machines are gone, and Windows needs a new bundle run); on Linux and ARM64, 5.0.0 fails exactly the same c-torture tests as 4.0.2.
+Cosmopolitan programs are linked with the cosmocc 5.0.0 libraries. On Linux, ARM64, FreeBSD and NetBSD, 5.0.0 fails exactly the same c-torture tests as 4.0.2, and the BSDs fail exactly the same ones as Linux. On both BSDs `cosmo_dlopen` of the system's libc works, with the host's thread-local `errno` (NetBSD's libc has no `pthread_self`; it is in libpthread). The Windows row is from 4.0.2 and needs a new bundle run.
 
 ## What fails, and why
 
@@ -85,6 +85,6 @@ The reasons for every c-torture failure are in `tests/wasi/c_torture_target_note
 
 **Any system with a C compiler.** `node tests/run_c_torture_here.js [--opt 2] [--cc clang]` runs c-torture with that machine's own compiler and exits 1 on a new failure. This tests the compiler, not the page.
 
-**c-torture for a page target.** `node tests/wasi/run_c_torture_targets.js <dir> --target <id> --opt 2 --keep` builds the programs. It runs them itself for Linux, Windows (Wine) and DOS. For Cosmopolitan it doesn't know how, so run the kept programs yourself: under QEMU for ARM64, or through `ape-x86_64.elf` on NetBSD.
+**c-torture for a page target.** `node tests/wasi/run_c_torture_targets.js <dir> --target <id> --opt 2 --keep` builds the programs. It runs them itself for Linux, Windows (Wine) and DOS. Cosmopolitan programs it runs on Linux (x86-64 directly, ARM64 under QEMU); for the BSDs copy the kept programs there and run them yourself, through `ape-x86_64.elf` on NetBSD.
 
 **Page tests.** `tests/playground/pg_*.js` drive the page in Chromium. The Cosmopolitan DOS ones need `dosbox-x`, `busybox`, `zsh`, `mtools`, `qemu-system-i386` and the FreeDOS 1.3 floppy edition unpacked to `/home/user/kit/fd`.
