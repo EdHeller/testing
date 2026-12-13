@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Adds the wasm-clang (wasm32-wasip1 + canvas) port to an SDL 3.4.x checkout.
+"""Adds the wasm-clang (wasm32-wasip1 + canvas) port to an SDL 3.4.x or 3.5 checkout.
 Usage: apply.py <SDL checkout>
 (These files are for this site's own build; they are not a contribution to SDL.)"""
 import os, shutil, sys
@@ -9,6 +9,11 @@ here = os.path.dirname(os.path.abspath(__file__))
 for rel in ['src/video/wasmclang/SDL_wasmclangvideo.c', 'src/main/wasmclang/SDL_sysmain_callbacks.c']:
     os.makedirs(os.path.join(sdl, os.path.dirname(rel)), exist_ok=True)
     shutil.copy(os.path.join(here, rel), os.path.join(sdl, rel))
+
+# The branch for Unix systems in SDL's CMakeLists.txt, which the ports below go in front of (SDL 3.4 and SDL 3.5 spell it differently).
+_cmake = open(os.path.join(sdl, 'CMakeLists.txt')).read()
+UNIX = next(a for a in ['elseif(UNIX AND NOT (APPLE OR RISCOS OR HAIKU OR CYGWIN))\n', 'elseif(UNIX AND NOT APPLE AND NOT RISCOS AND NOT HAIKU)\n']
+            if a in _cmake)
 
 def sub(path, old, new, marker=None):
     p = os.path.join(sdl, path)
@@ -26,7 +31,7 @@ sub('include/build_config/SDL_build_config.h.cmake', '#cmakedefine SDL_VIDEO_DRI
     '#cmakedefine SDL_VIDEO_DRIVER_DUMMY 1\n#cmakedefine SDL_VIDEO_DRIVER_WASMCLANG 1')
 sub('src/dynapi/SDL_dynapi.h', '#elif defined(SDL_PLATFORM_EMSCRIPTEN) // probably not useful on Emscripten.\n#define SDL_DYNAMIC_API 0\n',
     '#elif defined(SDL_PLATFORM_EMSCRIPTEN) // probably not useful on Emscripten.\n#define SDL_DYNAMIC_API 0\n#elif defined(__wasi__) // wasm-clang: static only\n#define SDL_DYNAMIC_API 0\n')
-sub('CMakeLists.txt', 'elseif(UNIX AND NOT APPLE AND NOT RISCOS AND NOT HAIKU)\n', marker='elseif(CMAKE_SYSTEM_NAME STREQUAL "WASI")', new='''elseif(CMAKE_SYSTEM_NAME STREQUAL "WASI")
+sub('CMakeLists.txt', UNIX, marker='elseif(CMAKE_SYSTEM_NAME STREQUAL "WASI")', new='''elseif(CMAKE_SYSTEM_NAME STREQUAL "WASI")
   # wasm-clang: wasm32-wasip1 with a canvas video driver and a main loop driven
   # by requestAnimationFrame (no threads).
   set(SDL_THREADS_DISABLED 1)
@@ -55,8 +60,7 @@ sub('CMakeLists.txt', 'elseif(UNIX AND NOT APPLE AND NOT RISCOS AND NOT HAIKU)\n
   )
   set(HAVE_SDL_TIMERS TRUE)
 
-elseif(UNIX AND NOT APPLE AND NOT RISCOS AND NOT HAIKU)
-''')
+''' + UNIX)
 # Headless builds (macOS without Cocoa, Linux without X11): with WASMCLANG_HEADLESS_DEFAULT the
 # dummy video driver is used when nothing else is available, instead of failing with
 # "No available video device" unless SDL_VIDEODRIVER=dummy is set.
@@ -66,7 +70,7 @@ sub('src/video/dummy/SDL_nullvideo.c', 'static bool DUMMY_Available(const char *
     '        return !other || !*other || SDL_strstr(other, drivername) != NULL;\n    }\n#endif\n')
 
 # macOS without Cocoa (see make_sdl3_macos.sh).
-sub('CMakeLists.txt', 'elseif(UNIX AND NOT APPLE AND NOT RISCOS AND NOT HAIKU)\n', marker='elseif(WASMCLANG_MACOS_HEADLESS)', new='''elseif(WASMCLANG_MACOS_HEADLESS)
+sub('CMakeLists.txt', UNIX, marker='elseif(WASMCLANG_MACOS_HEADLESS)', new='''elseif(WASMCLANG_MACOS_HEADLESS)
   # wasm-clang: macOS without Cocoa. Only the offscreen and dummy video drivers
   # (software surfaces); no window on screen, no audio/input/OpenGL. Built
   # without Apple's frameworks, which are not available to the browser toolchain.
@@ -106,6 +110,5 @@ sub('CMakeLists.txt', 'elseif(UNIX AND NOT APPLE AND NOT RISCOS AND NOT HAIKU)\n
   )
   set(HAVE_SDL_FILESYSTEM TRUE)
 
-elseif(UNIX AND NOT APPLE AND NOT RISCOS AND NOT HAIKU)
-''')
+''' + UNIX)
 print('ok')

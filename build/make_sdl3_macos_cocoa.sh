@@ -12,14 +12,16 @@
 # Output: sysroot-sdl3-macos-headers.tar, sysroot-sdl3-macos-x86_64.tar, sysroot-sdl3-macos-arm64.tar
 set -euo pipefail
 SDL=$(realpath "$1"); SDK=$(realpath "$2"); WORK=$(realpath -m "$3"); OUT=$(realpath -m "$4")
-CLANG=${CLANG:-/usr/bin/clang-20}; AR=${AR:-/usr/bin/llvm-ar-20}; RANLIB=${RANLIB:-/usr/bin/llvm-ranlib-20}
+# LLVM_SUFFIX: what the LLVM tools' names end in (-20 for Debian's llvm-20 packages; set it empty for Homebrew's llvm, as on macOS)
+SUF=${LLVM_SUFFIX--20}
+CLANG=${CLANG:-clang$SUF}; AR=${AR:-llvm-ar$SUF}; RANLIB=${RANLIB:-llvm-ranlib$SUF}
 STRIP=${LLVM_STRIP:-llvm-strip}
 HERE=$(cd "$(dirname "$0")" && pwd)
 mkdir -p "$WORK/bin" "$OUT"
 python3 "$HERE/sdl3-wasi/apply.py" "$SDL"
 # CMake's Darwin support wants these tool names.
-for t in install_name_tool:llvm-install-name-tool-20 libtool:llvm-libtool-darwin-20 lipo:llvm-lipo-20 \
-         otool:llvm-otool-20 strip:llvm-strip-20 nm:llvm-nm-20 ranlib:llvm-ranlib-20 ar:llvm-ar-20 codesign:true; do
+for t in install_name_tool:llvm-install-name-tool$SUF libtool:llvm-libtool-darwin$SUF lipo:llvm-lipo$SUF \
+         otool:llvm-otool$SUF strip:llvm-strip$SUF nm:llvm-nm$SUF ranlib:llvm-ranlib$SUF ar:llvm-ar$SUF codesign:true; do
   ln -sf "$(command -v "${t##*:}")" "$WORK/bin/${t%%:*}"
 done
 export PATH=$WORK/bin:$PATH
@@ -37,7 +39,7 @@ for arch in x86_64 arm64; do
     -DCMAKE_SYSTEM_PROCESSOR=$arch -DCMAKE_OSX_SYSROOT="$SDK" -DCMAKE_OSX_DEPLOYMENT_TARGET=$MINOS \
     -DCMAKE_OSX_ARCHITECTURES=$arch -DCMAKE_C_COMPILER=$CLANG -DCMAKE_OBJC_COMPILER=$CLANG \
     -DCMAKE_C_COMPILER_TARGET=$ARCHTRIPLE -DCMAKE_OBJC_COMPILER_TARGET=$ARCHTRIPLE \
-    -DCMAKE_AR=$AR -DCMAKE_RANLIB=$RANLIB -DCMAKE_TRY_COMPILE_TARGET_TYPE=STATIC_LIBRARY \
+    -DCMAKE_AR="$(command -v $AR)" -DCMAKE_RANLIB="$(command -v $RANLIB)" -DCMAKE_TRY_COMPILE_TARGET_TYPE=STATIC_LIBRARY \
     -DCMAKE_INSTALL_PREFIX="$build/install" -DSDL_SHARED=OFF -DSDL_STATIC=ON -DSDL_TESTS=OFF \
     -DSDL_EXAMPLES=OFF -DSDL_TEST_LIBRARY=OFF -DSDL_CAMERA=OFF -DSDL_GPU=OFF -DSDL_RENDER_GPU=OFF \
     -DSDL_VULKAN=OFF -DSDL_OPENGL=ON -DSDL_OPENGLES=OFF -DSDL_METAL=ON -DSDL_HIDAPI=OFF \

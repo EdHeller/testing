@@ -20,8 +20,19 @@ trap 'rm -rf "$STAGE"' EXIT
 
 mkdir -p "$STAGE/include" "$STAGE/lib/$TRIPLE/noeh" "$STAGE/lib/clang/$CLANG_VER/lib/wasm32-unknown-wasip1"
 
-# C headers + libc++ headers (no-exceptions flavor; skip the C++03 copy).
-cp -rL "$SYSROOT/include/$TRIPLE" "$STAGE/include/"
+# C headers + libc++ headers (no-exceptions flavor; skip the C++03 copy). The tar keeps one layout, the one shared.js reads:
+# include/<triple>/ for the C headers and include/<triple>/noeh/c++/v1 for libc++. wasi-sdk 34 and older ship it so; from
+# wasi-sdk 35 the headers every target shares are in include/ (libc++ in include/c++/v1) and include/<triple>/ only has the
+# target's own, so those are merged here.
+mkdir -p "$STAGE/include/$TRIPLE"
+if [ -f "$SYSROOT/include/stdio.h" ]; then
+  for f in "$SYSROOT/include/"*; do
+    case "$(basename "$f")" in wasm32-*|c++) ;; *) cp -rL "$f" "$STAGE/include/$TRIPLE/" ;; esac
+  done
+  mkdir -p "$STAGE/include/$TRIPLE/noeh/c++"
+  cp -rL "$SYSROOT/include/c++/v1" "$STAGE/include/$TRIPLE/noeh/c++/"
+fi
+cp -rL "$SYSROOT/include/$TRIPLE/." "$STAGE/include/$TRIPLE/"
 rm -rf "$STAGE/include/$TRIPLE/eh"
 find "$STAGE/include" -name __cxx03 -prune -exec rm -rf {} +
 
@@ -64,6 +75,10 @@ EH_STAGE=$(mktemp -d)
 trap 'rm -rf "$STAGE" "$EH_STAGE"' EXIT
 mkdir -p "$EH_STAGE/include/$TRIPLE" "$EH_STAGE/lib/$TRIPLE/eh"
 cp -rL "$SYSROOT/include/$TRIPLE/eh" "$EH_STAGE/include/$TRIPLE/"
+if [ ! -d "$SYSROOT/include/$TRIPLE/eh/c++" ]; then   # (wasi-sdk 35 and newer: one libc++ header tree for both flavours, see above)
+  mkdir -p "$EH_STAGE/include/$TRIPLE/eh/c++"
+  cp -rL "$SYSROOT/include/c++/v1" "$EH_STAGE/include/$TRIPLE/eh/c++/"
+fi
 find "$EH_STAGE/include" -name __cxx03 -prune -exec rm -rf {} +
 cp "$SYSROOT/lib/$TRIPLE/eh/"{libc++.a,libc++abi.a,libunwind.a} "$EH_STAGE/lib/$TRIPLE/eh/"
 (cd "$EH_STAGE" && tar --format=gnu --sort=name --owner=0 --group=0 --numeric-owner \

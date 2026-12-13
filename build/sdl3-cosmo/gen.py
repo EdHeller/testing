@@ -92,6 +92,7 @@ w("#include <stdarg.h>")
 w("#define SDL_MAIN_HANDLED 1")
 w("#include <SDL3/SDL.h>")
 w("#include <SDL3/SDL_main.h>")
+w("#undef SDL_ThreadID  /* SDL 3.5's SDL_oldnames.h makes SDL_ThreadID() a macro that catches SDL2 code; here it is the type */")
 w("#include <errno.h>")
 def cbytes(name, data):
     w(f"static const unsigned char {name}[] = {{")

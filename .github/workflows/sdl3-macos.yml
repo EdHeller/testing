@@ -1,0 +1,42 @@
+# Builds SDL3 with its Cocoa window driver for macOS (build/make_sdl3_macos_cocoa.sh) against the SDK of the runner's Xcode, which
+# is only used here and never packed: the output holds SDL's own code and empty framework stubs. The tars are pushed to the branch
+# "build-out/sdl3-macos" (one commit, replaced each run), where a Linux machine fetches them with git (artifacts need a storage host
+# that the build machines may not reach).
+# Start it from the Actions tab ("Run workflow"), with the SDL commit to build.
+name: SDL3 for macOS (Cocoa)
+
+on:
+  workflow_dispatch:
+    inputs:
+      sdl_ref:
+        description: SDL commit, tag or branch (libsdl-org/SDL)
+        default: main
+
+permissions:
+  contents: write
+
+jobs:
+  cocoa:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Tools
+        run: brew install llvm ninja
+      - name: SDL
+        run: |
+          git clone -q https://github.com/libsdl-org/SDL sdl
+          git -C sdl checkout -q "${{ inputs.sdl_ref }}"
+          git -C sdl log -1 --format='SDL %H %cd' | tee sdl-commit.txt
+      - name: Build
+        run: |
+          llvm=$(brew --prefix llvm)/bin
+          PATH=$llvm:$PATH LLVM_SUFFIX= CLANG=$llvm/clang LLVM_STRIP=$llvm/llvm-strip \
+            bash build/make_sdl3_macos_cocoa.sh sdl "$(xcrun --show-sdk-path)" work out
+          xcrun --show-sdk-version | sed 's/^/macOS SDK used for the build (not packed): /' | tee -a sdl-commit.txt
+          "$llvm/clang" --version | head -1 | tee -a sdl-commit.txt
+      - name: Push the tars to build-out/sdl3-macos
+        run: |
+          mkdir pub && cp out/*.tar sdl-commit.txt pub/
+          cd pub && git init -q -b build-out/sdl3-macos && git add . \
+            && git -c user.name=github-actions -c user.email=github-actions@users.noreply.github.com commit -qm "SDL3 Cocoa build" \
+            && git push -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" build-out/sdl3-macos
