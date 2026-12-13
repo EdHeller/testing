@@ -10,6 +10,7 @@ set -euo pipefail
 SDL=$(realpath "$1"); ROOTS=$(realpath "$2"); HDR=$(realpath "$3"); WORK=$(realpath -m "$4"); OUT=$(realpath -m "$5")
 CLANG=${CLANG:-clang-20}; STRIP=${LLVM_STRIP:-llvm-strip}
 mkdir -p "$WORK" "$OUT"
+python3 "$(cd "$(dirname "$0")" && pwd)/sdl3-wasi/apply.py" "$SDL"   # the headless fallback (WASMCLANG_HEADLESS_DEFAULT) is in this patch
 tarit() { (cd "$1" && tar --format=gnu --sort=name --owner=0 --group=0 --numeric-owner -cf "$2" "${@:3}"); }
 CONFIGS="x86_64:x86_64:x86_64-unknown-linux-gnu:
 i386:i386:i386-unknown-linux-gnu:

@@ -17,6 +17,7 @@ set -euo pipefail
 SDL=$(realpath "$1"); ROOTS=$(realpath "$2"); LHS=$(realpath "$3"); SYS=$(realpath "$4"); WORK=$(realpath -m "$5"); OUT=$(realpath -m "$6")
 CLANG=${CLANG:-clang-20}; AR=${AR:-llvm-ar-20}; RANLIB=${RANLIB:-llvm-ranlib-20}; NM=${LLVM_NM:-llvm-nm-20}; STRIP=${LLVM_STRIP:-llvm-strip}
 mkdir -p "$WORK" "$OUT"
+python3 "$(cd "$(dirname "$0")" && pwd)/sdl3-wasi/apply.py" "$SDL"   # the headless fallback (WASMCLANG_HEADLESS_DEFAULT) is in this patch
 if [ -n "${HEADLESS:-}" ]; then
   SDLOPTS="-DSDL_UNIX_CONSOLE_BUILD=ON -DSDL_X11=OFF -DSDL_WAYLAND=OFF -DSDL_KMSDRM=OFF -DSDL_OPENGL=OFF -DSDL_OPENGLES=OFF -DSDL_VULKAN=OFF -DSDL_GPU=OFF -DSDL_RENDER_GPU=OFF -DSDL_DBUS=OFF -DSDL_LIBUDEV=OFF -DSDL_IBUS=OFF -DSDL_PIPEWIRE=OFF -DSDL_PULSEAUDIO=OFF -DSDL_ALSA=OFF -DSDL_JACK=OFF -DSDL_SNDIO=OFF -DSDL_HIDAPI=OFF -DSDL_CAMERA=OFF -DSDL_DIALOG=OFF -DSDL_LIBURING=OFF -DSDL_OFFSCREEN=ON -DSDL_DUMMYVIDEO=ON"
 else
