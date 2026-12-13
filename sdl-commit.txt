@@ -1,0 +1,3 @@
+SDL 43aa26b5490bdf2bc46273d56462959c132018b8 Sun Dec 13 10:45:19 2026 -0800
+macOS SDK used for the build (not packed): 15.5
+Homebrew clang version 23.1.7
