@@ -1,16 +1,22 @@
 #!/bin/bash
 # Builds the Cosmopolitan libc sysroot tarballs from a cosmocc release
-# (https://github.com/jart/cosmopolitan/releases, cosmocc-<version>.zip, already unzipped).
+# (https://github.com/jart/cosmopolitan/releases or https://cosmo.zip/pub/cosmocc/, cosmocc-<version>.zip, already
+# unzipped). The site's sysroots are built from cosmocc 5.0.0.
 #
 # Why the "tiny" libraries: the normal cosmocc libraries rely on a patched GNU ld to
 # set up IFUNC dispatch, which lld doesn't do (programs linked against them
 # crash at startup). The -mtiny libraries have no IFUNCs and link fine with lld.
 #
-# Usage: build/make_cosmo_sysroots.sh <unzipped cosmocc dir> <work dir> <output dir>
+# Usage: build/make_cosmo_sysroots.sh <unzipped cosmocc dir> <work dir> <output dir> [<cosmopolitan source, same version>]
+# With the source, the x86-64 dlopen.o is rebuilt with cosmo-dlopen-tls.patch, which fixes two bugs of cosmocc 5.0.0 that
+# crash a host library (loaded with cosmo_dlopen) at its first use of thread-local data, as SDL3 and glibc's dlerror do:
+# cosmo_dltramp() no longer switched to the host's thread pointer (left over from when Cosmopolitan used %gs, not %fs), and
+# the host's thread pointer was recorded wrongly (%fs:0x30, glibc's pointer guard, instead of %fs:0). Without the source,
+# those bugs stay.
 # Output: sysroot-cosmo-headers.tar, sysroot-cosmo-x86_64.tar, sysroot-cosmo-aarch64.tar
 set -euo pipefail
 
-CC=$(realpath "$1"); WORK=$(realpath -m "$2"); OUT=$(realpath -m "$3")
+CC=$(realpath "$1"); WORK=$(realpath -m "$2"); OUT=$(realpath -m "$3"); SRC=${4:+$(realpath "$4")}
 # Strip with the GNU strip that comes with cosmocc: llvm-strip rewrites COMDAT groups as plain groups, and
 # lld then no longer merges the duplicate PE import tables, which breaks the program on Windows.
 STRIP_X86=${STRIP_X86:-$CC/bin/x86_64-linux-cosmo-strip}; STRIP_A64=${STRIP_A64:-$CC/bin/aarch64-linux-cosmo-strip}
@@ -22,22 +28,11 @@ pack() {
   echo "$1: $(du -h "$OUT/sysroot-$1.tar" | cut -f1)"
 }
 
-# jart/cosmopolitan#1478: after commit 5ddb5c2 (newer than cosmocc 4.0.2) the Cosmopolitan TLS block
-# is addressed through %fs instead of %gs on Linux/FreeBSD x86-64, and programs that load a host
-# shared library with cosmo_dlopen() and call into it crash. The libraries bundled here must be the
-# older, working kind: warn if the cosmocc given uses %fs.
-OBJDUMP=${LLVM_OBJDUMP:-llvm-objdump}
-if command -v "$OBJDUMP" >/dev/null; then
-  lib=$CC/x86_64-linux-cosmo/lib/tiny/libcosmo.a
-  fs=$("$OBJDUMP" -d --no-show-raw-insn "$lib" 2>/dev/null | grep -c '%fs:0x30' || true)
-  gs=$("$OBJDUMP" -d --no-show-raw-insn "$lib" 2>/dev/null | grep -c '%gs:0x30' || true)
-  if [ "$fs" -gt "$gs" ]; then
-    echo "WARNING: this cosmocc addresses its TLS through %fs ($fs uses vs $gs for %gs): cosmo_dlopen() of host" >&2
-    echo "         libraries will crash on Linux x86-64 (https://github.com/jart/cosmopolitan/issues/1478)." >&2
-    echo "         Use cosmocc 4.0.2, or one with that issue fixed, or tests/playground/pg_cosmo_dlopen_test.js will fail." >&2
-  else
-    echo "TLS check: %gs ($gs uses) vs %fs ($fs uses): fine for cosmo_dlopen() (issue 1478 not present)"
-  fi
+# The thread pointer: cosmocc 4.0.2 kept it at %gs:0x30 on every system; 5.0.0 keeps it in %fs on Linux and the BSDs
+# (cosmo_dlopen() of host libraries still needs cosmo-dlopen-tls.patch, see above). targets_worker.js
+# (cosmoTlsRewrite) relies on the 5.0.0 kind: the per-register __get_tls_<reg> functions must be in the library.
+if ! nm "$CC/x86_64-linux-cosmo/lib/tiny/libcosmo.a" 2>/dev/null | grep ' T __get_tls_rax$' >/dev/null; then
+  echo "WARNING: this cosmocc has no __get_tls_rax: thread-local variables in programs will not work (use 5.0.0 or newer)" >&2
 fi
 
 mkdir -p "$WORK/sysroots/cosmo-headers"
@@ -49,6 +44,13 @@ for arch in x86_64 aarch64; do
   src=$CC/$arch-linux-cosmo/lib/tiny
   if [ $arch = x86_64 ]; then cp "$src"/{ape.o,crt.o,ape.lds,libcosmo.a,libcxx.a} "$d/"
   else cp "$src"/{crt.o,aarch64.lds,libcosmo.a,libcxx.a} "$d/"; fi
+  if [ $arch = x86_64 ] && [ -n "$SRC" ]; then
+    p=$WORK/dlopen-fix; mkdir -p "$p"
+    patch -s -o "$p/dlopen.c" "$SRC/libc/dlopen/dlopen.c" "$(dirname "$0")/cosmo-dlopen-tls.patch"
+    (cd "$p" && "$CC/bin/cosmocc" -mtiny -Os -std=gnu23 -D_COSMO_SOURCE -I"$SRC" -c dlopen.c -o dlopen.o)
+    "$CC/bin/x86_64-linux-cosmo-ar" r "$d/libcosmo.a" "$p/dlopen.o"   # (replaces the member of that name)
+    echo "x86-64 dlopen.o rebuilt with cosmo-dlopen-tls.patch"
+  fi
   # lld can't read the zlib-compressed debug sections.
   STRIP=$([ $arch = x86_64 ] && echo "$STRIP_X86" || echo "$STRIP_A64")
   for f in "$d"/*.[oa]; do "$STRIP" --strip-debug "$f"; done

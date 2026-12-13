@@ -201,7 +201,7 @@ function hostedCc1(target, cxx) {
     const root = '/sysroots/cosmo-headers/include';
     cc1 = ['-mrelocation-model', 'static', '-fgnuc-version=4.2.1', ...eh,
            // -mno-tls-direct-seg-refs: _Thread_local code loads the thread pointer with `mov %fs:0,%reg`, which
-           // cosmoTlsRewrite() turns into Cosmopolitan's own `mov %gs:0x30,%reg` after the link
+           // cosmoTlsRewrite() turns into a call to Cosmopolitan's own way of getting it, after the link
            ...(target.arch === 'x86_64' ? ['-disable-red-zone', '-mno-tls-direct-seg-refs'] : []),
            // ARM64: the Cosmopolitan libraries are built with x18 and x28 kept out of use (-ffixed-x18 -ffixed-x28): x28
            // holds the thread pointer, and macOS and Windows may change x18 at any time. User code that kept a value in
@@ -267,25 +267,50 @@ async function compileHosted(target, input, obj, lang, includes = [], warn = [],
   }
 }
 
-// Cosmopolitan (cosmocc 4.0.2's libraries) does not keep the thread pointer where clang's code looks for it.
-// x86-64: the libraries read it with `mov %gs:0x30,%reg` on every system (on Linux and FreeBSD they set %gs and leave
-// %fs alone), and clang's code reads it from %fs, so a program with a _Thread_local (or C++ thread_local) variable
-// crashed at its first use. With -mno-tls-direct-seg-refs every such access starts with `mov %fs:0,%reg`
-// (64 48|4c 8b <modrm> 25 00 00 00 00); this rewrites those to the library's own instruction of the same length
-// (65 48|4c 8b <modrm> 25 30 00 00 00). The libraries themselves contain no `mov %fs:0`.
+// Cosmopolitan (cosmocc 5.0.0's libraries) does not keep the thread pointer where clang's code looks for it.
+// x86-64: the thread pointer is at %fs:0x30 on Linux and the BSDs, %gs:0x30 on macOS and in a TLS slot on Windows, and
+// the libraries get it by calling __get_tls_<register>, which picks the right one. clang's code reads it with
+// `mov %fs:0,%reg` (64 48|4c 8b <modrm> 25 00 00 00 00, with -mno-tls-direct-seg-refs always in that form), which is right
+// on Linux at best. This rewrites each one to `call __cosmo_clang_tls_<reg>` plus a 4-byte nop: those helpers
+// (COSMO_TLS_STUBS, linked into every x86-64 program) call the library's helper with the flags saved, because clang does
+// not expect the flags to change there. The call needs no red zone below the stack pointer: none is used (-disable-red-zone).
+// (cosmocc 4.0.2 kept it at %gs:0x30 everywhere and needed `mov %gs:0x30,%reg` instead.)
 // ARM64: the thread pointer is x28 (tpidr_el0 is never set), and clang's code reads it with `mrs xN,tpidr_el0`; this
 // rewrites those to `mov xN,x28` (orr xN,xzr,x28). The only ones in the libraries are in the OpenMP runtime, which
 // needs the same change. Only the executable segments of the linked ELF file are searched. Returns the count.
+const COSMO_TLS_REGS = ['rax', 'rcx', 'rdx', 'rbx', null, 'rbp', 'rsi', 'rdi', 'r8', 'r9', 'r10', 'r11', 'r12', 'r13', 'r14', 'r15'];
+const COSMO_TLS_STUBS = COSMO_TLS_REGS.filter(Boolean).map(r =>
+  `\t.section .text.__cosmo_clang_tls_${r},"ax",@progbits\n\t.globl __cosmo_clang_tls_${r}\n__cosmo_clang_tls_${r}:\n` +
+  `\tpushfq\n\tcall __get_tls_${r}\n\tpopfq\n\tret\n`).join('');
+
+function elfSymbols(b, dv) {   // name -> address, from the .symtab of an ELF64 file
+  const shoff = Number(dv.getBigUint64(40, true)), shentsize = dv.getUint16(58, true), shnum = dv.getUint16(60, true);
+  const syms = new Map(), dec = new TextDecoder();
+  for (let i = 0; i < shnum; ++i) {
+    const sh = shoff + i * shentsize;
+    if (dv.getUint32(sh + 4, true) !== 2) continue;   // SHT_SYMTAB
+    const off = Number(dv.getBigUint64(sh + 24, true)), size = Number(dv.getBigUint64(sh + 32, true));
+    const str = shoff + dv.getUint32(sh + 40, true) * shentsize, stroff = Number(dv.getBigUint64(str + 24, true));
+    for (let p = off; p + 24 <= off + size; p += 24) {
+      const nm = stroff + dv.getUint32(p, true); let e = nm; while (b[e]) e++;
+      syms.set(dec.decode(b.subarray(nm, e)), Number(dv.getBigUint64(p + 8, true)));
+    }
+  }
+  return syms;
+}
+
 function cosmoTlsRewrite(file) {
   const b = new Uint8Array(readFile(file)), dv = new DataView(b.buffer, b.byteOffset, b.byteLength);
   if (dv.getUint32(0) !== 0x7f454c46 || b[4] !== 2) return 0;   // (ELF64 only)
   const arm = dv.getUint16(18, true) === 183;   // EM_AARCH64 (else EM_X86_64)
   const phoff = Number(dv.getBigUint64(32, true)), phentsize = dv.getUint16(54, true), phnum = dv.getUint16(56, true);
+  const syms = arm ? null : elfSymbols(b, dv);
   let n = 0;
   for (let i = 0; i < phnum; ++i) {
     const ph = phoff + i * phentsize;
     if (dv.getUint32(ph, true) !== 1 || !(dv.getUint32(ph + 4, true) & 1)) continue;   // PT_LOAD with PF_X
     const start = Number(dv.getBigUint64(ph + 8, true)), end = Math.min(b.length, start + Number(dv.getBigUint64(ph + 32, true)));
+    const vaddr = Number(dv.getBigUint64(ph + 16, true));
     if (arm) {
       for (let j = (start + 3) & ~3; j + 4 <= end; j += 4) {
         const w = dv.getUint32(j, true);
@@ -296,7 +321,12 @@ function cosmoTlsRewrite(file) {
     for (let j = start; j + 9 <= end; ++j) {
       if (b[j] === 0x64 && (b[j + 1] === 0x48 || b[j + 1] === 0x4c) && b[j + 2] === 0x8b && (b[j + 3] & 0xc7) === 0x04 &&
           b[j + 4] === 0x25 && !b[j + 5] && !b[j + 6] && !b[j + 7] && !b[j + 8]) {
-        b[j] = 0x65; b[j + 5] = 0x30; n++; j += 8;
+        const reg = COSMO_TLS_REGS[((b[j + 3] >> 3) & 7) | (b[j + 1] === 0x4c ? 8 : 0)];
+        const to = reg && syms.get(`__cosmo_clang_tls_${reg}`);
+        if (to === undefined || !reg) throw new Error(`thread-local access through an unexpected register in ${file}`);
+        b[j] = 0xe8; dv.setInt32(j + 1, to - (vaddr + (j - start) + 5), true);
+        b.set([0x0f, 0x1f, 0x40, 0x00], j + 5);   // nopl 0(%rax)
+        n++; j += 8;
       }
     }
   }
@@ -348,11 +378,16 @@ async function linkHosted(target, objs, cxx, exe, libs = [], raw = false, dynami
     const x86 = target.arch === 'x86_64';
     const dbg = x86 ? 'program.com.dbg' : 'program.aarch64.elf';
     const page = x86 ? 4096 : 16384;
+    if (x86 && !dryRun) {   // the thread pointer helpers for cosmoTlsRewrite() (-u keeps them through --gc-sections)
+      api.memfs.addFile('cosmo_clang_tls.s', new TextEncoder().encode(COSMO_TLS_STUBS));
+      await tool('clang', 'clang', '-cc1as', '-triple', target.triple, '-filetype', 'obj', '-o', 'cosmo_clang_tls.o', 'cosmo_clang_tls.s');
+    }
+    const tlsStubs = x86 && !dryRun ? ['cosmo_clang_tls.o', ...COSMO_TLS_REGS.filter(Boolean).flatMap(r => ['-u', `__cosmo_clang_tls_${r}`])] : [];
     await tool('lld', 'ld.lld', '--no-rosegment', '-static', '--gc-sections',
                '-z', 'noexecstack', '-z', 'norelro', '-z', `common-page-size=${page}`,
                '-z', 'max-page-size=16384', '-o', dbg,
                ...(x86 ? [`${lib}/ape.o`] : []), `${lib}/crt.o`,
-               '-T', `${lib}/${x86 ? 'ape' : 'aarch64'}.lds`, ...objs, `-L${lib}`,
+               '-T', `${lib}/${x86 ? 'ape' : 'aarch64'}.lds`, ...objs, ...tlsStubs, `-L${lib}`,
                ...libs, ...(cxx ? ['-lcxx'] : []), '-lcosmo');
     if (!dryRun) cosmoTlsRewrite(dbg);
     if (!x86 || raw) {

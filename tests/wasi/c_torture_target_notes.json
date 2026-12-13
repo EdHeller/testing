@@ -46,8 +46,8 @@
   "linux-i386": "walks the stack with __builtin_return_address(1) and, by the test's own dg-skip-if, requires frame pointers; fails on WASI too and was not investigated further for this target",
   "linux-arm": "walks the stack with __builtin_return_address(1) and, by the test's own dg-skip-if, requires frame pointers; fails on WASI too and was not investigated further for this target",
   "linux-riscv64": "walks the stack with __builtin_return_address(1) and, by the test's own dg-skip-if, requires frame pointers; fails on WASI too and was not investigated further for this target",
-  "cosmo-x86_64": "aborts on Cosmopolitan (x86-64 and ARM64; Linux, FreeBSD and NetBSD alike) and passes on musl: the test compares __builtin_return_address(0) across calls and alloca; the cause was not looked into",
-  "cosmo-aarch64": "aborts on Cosmopolitan (x86-64 and ARM64; Linux, FreeBSD and NetBSD alike) and passes on musl: the test compares __builtin_return_address(0) across calls and alloca; the cause was not looked into"
+  "cosmo-x86_64": "requires frame pointers (the test's own dg-skip-if for -fomit-frame-pointer): at -O2 clang drops the alloca, omits the frame pointer and tail-calls test4a, so __builtin_return_address(1) reads whatever is on the stack (musl's start code happens to leave a usable value there, Cosmopolitan's does not); passes at -O0",
+  "cosmo-aarch64": "requires frame pointers (the test's own dg-skip-if for -fomit-frame-pointer): at -O2 clang drops the alloca, omits the frame pointer and tail-calls test4a, so __builtin_return_address(1) reads whatever is on the stack (musl's start code happens to leave a usable value there, Cosmopolitan's does not); passes at -O0"
  },
  "990208-1.c": {
   "*": "GCC's label values: the test expects different addresses for `&&here` in two inlined copies; fails at -O2 only"

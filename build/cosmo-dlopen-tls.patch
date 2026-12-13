@@ -1,0 +1,43 @@
+--- a/libc/dlopen/dlopen.c
++++ b/libc/dlopen/dlopen.c
+@@ -286,6 +286,17 @@
+   __foreign.dlsym = p[1];
+   __foreign.dlclose = p[2];
+   __foreign.dlerror = p[3];
++#ifdef __x86_64__
++  // record the thread pointer here, while %fs is still the helper's C library's: the x86-64 ABI keeps a copy of it
++  // at %fs:0 (%fs:0x30, which __get_tls() reads on Linux and the BSDs, is a C library field, glibc's pointer guard)
++  if (!IsWindows() && !IsXnu()) {
++    // (addressed through a register so that the playground's link step, which turns `mov %fs:0,%reg` in programs
++    // built for Cosmopolitan into a call to __get_tls, leaves this one alone)
++    void *tp;
++    asm volatile("mov\t%%fs:(%1),%0" : "=r"(tp) : "r"(0L));
++    __foreign.tib = tp;
++  }
++#endif
+   _longjmp(__foreign.jb, 1);
+ }
+ 
+@@ -494,9 +505,8 @@
+ static void *foreign_thunk_sysv(void *func) {
+   uint8_t *code, *p;
+ #ifdef __x86_64__
+-  // it is no longer needed
+-  if (1)
+-    return func;
++  // (5.0.0 returned func here: "it is no longer needed". It is again since the thread pointer moved from %gs to %fs:
++  // host code called directly runs on Cosmopolitan's thread pointer and crashes at its first thread-local access.)
+   // movabs $func,%rax
+   // movabs $foreign_tramp,%r10
+   // jmp *%r10
+@@ -666,7 +676,9 @@
+     return false;  // if elf_exec() returns, it failed
+   }
+ #ifdef __x86_64__
+-  __foreign.tib = __get_tls();
++  // (on Linux and the BSDs foreign_helper() recorded __foreign.tib)
++  if (IsWindows() || IsXnu())
++    __foreign.tib = __get_tls();
+   __set_tls(cosmo_tib);
+ #endif
+   __foreign.dlopen = foreign_thunk_sysv(__foreign.dlopen);

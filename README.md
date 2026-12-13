@@ -80,7 +80,9 @@ download the result.
 - **Cosmopolitan libc** targets (`cosmo-x86_64`, `cosmo-aarch64`): x86-64 builds
   an "actually portable executable" (`program.com`) that runs on Linux, macOS,
   Windows and the BSDs; ARM64 builds `program.aarch64.elf`. They are linked with
-  Cosmopolitan's `-mtiny` libraries (the default ones need cosmocc's patched GNU ld).
+  Cosmopolitan's `-mtiny` libraries (the default ones need cosmocc's patched GNU ld), from cosmocc 5.0.0. On x86-64 one file of
+  them is rebuilt with `build/cosmo-dlopen-tls.patch`: in 5.0.0 `cosmo_dlopen` calls host libraries (SDL3) on Cosmopolitan's own
+  thread pointer, and the host C library crashes at its first thread-local access (`build/make_cosmo_sysroots.sh` explains).
 - **DOS 32-bit, DJGPP style** (`dos-i386`): C programs for 32-bit protected-mode DOS. clang compiles (as for `i386-pc-windows-gnu`),
   `cofffix.js` turns the object into what DJGPP's COFF linker expects, and DJGPP's own GNU ld (binutils 2.30, built to WebAssembly
   as `djld.xz`; `build/make_djgpp_ld.sh` rebuilds it from the vanilla binutils 2.30 source, see docs/DOS_IN_APE.md) links it with DJGPP's libc into a DOS `.exe` (go32 stub + COFF). `CWSDPMI.EXE`, the DPMI host, is offered

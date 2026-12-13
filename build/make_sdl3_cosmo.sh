@@ -12,7 +12,7 @@ HERE=$(cd "$(dirname "$0")" && pwd)
 rm -rf "$WORK"; mkdir -p "$WORK" "$OUT"
 tarit() { (cd "$1" && tar --format=gnu --sort=name --owner=0 --group=0 --numeric-owner -cf "$2" "${@:3}"); }
 
-"$HERE/make_dlopen_helpers.sh" "$ROOTS" "$WORK/helpers" > /dev/null
+bash "$HERE/make_dlopen_helpers.sh" "$ROOTS" "$WORK/helpers" > /dev/null
 mkdir -p "$WORK/x" && tar -xf "$HDR" -C "$WORK/x"
 INC=$(dirname "$(ls -d "$WORK"/x/sysroots/*/usr/include/SDL3)")   # the SDL headers: the generated file includes them and takes the prototypes from them
 python3 "$HERE/sdl3-cosmo/gen.py" "$HERE/sdl3-cosmo/symbols.txt" "$WORK/sdl3dyn.c" "$WORK/helpers" "$HERE/sdl3-cosmo/dlopen-helper.c" "$INC/SDL3"

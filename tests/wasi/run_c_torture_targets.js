@@ -69,7 +69,7 @@ const argv = process.argv.slice(2);
 const opt = n => { const i = argv.indexOf(n); return i >= 0 ? argv[i + 1] : undefined; };
 const dir = argv.find(a => !a.startsWith('--') && fs.existsSync(a) && fs.statSync(a).isDirectory());
 const target = opt('--target');
-if (!dir || !target) { console.error('usage: run_c_torture_targets.js <dir> --target linux-x86_64|linux-aarch64|linux-i386|linux-arm|linux-riscv64|windows-x86_64|dos-i386 [options]'); process.exit(2); }
+if (!dir || !target) { console.error('usage: run_c_torture_targets.js <dir> --target linux-x86_64|linux-aarch64|linux-i386|linux-arm|linux-riscv64|windows-x86_64|dos-i386|cosmo-x86_64|cosmo-aarch64 [options]'); process.exit(2); }
 const o = opt('--opt') || '2', filter = opt('--filter') || '', limit = +(opt('--limit') || 1e9), every = +(opt('--every') || 1);
 const jobsN = +(opt('--jobs') || 4), runTimeout = +(opt('--timeout') || 20000);
 const isDos = target === 'dos-i386';
@@ -146,7 +146,10 @@ function pool(items, n, fn) {
 }
 
 // Linux: run the program (under qemu for every architecture but this machine's)
-const QEMU = {'linux-aarch64': 'qemu-aarch64-static', 'linux-i386': 'qemu-i386-static', 'linux-arm': 'qemu-arm-static', 'linux-riscv64': 'qemu-riscv64-static'};
+// Cosmopolitan: x86-64 programs are APE files, which the kernel does not start by itself: sh runs their shell header, which starts the loader;
+// ARM64 programs are plain ELF files
+const QEMU = {'linux-aarch64': 'qemu-aarch64-static', 'linux-i386': 'qemu-i386-static', 'linux-arm': 'qemu-arm-static', 'linux-riscv64': 'qemu-riscv64-static',
+              'cosmo-aarch64': 'qemu-aarch64-static', 'cosmo-x86_64': 'sh'};
 function runNative(job) {
   return new Promise(resolve => {
     const exe = path.join(exeDir, job.name);

@@ -47,7 +47,7 @@ c-torture tests that fail on **every** target, WebAssembly included, are left ou
 | All except WebAssembly | `991014-1` | does not compile | clang refuses an array of 2^62 elements that GCC accepts |
 | Linux x86-64, ARM64, ARM | `frame-address` at `-O2` | wrong result | clang turns the call into a tail call, so the frame it looks at is gone (GCC's `noipa`, which the test relies on, is unknown to clang). Passes at `-O0` |
 | Linux i386 and ARM, DOS | `pr105613`, `pr84748`, `pr93213` | do not compile | `__int128` does not exist on 32-bit targets |
-| Linux i386 and ARM, DOS at `-O2`; Cosmopolitan | `20010122-1` | aborts | the test needs frame pointers (its own `dg-skip-if` says so); not investigated further on Cosmopolitan |
+| Linux i386 and ARM, DOS at `-O2`; Cosmopolitan at `-O2` | `20010122-1` | aborts | the test needs frame pointers (its own `dg-skip-if` says so): at `-O2` clang omits them and tail-calls, so `__builtin_return_address(1)` reads whatever is on the stack. Passes at `-O0` |
 | DOS, Windows | `loop-2f`, `loop-2g` | do not compile | no `mmap` |
 | DOS | `pr28982b` | crashes | needs a 512 KB stack, and DJGPP's default is smaller (`unsigned _stklen = 0x100000;` fixes it) |
 | DOS | `pr41463` | does not compile | DJGPP's `size_t` is `unsigned long` and clang's is `unsigned int`; only matters to code that declares `malloc` itself |
@@ -59,7 +59,6 @@ c-torture tests that fail on **every** target, WebAssembly included, are left ou
 | macOS Apple silicon | `pr92904` | aborts | clang bug on Apple arm64: `va_arg` of a struct aligned to 32 reads the wrong stack slot |
 | Cosmopolitan | `20110418-1`, `20190820-1`, `memclr`, `memcpy-a1`/`a2`/`a4`/`a8`, `pr42833` | do not compile | Cosmopolitan's headers are included into every file and already define `int16_t`, `ssize_t` and the like; the test defines them again with other types |
 | Cosmopolitan | `980716-1` | does not link | the library has its own global symbol `stub` |
-| Cosmopolitan | self-test: `llround` | left out | the `cosmocc` 4.0.2 libraries have no `llround` |
 | Cosmopolitan on Windows | self-test: `ftruncate`, then the file size | fail | the file was opened with `O_APPEND`, and Cosmopolitan opens it on Windows for appending only |
 | Cosmopolitan on Windows | self-test: `symlink`, `readlink`, directory count, clean-up | fail | Windows creates symbolic links only for administrators or in Developer Mode; the other three depend on the link |
 | Cosmopolitan on Windows | self-test: `chmod 0600` | fails | Windows has no Unix permission bits |

@@ -239,11 +239,7 @@ static void test_math(void) {
   CHECK(m == 0.75 && e == 6 && ldexp(0.75, 6) == 48.0);
   double ip, fp = modf(3.25, &ip);
   CHECK(ip == 3 && fp == 0.25);
-#ifndef __COSMOPOLITAN__
   CHECK(lround(-2.5) == -3 && llround(2.4) == 2 && lrint(2.5) == 2);
-#else   // (the libcosmo.a of cosmocc 4.0.2, which the Cosmopolitan targets use, has no llround)
-  CHECK(lround(-2.5) == -3 && lrint(2.5) == 2);
-#endif
   CHECK(sinf(0.0f) == 0.0f && sqrtf(16.0f) == 4.0f && fabsf(-1.5f) == 1.5f);
   long double ld = 1.0L / 3.0L;
   CHECK(ld > 0.333L && ld < 0.3334L);
