@@ -79,5 +79,19 @@
  },
  "pr19687.c": {
   "clang 18 (host compiler)": "clang 18 at -O2 reads the members of `union U t = {}` as undefined (it zero-fills only the first member) and compiles main to nothing, so the exit status is garbage; the playground's clang and its output pass"
+ },
+ "alias-2.c": {
+  "macos-arm64": "Mach-O has no symbol aliases: clang stops with 'aliases are not supported on darwin' (GCC's own testsuite skips this test there with dg-require-alias); seen with Apple clang 17 on macOS 15",
+  "macos-x86_64": "Mach-O has no symbol aliases: clang stops with 'aliases are not supported on darwin' (GCC's own testsuite skips this test there with dg-require-alias); seen with Apple clang 17 on macOS 15"
+ },
+ "alias-3.c": {
+  "macos-arm64": "Mach-O has no symbol aliases: clang stops with 'aliases are not supported on darwin' (GCC's own testsuite skips this test there with dg-require-alias); seen with Apple clang 17 on macOS 15",
+  "macos-x86_64": "Mach-O has no symbol aliases: clang stops with 'aliases are not supported on darwin' (GCC's own testsuite skips this test there with dg-require-alias); seen with Apple clang 17 on macOS 15"
+ },
+ "alloca-1.c": {
+  "macos-arm64": "clang gives __builtin_alloca only 8-byte alignment on Apple arm64 (16 on Linux arm64 and on x86-64 macOS) while __attribute__((aligned)) is 16 there; with the stack protector that Darwin turns on by default the 32-byte buffer sits at sp+8, so the alignment check fails (SIGABRT with Apple clang 17 at -O0 and -O2 on macOS 15; passes on x86-64 macOS; the 8-byte alignment and the sp+8 placement are seen in clang 18's output for arm64-apple-macos)"
+ },
+ "pr92904.c": {
+  "macos-arm64": "clang bug on Apple arm64: a variadic struct with aligned(32) (struct V, f8) is stored by the caller at the next 8-byte stack slot, but va_arg in the callee rounds up to a 32-byte boundary and reads other bytes (seen in clang 18's assembly for arm64-apple-macos; Apple clang 17 aborts at -O0 and -O2 on macOS 15, which of the calls aborts there was not checked; passes on x86-64 macOS)"
  }
 }
