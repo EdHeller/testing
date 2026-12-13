@@ -38,6 +38,17 @@ extern void canvas_requestAnimationFrame(void);
 
 static bool running;
 
+// SDL 3.5's SDL_main_callbacks.c calls this when it dispatches SDL_EVENT_TERMINATING. As with Emscripten, control does
+// not come back to a loop of ours that would quit later, so quit here (and stop answering animation frames).
+void SDL_MainCallbacksSawEventTerminating(SDL_AtomicInt *apprc)
+{
+    const SDL_AppResult result = (SDL_AppResult)SDL_GetAtomicInt(apprc);
+    if (running) {
+        running = false;
+        SDL_QuitMainCallbacks(result);
+    }
+}
+
 int SDL_EnterAppMainCallbacks(int argc, char *argv[], SDL_AppInit_func appinit, SDL_AppIterate_func appiter, SDL_AppEvent_func appevent, SDL_AppQuit_func appquit)
 {
     SDL_AppResult rc = SDL_InitMainCallbacks(argc, argv, appinit, appiter, appevent, appquit);
