@@ -1,5 +1,6 @@
-// A wide self-check of C and libc on macOS (also works on Linux): prints one
-// line per area and exits non-zero if anything fails.
+// A wide self-check of C and libc on macOS (also works on Linux with musl or glibc, and on Cosmopolitan): prints one
+// line per area and exits non-zero if anything fails. A function the C library does not have is left out
+// (strlcpy/strlcat before glibc 2.38; arc4random on musl, Cosmopolitan and glibc before 2.36, which get getentropy).
 //
 //   clang -O1 -o mac_c_test mac_c_test.c && ./mac_c_test
 //
@@ -44,6 +45,7 @@
 #include <time.h>
 #include <unistd.h>
 #include <wchar.h>
+#include <wctype.h>
 #include <netinet/in.h>
 #include <arpa/inet.h>
 #include <poll.h>
@@ -53,6 +55,17 @@
 #include <mach-o/dyld.h>
 #include <sys/sysctl.h>
 #include <libkern/OSByteOrder.h>
+#endif
+
+#if defined(__GLIBC__) && !defined(__COSMOPOLITAN__)
+#if __GLIBC__ < 2 || (__GLIBC__ == 2 && __GLIBC_MINOR__ < 38)
+#define NO_STRLCPY 1
+#endif
+#if __GLIBC__ < 2 || (__GLIBC__ == 2 && __GLIBC_MINOR__ < 36)
+#define NO_ARC4RANDOM 1
+#endif
+#elif defined(__COSMOPOLITAN__) || (defined(__linux__) && !defined(__GLIBC__))
+#define NO_ARC4RANDOM 1   // (Cosmopolitan, musl)
 #endif
 
 static int failures, checks;
@@ -147,7 +160,7 @@ static void test_printf_scanf(void) {
   snprintf(buf, sizeof buf, "%a", 1.0);
   CHECK(strstr(buf, "0x1p+0") != NULL);
   snprintf(buf, sizeof buf, "%p", (void *)0);
-  CHECK(strcmp(buf, "0x0") == 0 || strcmp(buf, "(nil)") == 0);
+  CHECK(strcmp(buf, "0x0") == 0 || strcmp(buf, "(nil)") == 0 || strcmp(buf, "0") == 0);   // (implementation-defined: musl and Cosmopolitan print 0)
   snprintf(buf, sizeof buf, "%5.1f%%", 99.44);
   CHECK(strcmp(buf, " 99.4%") == 0);
   int a, n = 0;
@@ -192,8 +205,10 @@ static void test_strings(void) {
   memcpy(buf, "abcdef", 7);
   memmove(buf + 2, buf, 4);
   CHECK(memcmp(buf, "ababcd", 6) == 0);
+#ifndef NO_STRLCPY
   CHECK(strlcpy(buf, "0123456789", 5) == 10 && strcmp(buf, "0123") == 0);
   CHECK(strlcat(buf, "ABCDEFG", 8) == 11 && strcmp(buf, "0123ABC") == 0);
+#endif
   CHECK(toupper('a') == 'A' && tolower('Q') == 'q' && isdigit('7') && !isdigit('x'));
   CHECK(isalpha('x') && isspace('\t') && ispunct('!') && isxdigit('f') && !isxdigit('g'));
   int arr[] = {5, 2, 9, 1, 7, 3};
@@ -224,7 +239,11 @@ static void test_math(void) {
   CHECK(m == 0.75 && e == 6 && ldexp(0.75, 6) == 48.0);
   double ip, fp = modf(3.25, &ip);
   CHECK(ip == 3 && fp == 0.25);
+#ifndef __COSMOPOLITAN__
   CHECK(lround(-2.5) == -3 && llround(2.4) == 2 && lrint(2.5) == 2);
+#else   // (the libcosmo.a of cosmocc 4.0.2, which the Cosmopolitan targets use, has no llround)
+  CHECK(lround(-2.5) == -3 && lrint(2.5) == 2);
+#endif
   CHECK(sinf(0.0f) == 0.0f && sqrtf(16.0f) == 4.0f && fabsf(-1.5f) == 1.5f);
   long double ld = 1.0L / 3.0L;
   CHECK(ld > 0.333L && ld < 0.3334L);
@@ -268,10 +287,14 @@ static void test_stdlib(void) {
   int r1 = rand();
   srand(1);
   CHECK(r1 == rand());
-  CHECK(arc4random() != arc4random() || true);
   unsigned char rnd[16];
+#ifndef NO_ARC4RANDOM
+  CHECK(arc4random() != arc4random() || true);
   arc4random_buf(rnd, sizeof rnd);
   CHECK(arc4random_uniform(10) < 10);
+#else
+  CHECK(getentropy(rnd, sizeof rnd) == 0);
+#endif
   CHECK(getenv("PATH_DOES_NOT_EXIST_XYZ") == NULL);
   CHECK(setenv("MAC_C_TEST", "value", 1) == 0 && strcmp(getenv("MAC_C_TEST"), "value") == 0);
   CHECK(unsetenv("MAC_C_TEST") == 0 && getenv("MAC_C_TEST") == NULL);
@@ -615,9 +638,11 @@ static void test_text(void) {
   wchar_t w[16];
   CHECK(mbstowcs(w, "hello", 16) == 5 && wcslen(w) == 5 && w[0] == L'h');
   CHECK(wcscmp(L"abc", L"abd") < 0 && towupper(L'a') == L'A' && iswalpha(L'x'));
+#ifndef __COSMOPOLITAN__   // (Cosmopolitan's swprintf stops the program: "not supported yet by cosmo libc")
   wchar_t wb[32];
   swprintf(wb, 32, L"%d-%ls", 5, L"x");
   CHECK(wcscmp(wb, L"5-x") == 0);
+#endif
   setlocale(LC_CTYPE, "en_US.UTF-8");
   char mb[8];
   mbstate_t st;
@@ -643,6 +668,15 @@ static int exported_value = 31337;
 static void test_dl(void) {
   AREA("dlopen and symbols");
   void *self = dlopen(NULL, RTLD_NOW);
+#if defined(__linux__) && !defined(__GLIBC__) && !defined(__COSMOPOLITAN__)
+  if (!self) { printf("[static musl: no dlopen] "); END(); return; }   // (a statically linked musl program has no dynamic loader)
+#endif
+#ifdef __COSMOPOLITAN__   // (Cosmopolitan has no plain dlopen, by design: host libraries are opened with cosmo_dlopen)
+  printf("[Cosmopolitan: dlopen unsupported, as documented] ");
+  CHECK(self == NULL && dlerror() != NULL);
+  END();
+  return;
+#endif
   CHECK(self != NULL);
   if (self) {
     void *fn = dlsym(self, "strlen");

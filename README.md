@@ -235,7 +235,7 @@ In the **Linker** tab's Options, `SDL=static` or `SDL=dynamic` does the same for
 Three samples in the dropdown (and the command palette) are too big to live inside `playground.js`, so they are gzipped JSON in `samples/`, fetched and unpacked in the page when you pick them (and kept for offline use by the service worker):
 
 - **GCC c-torture tests (C, make check)**: GCC's `gcc.c-torture/execute` suite, 1701 programs, with a `Makefile`. On the WebAssembly (WASI) target `make check` builds and runs them all, `make check ONLY=20000` only those with 20000 in the name, `make check OPT=-O0` changes the optimization level. Each test gets the options its own `dg-options` ask for. A failure that is also in the WASI baseline is printed `FAIL name (expected)` (GCC extensions, GCC optimizer tests); `FAIL name NEW` is the one to look at. On the other targets the programs are only built; run them on that system. Rebuild with `node build/make_ctorture_sample.js <gcc.c-torture/execute dir>`.
-- **C self-test (C, Linux/macOS/Cosmopolitan)**: `tests/mac_c_test.c` (see "macOS C self-check") as `main.c`. Build it for a POSIX target, download the program and run it there. It needs processes, sockets and threads, so not for WASI or DOS. Rebuild with `node build/make_c_selftest_sample.js`.
+- **C self-test (C, Linux/macOS/Cosmopolitan)**: `tests/mac_c_test.c` (see "macOS C self-check") as `main.c`. Build it for a POSIX target, download the program and run it there. It needs processes, sockets and threads, so not for WASI or DOS. Run so far: 186/186 for musl (x86-64; ARM64 under QEMU) and 188/188 for glibc (x86-64), and Cosmopolitan x86-64, ARM64 (QEMU) and fat on Linux, FreeBSD 15.2 and NetBSD 11.1 (the x86-64 half; NetBSD through the APE loader); 202/202 on macOS (GitHub's runners). The `cosmocc` 4.0.2 libraries the page uses have no `llround`, so that one check is left out there. Rebuild with `node build/make_c_selftest_sample.js`.
 - **C self-test, Windows (C)**: `tests/win_c_test.c`, the Windows counterpart (150 checks): LLP64 types, printf/scanf, strings, math, time, files, `CreateProcess`, setjmp, Win32 threads and atomics, wide characters and UTF-8 conversion, `LoadLibrary`. Choose the Windows x86-64 target, download `program.exe` and run it on Windows. It also runs under Wine (`tests/playground/pg_samples_test.js` does that when Wine is installed). It leaves out what Windows has no equivalent of: fork, signals, sockets, `mmap`.
 
 `tests/playground/pg_samples_test.js` loads them and runs part of the c-torture suite in the page.
@@ -254,7 +254,14 @@ First run (2026-12-13, macOS 15.8.3, Apple clang 17.0.0 from Xcode 16.4): the se
   `apelink`, Cosmopolitan's own linker, running as WebAssembly (`apelink.xz`, built by
   `build/make_apelink_wasm.sh` from Cosmopolitan's unmodified `tool/build/apelink.c` plus one small patch). The result is
   one `program.com` for Linux, macOS, Windows and the BSDs on Intel/AMD, and Linux and macOS on ARM64. The x86-64 half
-  was run natively on Linux and the ARM64 half under qemu with Cosmopolitan's `ape-aarch64.elf` loader. The Windows
+  was run natively on Linux, FreeBSD 15.2 and NetBSD 11.1 (NetBSD's `/bin/sh` will not start an APE file: run it as
+  `ape-x86_64.elf program.com`, the loader from `sysroot-cosmo-ape.tar.xz`), and the ARM64 half under qemu with
+  Cosmopolitan's `ape-aarch64.elf` loader. Thread-local variables: the Cosmopolitan libraries keep the thread pointer at
+  `%gs:0x30` (x86-64) and in `x28` (ARM64), where clang's code does not look, so after the link the worker rewrites
+  clang's thread-pointer loads to the library's (`cosmoTlsRewrite` in `targets_worker.js`), and on ARM64 it compiles
+  with `x18` and `x28` reserved, as the libraries are. Before that, `_Thread_local` crashed, and on ARM64 any function
+  that happened to use `x28` across a library call could crash too. `apelink` runs with `-s`: the WebAssembly build
+  cannot read symbol tables, and programs that use the time zone functions (which bring a zip) needed one. The Windows
   and macOS halves could not be run here (the Wine and Darling available cannot start any APE, not even one
   built by the official `cosmocc`), so test them on a real machine.
   lld's output needs a few fixes to the GNU-ld linker scripts before apelink accepts it; `make_cosmo_sysroots.sh` applies them.

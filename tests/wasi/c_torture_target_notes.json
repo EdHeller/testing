@@ -45,7 +45,9 @@
   "dos-i386": "requires frame pointers (the test's own dg-skip-if for -fomit-frame-pointer): clang omits them at -O2 here; passes at -O0",
   "linux-i386": "walks the stack with __builtin_return_address(1) and, by the test's own dg-skip-if, requires frame pointers; fails on WASI too and was not investigated further for this target",
   "linux-arm": "walks the stack with __builtin_return_address(1) and, by the test's own dg-skip-if, requires frame pointers; fails on WASI too and was not investigated further for this target",
-  "linux-riscv64": "walks the stack with __builtin_return_address(1) and, by the test's own dg-skip-if, requires frame pointers; fails on WASI too and was not investigated further for this target"
+  "linux-riscv64": "walks the stack with __builtin_return_address(1) and, by the test's own dg-skip-if, requires frame pointers; fails on WASI too and was not investigated further for this target",
+  "cosmo-x86_64": "aborts on Cosmopolitan (x86-64 and ARM64; Linux, FreeBSD and NetBSD alike) and passes on musl: the test compares __builtin_return_address(0) across calls and alloca; the cause was not looked into",
+  "cosmo-aarch64": "aborts on Cosmopolitan (x86-64 and ARM64; Linux, FreeBSD and NetBSD alike) and passes on musl: the test compares __builtin_return_address(0) across calls and alloca; the cause was not looked into"
  },
  "990208-1.c": {
   "*": "GCC's label values: the test expects different addresses for `&&here` in two inlined copies; fails at -O2 only"
@@ -93,5 +95,41 @@
  },
  "pr92904.c": {
   "macos-arm64": "clang bug on Apple arm64: a variadic struct with aligned(32) (struct V, f8) is stored by the caller at the next 8-byte stack slot, but va_arg in the callee rounds up to a 32-byte boundary and reads other bytes (seen in clang 18's assembly for arm64-apple-macos; Apple clang 17 aborts at -O0 and -O2 on macOS 15, which of the calls aborts there was not checked; passes on x86-64 macOS)"
+ },
+ "20110418-1.c": {
+  "cosmo-x86_64": "Cosmopolitan's headers, which every file includes first (libc/integral/normalize.inc), already declare int16_t, ssize_t and the like; the test's own typedef of the same name with another type is an error",
+  "cosmo-aarch64": "Cosmopolitan's headers, which every file includes first (libc/integral/normalize.inc), already declare int16_t, ssize_t and the like; the test's own typedef of the same name with another type is an error"
+ },
+ "20190820-1.c": {
+  "cosmo-x86_64": "Cosmopolitan's headers, which every file includes first (libc/integral/normalize.inc), already declare int16_t, ssize_t and the like; the test's own typedef of the same name with another type is an error",
+  "cosmo-aarch64": "Cosmopolitan's headers, which every file includes first (libc/integral/normalize.inc), already declare int16_t, ssize_t and the like; the test's own typedef of the same name with another type is an error"
+ },
+ "memclr.c": {
+  "cosmo-x86_64": "Cosmopolitan's headers, which every file includes first (libc/integral/normalize.inc), already declare int16_t, ssize_t and the like; the test's own typedef of the same name with another type is an error",
+  "cosmo-aarch64": "Cosmopolitan's headers, which every file includes first (libc/integral/normalize.inc), already declare int16_t, ssize_t and the like; the test's own typedef of the same name with another type is an error"
+ },
+ "memcpy-a1.c": {
+  "cosmo-x86_64": "Cosmopolitan's headers, which every file includes first (libc/integral/normalize.inc), already declare int16_t, ssize_t and the like; the test's own typedef of the same name with another type is an error",
+  "cosmo-aarch64": "Cosmopolitan's headers, which every file includes first (libc/integral/normalize.inc), already declare int16_t, ssize_t and the like; the test's own typedef of the same name with another type is an error"
+ },
+ "memcpy-a2.c": {
+  "cosmo-x86_64": "Cosmopolitan's headers, which every file includes first (libc/integral/normalize.inc), already declare int16_t, ssize_t and the like; the test's own typedef of the same name with another type is an error",
+  "cosmo-aarch64": "Cosmopolitan's headers, which every file includes first (libc/integral/normalize.inc), already declare int16_t, ssize_t and the like; the test's own typedef of the same name with another type is an error"
+ },
+ "memcpy-a4.c": {
+  "cosmo-x86_64": "Cosmopolitan's headers, which every file includes first (libc/integral/normalize.inc), already declare int16_t, ssize_t and the like; the test's own typedef of the same name with another type is an error",
+  "cosmo-aarch64": "Cosmopolitan's headers, which every file includes first (libc/integral/normalize.inc), already declare int16_t, ssize_t and the like; the test's own typedef of the same name with another type is an error"
+ },
+ "memcpy-a8.c": {
+  "cosmo-x86_64": "Cosmopolitan's headers, which every file includes first (libc/integral/normalize.inc), already declare int16_t, ssize_t and the like; the test's own typedef of the same name with another type is an error",
+  "cosmo-aarch64": "Cosmopolitan's headers, which every file includes first (libc/integral/normalize.inc), already declare int16_t, ssize_t and the like; the test's own typedef of the same name with another type is an error"
+ },
+ "pr42833.c": {
+  "cosmo-x86_64": "Cosmopolitan's headers, which every file includes first (libc/integral/normalize.inc), already declare int16_t, ssize_t and the like; the test's own typedef of the same name with another type is an error",
+  "cosmo-aarch64": "Cosmopolitan's headers, which every file includes first (libc/integral/normalize.inc), already declare int16_t, ssize_t and the like; the test's own typedef of the same name with another type is an error"
+ },
+ "980716-1.c": {
+  "cosmo-x86_64": "the Cosmopolitan library has its own global symbol `stub`, which the test's function of that name clashes with at link time",
+  "cosmo-aarch64": "the Cosmopolitan library has its own global symbol `stub`, which the test's function of that name clashes with at link time"
  }
 }

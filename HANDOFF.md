@@ -24,9 +24,18 @@ A browser C/C++ playground (clang and lld as WebAssembly, Monaco, many targets, 
   printf). Defender refused to start the -O2 `builtin-prefetch-1` program as malware (a false positive; its -O0 build passed). Details in
   `tests/wasi/README.md`. Programs built for Windows can be flagged by Defender like this; signing them is not done.
 
+## Done and tested on the BSDs (2026-12-13; FreeBSD 15.2 and NetBSD 11.1, x86-64 virtual machines under QEMU without KVM)
+- Cosmopolitan x86-64 and fat programs: hello, threads with `_Thread_local`, the POSIX self-test 186/186, c-torture at -O2 with the same 21
+  failures as on Linux. NetBSD's `/bin/sh` refuses APE files; run them with the `ape-x86_64.elf` loader. Details in `tests/wasi/README.md`.
+- Bugs found and fixed on the way (all targets, see the README's Cosmopolitan section): `_Thread_local` crashed on Cosmopolitan x86-64 and
+  ARM64; on ARM64 user code could clobber `x28`, the library's thread pointer; time zone functions broke the apelink step; the self-test sample
+  did not compile for musl, glibc or Cosmopolitan. The `cosmocc` 4.0.2 libraries lack `llround`.
+- The DOS page tests (`pg_cosmo_dos_test.js`, `pg_cosmo_dos_self_test.js`) need `dosbox-x`, `busybox`, `zsh`, `mtools`, `qemu-system-i386`
+  and the FreeDOS 1.3 floppy edition unpacked to `/home/user/kit/fd` (from www.ibiblio.org).
+
 ## NOT tested anywhere yet
 - A physical Mac, macOS versions other than 15, SDL3 windows and the GPU on macOS.
-- Windows ARM64 on real hardware, SDL3 programs on real Windows, Windows 10, BSDs, real ARM/RISC-V boards,
+- Windows ARM64 on real hardware, SDL3 programs on real Windows, Windows 10, OpenBSD, the BSDs on ARM64 or real hardware, real ARM/RISC-V boards,
   real DOS hardware/MS-DOS, Firefox and Safari. Windows ARM64 under QEMU: the owner reports that SDL3 and the default sample ran fine there.
 - Darling cannot run in the cloud container (the kernel has no module support, so no darling-mach); do not spend time on it.
 

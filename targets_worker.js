@@ -200,7 +200,13 @@ function hostedCc1(target, cxx) {
   } else if (target.os === 'cosmo') {
     const root = '/sysroots/cosmo-headers/include';
     cc1 = ['-mrelocation-model', 'static', '-fgnuc-version=4.2.1', ...eh,
-           ...(target.arch === 'x86_64' ? ['-disable-red-zone'] : []),
+           // -mno-tls-direct-seg-refs: _Thread_local code loads the thread pointer with `mov %fs:0,%reg`, which
+           // cosmoTlsRewrite() turns into Cosmopolitan's own `mov %gs:0x30,%reg` after the link
+           ...(target.arch === 'x86_64' ? ['-disable-red-zone', '-mno-tls-direct-seg-refs'] : []),
+           // ARM64: the Cosmopolitan libraries are built with x18 and x28 kept out of use (-ffixed-x18 -ffixed-x28): x28
+           // holds the thread pointer, and macOS and Windows may change x18 at any time. User code that kept a value in
+           // x28 across a call into the library crashed it. cosmoTlsRewrite() turns `mrs xN,tpidr_el0` into `mov xN,x28`.
+           ...(target.arch === 'aarch64' ? ['-target-feature', '+reserve-x18', '-target-feature', '+reserve-x28'] : []),
            '-include', 'libc/integral/normalize.inc',
            '-D__COSMOPOLITAN__', '-D__COSMOCC__',
            ...(cxx ? ['-internal-isystem', `${root}/third_party/libcxx`] : []),
@@ -261,6 +267,43 @@ async function compileHosted(target, input, obj, lang, includes = [], warn = [],
   }
 }
 
+// Cosmopolitan (cosmocc 4.0.2's libraries) does not keep the thread pointer where clang's code looks for it.
+// x86-64: the libraries read it with `mov %gs:0x30,%reg` on every system (on Linux and FreeBSD they set %gs and leave
+// %fs alone), and clang's code reads it from %fs, so a program with a _Thread_local (or C++ thread_local) variable
+// crashed at its first use. With -mno-tls-direct-seg-refs every such access starts with `mov %fs:0,%reg`
+// (64 48|4c 8b <modrm> 25 00 00 00 00); this rewrites those to the library's own instruction of the same length
+// (65 48|4c 8b <modrm> 25 30 00 00 00). The libraries themselves contain no `mov %fs:0`.
+// ARM64: the thread pointer is x28 (tpidr_el0 is never set), and clang's code reads it with `mrs xN,tpidr_el0`; this
+// rewrites those to `mov xN,x28` (orr xN,xzr,x28). The only ones in the libraries are in the OpenMP runtime, which
+// needs the same change. Only the executable segments of the linked ELF file are searched. Returns the count.
+function cosmoTlsRewrite(file) {
+  const b = new Uint8Array(readFile(file)), dv = new DataView(b.buffer, b.byteOffset, b.byteLength);
+  if (dv.getUint32(0) !== 0x7f454c46 || b[4] !== 2) return 0;   // (ELF64 only)
+  const arm = dv.getUint16(18, true) === 183;   // EM_AARCH64 (else EM_X86_64)
+  const phoff = Number(dv.getBigUint64(32, true)), phentsize = dv.getUint16(54, true), phnum = dv.getUint16(56, true);
+  let n = 0;
+  for (let i = 0; i < phnum; ++i) {
+    const ph = phoff + i * phentsize;
+    if (dv.getUint32(ph, true) !== 1 || !(dv.getUint32(ph + 4, true) & 1)) continue;   // PT_LOAD with PF_X
+    const start = Number(dv.getBigUint64(ph + 8, true)), end = Math.min(b.length, start + Number(dv.getBigUint64(ph + 32, true)));
+    if (arm) {
+      for (let j = (start + 3) & ~3; j + 4 <= end; j += 4) {
+        const w = dv.getUint32(j, true);
+        if ((w & ~0x1f) >>> 0 === 0xd53bd040) { dv.setUint32(j, (0xaa1c03e0 | (w & 0x1f)) >>> 0, true); n++; }
+      }
+      continue;
+    }
+    for (let j = start; j + 9 <= end; ++j) {
+      if (b[j] === 0x64 && (b[j + 1] === 0x48 || b[j + 1] === 0x4c) && b[j + 2] === 0x8b && (b[j + 3] & 0xc7) === 0x04 &&
+          b[j + 4] === 0x25 && !b[j + 5] && !b[j + 6] && !b[j + 7] && !b[j + 8]) {
+        b[j] = 0x65; b[j + 5] = 0x30; n++; j += 8;
+      }
+    }
+  }
+  if (n) api.memfs.addFile(file, b);
+  return n;
+}
+
 // Links objects (and archives) into an executable for a hosted target. |cxx|
 // says whether to link the C++ library. Returns the output file's name.
 async function linkHosted(target, objs, cxx, exe, libs = [], raw = false, dynamic = false) {
@@ -311,6 +354,7 @@ async function linkHosted(target, objs, cxx, exe, libs = [], raw = false, dynami
                ...(x86 ? [`${lib}/ape.o`] : []), `${lib}/crt.o`,
                '-T', `${lib}/${x86 ? 'ape' : 'aarch64'}.lds`, ...objs, `-L${lib}`,
                ...libs, ...(cxx ? ['-lcxx'] : []), '-lcosmo');
+    if (!dryRun) cosmoTlsRewrite(dbg);
     if (!x86 || raw) {
       exe = dbg;   // ARM64: a plain ELF file; raw: the caller joins it with apelink
     } else {
@@ -320,7 +364,9 @@ async function linkHosted(target, objs, cxx, exe, libs = [], raw = false, dynami
       // a valid Windows program).
       exe = 'program.com';
       const ape = '/sysroots/cosmo-ape/lib';
-      await tool('apelink', 'apelink', '-V', '-1', '-l', `${ape}/ape-x86_64.elf`, '-o', exe, dbg);
+      // -s: apelink adds the symbol table to the program's zip when it has one (the time zone data that strftime and
+      // localtime pull in is such a zip), and the WebAssembly apelink cannot read symbol tables (build/apelink-wasm/shim.c).
+      await tool('apelink', 'apelink', '-V', '-1', '-s', '-l', `${ape}/ape-x86_64.elf`, '-o', exe, dbg);
     }
   } else if (target.os === 'dos') {
     // DJGPP's linker (GNU ld, as WebAssembly), with its own linker script and libraries: the result is a DOS .exe (go32 stub + COFF).
@@ -647,7 +693,7 @@ async function buildCosmoFat(msg, target) {
   // bytes, "CDOSNAT1". The macOS copy, when there is one, is added after it and its trailer stays the last thing in the file.
   const dosExe = dosFiles.find(f => f.name === 'program.exe');
   const link = async (loaders, ...flags) => {
-    await tool('apelink', 'apelink', '-V', '-1', ...flags, '-l', loaders.x86, '-l', loaders.arm, '-M', loaders.m1, '-o', 'program.fat.com', 'program.com.dbg', 'program.aarch64.elf');
+    await tool('apelink', 'apelink', '-V', '-1', '-s', ...flags, '-l', loaders.x86, '-l', loaders.arm, '-M', loaders.m1, '-o', 'program.fat.com', 'program.com.dbg', 'program.aarch64.elf');
     const fat = readFile('program.fat.com');
     if (!sniff(fat, 'coff')) throw new Error('apelink did not produce a valid executable');
     let out = new Uint8Array(fat);
@@ -1075,7 +1121,7 @@ async function linkPreview(msg) {
       const libs = msg.sdl ? (target.parts ? ['<SDL3 library>'] : sdlLinkLibs(target, msg.sdlDynamic, false)) : [];
       if (target.parts) {
         for (const id of target.parts) await linkHosted(TARGETS.find(t => t.id === id), ['<object files>'], !!msg.cxx, undefined, libs, true);
-        dryLog.push('apelink -V -1 -l ape-x86_64.elf -l ape-aarch64.elf -M ape-m1.c -o program.com program.com.dbg program.aarch64.elf');
+        dryLog.push('apelink -V -1 -s -l ape-x86_64.elf -l ape-aarch64.elf -M ape-m1.c -o program.com program.com.dbg program.aarch64.elf');
       } else {
         await linkHosted(target, ['<object files>'], !!msg.cxx, undefined, libs, false, !!(msg.sdl && msg.sdlDynamic && target.os === 'linux' && target.sdlDyn));
       }
