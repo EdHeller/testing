@@ -130,6 +130,21 @@ cursor), `src/timer/dos`, `src/core/dos` (a cooperative thread scheduler), `src/
 (`sysroots/dos-i386/lib/libSDL3.a`, `sysroots/dos-i386/include/SDL3/*.h`). Two things differ from the lost build: the headers and the library are SDL 3.5.0-dev (a git revision, not a release), and the library needs `-lm`
 (`sdlLibs: ['-lm']` in `targets_data.js`, and in `buildDosPart`). DJGPP's own `ar` needs the host's `libfl.so.2`, so `llvm-ar`/`llvm-ranlib` (wasi-sdk) make the archive.
 Checked here: `pg_dos_test.js` (the SDL3 sample builds and draws in DOSBox-X: 11 colours in the screenshot) and `pg_cosmo_dos_test.js`; not checked: Sound Blaster audio, banked VESA modes, VGA 13h, threads, real hardware.
+
+**Portable SDL3 code on DOS (SDL 3.5, December 2026).** Programs written for the other systems build for DOS unchanged; the samples "SDL3 graphics (C)" (the browser one)
+and "SDL3 tour, fat Cosmopolitan (C)" (shapes, gradients, text, mouse, events) were built for `dos-i386` and run:
+
+| program | DOSBox-X (S3 SVGA) | FreeDOS 1.3 in QEMU (std VGA, VBE 2.0, `tests/dos/freedos_shot.js`) |
+|---|---|---|
+| SDL3 graphics, built for DOS | draws | draws |
+| SDL3 tour, built for DOS (`PROGRAM.EXE`) | draws, 20 fps, mouse line follows the pointer | draws, 94 fps |
+| SDL3 tour, built for "Cosmopolitan fat + DOS" (`TOUR.COM`, one file) | DOS runs the DOS half by itself, draws, 40 fps | the same, 91 fps |
+
+The same `TOUR.COM` runs on Linux x86-64 with `libSDL3.so.0` next to it. ![The tour as one .com file in FreeDOS](img/dos-freedos-sdl3-tour-fat-com.png)
+
+One fix was needed: `SDL_stdinc.h` makes `alloca` a macro for `__builtin_alloca`, and DJGPP's `stdlib.h` then declared `void *__builtin_alloca(size_t)`, a conflicting type,
+in any program that includes `SDL.h` before `stdlib.h`. `build/make_dos_sysroots.sh` now does what glibc's `alloca.h` does (`#undef alloca`, the declaration, `#define alloca(_size) __builtin_alloca(_size)`);
+`pg_dos_test.js` builds the tour and checks that it draws. Not checked: sound, real hardware, MS-DOS.
 The playground sample does not call `SDL_main.h`'s `SDL_RunApp`; the upstream README says SDL needs the "fat DS" near-pointer trick (`__djgpp_nearptr_enable`), which the sample evidently gets without it under DOSBox-X;
 a program that sets `SDL_MAIN_HANDLED` has to call it itself.
 

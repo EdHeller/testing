@@ -72,6 +72,16 @@ int main(int argc,char**argv){
   await require('../dos/screenshot.js')(tmp, 'PROGRAM.EXE', shot, {after: 6, keys: [['mousemove', '320', '240'], ['mousemove_relative', '--', '60', '40']]});
   const colours = parseInt(require('child_process').spawnSync('identify', ['-format', '%k', shot]).stdout.toString() || '0', 10);
   check(colours >= 6, 'SDL3 sample draws (colours in the screenshot: ' + colours + ')');
+  // SDL3 code written for the other systems builds for DOS unchanged: the tour includes SDL.h before stdlib.h, and SDL_stdinc.h makes
+  // alloca a macro for __builtin_alloca (DJGPP's stdlib.h used to declare it again with a conflicting type)
+  const tour = await p.evaluate(() => SAMPLES['SDL3 tour, fat Cosmopolitan (C)']['main.c']);
+  r = await build({'main.c': tour});
+  check(/Built for .*DOS 32-bit/.test(r.status), 'the SDL3 tour (portable SDL3 code) builds for DOS: ' + r.status.slice(0, 160));
+  save(r.got);
+  const tourShot = path.join(tmp, 'tour.png');
+  await require('../dos/screenshot.js')(tmp, 'PROGRAM.EXE', tourShot, {after: 8, keys: [['mousemove', '320', '240']]});
+  const tourColours = parseInt(require('child_process').spawnSync('identify', ['-format', '%k', tourShot]).stdout.toString() || '0', 10);
+  check(tourColours >= 100, 'the SDL3 tour draws in DOS (colours in the screenshot: ' + tourColours + ')');
   // a compile error is reported
   r = await build({'main.c': 'int main(void){ return nope; }\n'});
   check(/failed/i.test(r.status) && /nope/.test(r.status + await p.evaluate(() => document.body.innerText)), 'a compile error is shown');

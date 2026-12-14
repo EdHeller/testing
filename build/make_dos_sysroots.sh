@@ -14,6 +14,10 @@ DJ=$(realpath "$1"); CW=$(realpath "$2"); OUT=$(realpath -m "$3"); HX=${4:+$(rea
 T=$(mktemp -d); trap 'rm -rf "$T"' EXIT
 R=$T/sysroots/dos-i386; mkdir -p "$R/include" "$R/lib" "$R/rt"
 cp -r "$DJ/i586-pc-msdosdjgpp/sys-include/." "$R/include/"
+# SDL_stdinc.h (and others) make alloca a macro for __builtin_alloca; DJGPP's stdlib.h then declares "void *__builtin_alloca(size_t)",
+# a conflicting type. Do what glibc's alloca.h does: drop the macro, declare the function, and map it to the builtin.
+sed -i 's|^void \*\t\talloca(size_t _size);$|#undef alloca\nvoid *\t\talloca(size_t _size);\n#define alloca(_size) __builtin_alloca(_size)|' "$R/include/stdlib.h"
+grep -q '^#define alloca(_size) __builtin_alloca' "$R/include/stdlib.h"
 L=$DJ/i586-pc-msdosdjgpp/lib; G=$DJ/lib/gcc/i586-pc-msdosdjgpp/12.2.0
 cp "$L/crt0.o" "$L/libc.a" "$L/libm.a" "$L/libemu.a" "$L/djgpp.djl" "$R/lib/"
 cp "$G/libgcc.a" "$R/lib/"

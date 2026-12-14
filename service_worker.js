@@ -7,7 +7,7 @@
 // (.xz/.tar.xz toolchain and sysroots, wasm, Monaco; cache-first, kept across shell versions).
 // Bump SHELL_VERSION when the precache list changes; bump ASSET_VERSION only to drop all downloaded toolchains.
 const SHELL_VERSION = 'v10';
-const ASSET_VERSION = 'v4';   // v4: clang, lld, the WASI sysroots and memfs (LLVM 23.1.7, wasi-sdk 35) and all SDL3 sysroots (SDL 3.5) replaced under the same names
+const ASSET_VERSION = 'v5';   // v5: sysroot-dos-i386.tar.xz (stdlib.h: alloca) replaced under the same name; v4: LLVM 23.1.7, wasi-sdk 35, SDL 3.5
 const SHELL_CACHE = 'wasm-clang-shell-' + SHELL_VERSION;
 const ASSET_CACHE = 'wasm-clang-assets-' + ASSET_VERSION;
 const expectedCaches = [SHELL_CACHE, ASSET_CACHE];
