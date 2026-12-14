@@ -280,6 +280,13 @@ a Mac in the playground (drop the file in, pick *macOS Intel* or *macOS Apple si
 Under Darling set `MAC_C_SKIP_CHILD_SIGNAL=1 MAC_C_SKIP_SOCKETS=1` (Darling ends the session when a child is killed by a
 signal, and stops during the threaded socket test).
 
+**Darling** (used by `pg_main_test.js` and, with `DARLING=1`, `pg_sdl_dynamic_test.js`) is installed from its nightly builds at
+https://downloads.darlinghq.org/ (two archives, `darling-<date>-<commit>-macho.tar.xz` and `-host-x86_64.tar.xz`, unpacked into `/`, then
+`/opt/darling/bin/darling` on the `PATH`); it needs user namespaces and FUSE, and ran in a cloud container. Building it from source means 173 submodules
+and hours. Native Mach-O programs run there (the C self-check passes, SDL3 with the headless library draws). Cosmopolitan programs do not: even a
+"hello" stops with a segmentation fault, most likely because Cosmopolitan makes raw XNU system calls and Darling implements them in its own libSystem.
+So a Cosmopolitan build is checked on a real Mac only.
+
 The macOS Intel target's minimum version is macOS 10.13 (High Sierra); it was tested on 10.14 (Mojave). Apple silicon needs macOS 11 (Big Sur) or later.
 `build/make_macos_rtlib.sh` adds compiler-rt's `___isPlatformVersionAtLeast` so `@available` and
 `__builtin_available` work on systems older than the one the code assumes.
