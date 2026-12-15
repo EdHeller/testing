@@ -272,7 +272,8 @@ Measured with `tests/wasi/old_cpu_test.js` (the instructions of the finished exe
 | Linux ARM (32-bit) | ARMv7 (Alpine's armv7 libraries): Cortex-A7/A8/A9 and later; **stops on ARMv6** (Raspberry Pi 1 and Zero) | needs ARMv6 libraries (Alpine's `armhf`): not built |
 | Linux ARM64, RISC-V 64 | ARMv8.0 (Cortex-A53), rv64gc | – |
 | macOS Intel | compiled for `penryn` (SSE4.1); macOS 10.13 or later | the target *macOS Intel, OS X 10.8+* (C and C++, no SDL3) |
-| macOS Intel, OS X 10.8+ | compiled for `core2` (SSSE3), libc++ too; OS X 10.8 or later | not below 10.8: see below |
+| macOS Intel, OS X 10.8+ | compiled for `core2` (SSSE3), libc++ too; OS X 10.8 or later | the target *OS X 10.6+* |
+| macOS Intel, OS X 10.6+ | compiled for `core2`, libc++ too; OS X 10.6 or later on a 64-bit Intel Mac; no `thread_local` | not below 10.6: see below |
 | Windows | x86-64 and ARM64 only: there is no 32-bit Windows target | – |
 | WebAssembly | the sysroot is built with bulk memory, reference types, sign extension, non-trapping float-to-int, multi-value and extended constants (browsers of 2023–2024 and later: Safari needs 17.4 for extended constants); *WebAssembly 3.0* off keeps newer features out of your own code | – |
 
@@ -304,9 +305,19 @@ the programs: minimum version 10.8 (`LC_VERSION_MIN_MACOSX`), `LC_MAIN` and the 
 no instruction newer than the Core 2; with `DARLING=1` it runs them under Darling (they pass). Darling is a current macOS, and no OS X
 older than 10.14 was available to run them on, so 10.8 to 10.13 are untested.
 
-Why not older: lld writes the `LC_MAIN` entry point, which dyld reads from 10.8 on. 10.6 and 10.7 need `LC_UNIXTHREAD` and a `crt1.o`
-(Apple's Csu), which lld doesn't write; 10.4 and 10.5 also predate the compressed dyld info lld uses. PowerPC Macs (10.0–10.5) are out
-of reach: LLVM has no PowerPC Mach-O writer.
+**OS X 10.6 and 10.7** (target *macOS Intel, OS X 10.6+*, `macos-legacy106-x86_64`): lld writes the `LC_MAIN` entry point, which dyld
+reads from 10.8 on; 10.6 and 10.7 need `LC_UNIXTHREAD`. This target links a start object of this project's (`build/macos-crt1/crt1.S`:
+`start` takes argc, argv and envp from the stack the kernel made, calls `main` and `exit`, and defines `environ` and the other program
+globals with the `__program_vars` record dyld reads) with `-e start -headerpad 0x200`, and `macho_unixthread.js` then replaces
+`LC_MAIN` with `LC_UNIXTHREAD` (its `rip` is `start`). libc++ is built for 10.6 (`MIN=10.6 build/make_macos_legacy.sh`), with its own
+`mbsnrtowcs_l` and `wcsnrtombs_l` (`build/macos-crt1/compat_10_6.c`: OS X has them from 10.7). 10.6 has no thread-local storage, so
+clang refuses `thread_local` and `_Thread_local` for this target (use the 10.8+ target for them). It needs a 64-bit Intel Mac (Core 2
+or newer): lld writes no 32-bit Mach-O, so the first Intel Macs (Core Solo, Core Duo) are out. `pg_mac_legacy_test.js` checks this
+target too (`LC_UNIXTHREAD` at `start`, no thread-local data, nothing newer than 10.6 bound at start); under Darling the self-tests
+pass, and argv, `environ` and the exit status come through `start`. No 10.6 or 10.7 Mac was available, so they are untested there.
+
+Why not older: 10.4 and 10.5 predate the compressed dyld info (`LC_DYLD_INFO`) that lld writes, and `dyld_stub_binder`; lld would need the
+old relocation-based binding. PowerPC Macs (10.0–10.5) are out of reach: LLVM has no PowerPC Mach-O writer.
 `build/make_macos_rtlib.sh` adds compiler-rt's `___isPlatformVersionAtLeast` so `@available` and
 `__builtin_available` work on systems older than the one the code assumes.
 

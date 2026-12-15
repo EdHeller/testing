@@ -147,6 +147,21 @@ static void test_strings_streams() {
   std::string text = "item-123";
   CHECK(std::regex_match(text, sm, re) && sm[1] == "item" && sm[2] == "123");
   CHECK(std::toupper('q', std::locale::classic()) == 'Q');
+  // wide conversions (codecvt<wchar_t>: mbsnrtowcs_l and wcsnrtombs_l, which the OS X 10.6+ target brings along itself)
+  auto &cv = std::use_facet<std::codecvt<wchar_t, char, std::mbstate_t>>(std::locale::classic());
+  std::mbstate_t st{};
+  const char *from = "abc", *fnext = nullptr;
+  wchar_t wto[8] = {};
+  wchar_t *wnext = nullptr;
+  CHECK(cv.in(st, from, from + 3, fnext, wto, wto + 8, wnext) == std::codecvt_base::ok && wnext - wto == 3 && wto[2] == L'c');
+  std::mbstate_t st2{};
+  const wchar_t *wfrom = L"xyz", *wfnext = nullptr;
+  char to[8] = {};
+  char *tnext = nullptr;
+  CHECK(cv.out(st2, wfrom, wfrom + 3, wfnext, to, to + 8, tnext) == std::codecvt_base::ok && tnext - to == 3 && std::string(to, 3) == "xyz");
+  std::wostringstream wos;
+  wos << L"w" << 42;
+  CHECK(wos.str() == L"w42");
   end();
 }
 

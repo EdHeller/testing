@@ -48,18 +48,20 @@ jobs:
             arch -x86_64 ./logs/mac_c_test_macos-x86_64 | tee -a logs/self_test_playground.log || true
           fi
 
-      # 2b. the target for OS X 10.8 and later (Intel), C and C++, and the C++ self-test for the other targets
-      - name: Playground-built programs for OS X 10.8+, and C++
+      # 2b. the targets for OS X 10.8 and 10.6 and later (Intel), C and C++, and the C++ self-test for the other targets
+      - name: Playground-built programs for OS X 10.8+ and 10.6+, and C++
         run: |
           set -o pipefail
           node tests/build_target_program.js macos-legacy-x86_64 tests/mac_c_test.c logs/mac_c_test_legacy 2>&1 | tee -a logs/playground_build.log
-          for t in macos-arm64 macos-x86_64 macos-legacy-x86_64; do
+          node tests/build_target_program.js macos-legacy106-x86_64 tests/mac_c_test.c logs/mac_c_test_legacy106 2>&1 | tee -a logs/playground_build.log
+          for t in macos-arm64 macos-x86_64 macos-legacy-x86_64 macos-legacy106-x86_64; do
             node tests/build_target_program.js $t tests/mac_cxx_test.cpp "logs/mac_cxx_test_$t" 2>&1 | tee -a logs/playground_build.log
           done
-          chmod +x logs/mac_c_test_legacy logs/mac_cxx_test_*
+          chmod +x logs/mac_c_test_legacy logs/mac_c_test_legacy106 logs/mac_cxx_test_*
           run() { if [ "$(uname -m)" = arm64 ] && [ "$1" != macos-arm64 ]; then arch -x86_64 "$2"; else "$2"; fi; }
           { echo "== macos-legacy-x86_64 C"; run macos-legacy-x86_64 ./logs/mac_c_test_legacy
-            for t in macos-x86_64 macos-legacy-x86_64; do echo "== $t C++"; run $t ./logs/mac_cxx_test_$t; done
+            echo "== macos-legacy106-x86_64 C"; run macos-legacy106-x86_64 ./logs/mac_c_test_legacy106
+            for t in macos-x86_64 macos-legacy-x86_64 macos-legacy106-x86_64; do echo "== $t C++"; run $t ./logs/mac_cxx_test_$t; done
             if [ "$(uname -m)" = arm64 ]; then echo "== macos-arm64 C++"; ./logs/mac_cxx_test_macos-arm64; fi
           } 2>&1 | tee logs/self_test_legacy_cxx.log
 

@@ -43,6 +43,10 @@ for(const T of TARGETS){
     const unknown=[...new Set(bound)].filter(s=>!(OLD_ENOUGH.has(s)||(T.tlv&&s==='__tlv_bootstrap'))&&!/^__Z/.test(s));
     check(unknown.length===0,what+': every symbol bound at start exists on '+T.min+' '+unknown.join(' '));
     if(!T.tlv)check(!/__thread_vars/.test(hdr),what+': no thread-local variables (10.6 has none)');
+    if(!T.tlv&&/\.cpp$/.test(file)){   // libc++'s wide conversions: 10.6's own copies of mbsnrtowcs_l and wcsnrtombs_l (10.7) are inside
+      const defined=cp.execSync(`${NM} ${f}`,{encoding:'utf8'});
+      check(/ T _mbsnrtowcs_l$/m.test(defined)&&/ T _wcsnrtombs_l$/m.test(defined),what+': mbsnrtowcs_l and wcsnrtombs_l are in the program');
+    }
     const insns=cp.execSync(`${OBJDUMP} -d --no-show-raw-insn ${f}`,{encoding:'utf8',maxBuffer:1<<28}).split('\n').map(l=>(l.split('\t')[1]||'').trim().split(/\s+/)[0]).filter(Boolean);
     const newer=[...new Set(insns.filter(i=>NEWER_THAN_CORE2.test(i)))];
     check(newer.length===0,what+': no instruction newer than the Core 2 '+newer.join(' '));

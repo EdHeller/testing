@@ -17,6 +17,7 @@
 #   clock_gettime (10.12): system_clock and file_time_type use gettimeofday, steady_clock mach_absolute_time
 #   openat, unlinkat, fdopendir, fchmodat (10.10): remove_all walks with directory_iterator, permissions uses chmod
 #   utimensat (10.13): last_write_time uses utimes
+# and for 10.6, build/macos-crt1/compat_10_6.c adds mbsnrtowcs_l and wcsnrtombs_l (10.7) to libc++.a.
 # Every other symbol the two libraries take from libSystem exists on 10.7 already (checked by hand: nm -u).
 #
 # Usage: build/make_macos_legacy.sh <llvm-project at llvmorg-20.1.8> <compiler-rt source dir> <work dir> <output dir>
@@ -71,7 +72,12 @@ EOF
 
 d=$WORK/stage/sysroots/$NAME/usr/lib; mkdir -p "$d"
 cp "$WORK/build/lib/libc++.a" "$WORK/build/lib/libc++abi.a" "$d/"
-if [ "$MIN" = 10.6 ]; then "$CLANG" --target=$TRIPLE -c "$HERE/macos-crt1/crt1.S" -o "$d/crt1.o"; fi
+if [ "$MIN" = 10.6 ]; then
+  "$CLANG" --target=$TRIPLE -c "$HERE/macos-crt1/crt1.S" -o "$d/crt1.o"
+  # mbsnrtowcs_l and wcsnrtombs_l came in 10.7 (their headers don't say so, so nothing above warns): libc++ gets its own.
+  "$CLANG" --target=$TRIPLE -march=core2 -isysroot "$SYS" -Os -Wall -Werror -c "$HERE/macos-crt1/compat_10_6.c" -o "$WORK/compat_10_6.o"
+  "$AR" rs "$d/libc++.a" "$WORK/compat_10_6.o"
+fi
 "$AR" rcs "$d/libclang_rt.osx.a" "$WORK/os_version_check.o"
 cat > "$d/libSystem.tbd" <<'TBD'
 --- !tapi-tbd
