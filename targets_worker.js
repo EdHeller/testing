@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-// Worker for targets.html: builds a C file for any target clang/lld support,
+// Worker for the playground's Build: builds a C file for any target clang/lld support,
 // and assembles 6502 code with vasm.
 
 self.importScripts('shared.js', 'loader.js', 'wasmfeatures.js', 'targets_data.js', 'ghidra.js', 'wasmdebug.js', 'cofffix.js', 'macho_unixthread.js');
@@ -452,7 +452,7 @@ async function linkHosted(target, objs, cxx, exe, libs = [], raw = false, dynami
   return exe;
 }
 
-// A single C or C++ source file for a hosted target (used by targets.html).
+// A single C or C++ source file for a hosted target (a single-file build).
 async function buildHosted(target, source, lang) {
   await loadSysroots(target.sysroots);
   const cxx = lang === 'c++';

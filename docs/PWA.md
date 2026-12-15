@@ -9,14 +9,14 @@
 | `service_worker.js` | offline cache, see below |
 | `pwa.js` | registers the worker, shows the install hint, offers "Keep offline" |
 
-Every page links the manifest (`index.html`, `classic.html`, `6502.html`, `asm.html`, `demo.html`, `targets.html`, `playground.html`). `playground.html` is only a redirect to `index.html`, which is why the manifest starts at `index.html` directly. Only `index.html` shows the install hint (`<script src="pwa.js" data-banner>`).
+Every page links the manifest (`index.html`, `playground.html`). `playground.html` is only a redirect to `index.html`, which is why the manifest starts at `index.html` directly. Only `index.html` shows the install hint (`<script src="pwa.js" data-banner>`).
 
 ## Service worker
 
 Two caches:
 
 * `wasm-clang-shell-v<N>`: the app shell (HTML, JS, CSS, icons, manifest). Precached at install (one file at a time, so one missing file does not fail the install) and served **network first**, falling back to the cache when offline. Online visits therefore always get the current code.
-* `wasm-clang-assets-v6`: large files (`.xz`, `.tar.xz`, `.wasm`, `.zip`, fonts, `vendor/monaco`, `vendor/lib`, `memfs`), **cache first**.
+* `wasm-clang-assets-v6`: large files (`.xz`, `.tar.xz`, `.wasm`, `.zip`, fonts, `vendor/monaco`, `memfs`), **cache first**.
 
 Offline, a file that is not cached answers with HTTP 504 instead of a rejected `fetch`, so `loader.js` (which tries `X.xz` and falls back to `X`) keeps working. `/_native/` requests, non-GET requests, cross-origin requests and `Range` requests are never touched. The worker calls `skipWaiting()` and `clients.claim()`, so the first visit is controlled after the worker activates.
 
@@ -28,7 +28,7 @@ When you change the shell file list, bump `SHELL_VERSION`. Bump `ASSET_VERSION` 
 
 ## Tests
 
-`node tests/site/pwa_test.js .` serves the repo under `/sub/app/` and checks: manifest fields and links, each icon's real size, Chrome's own installability check (`Page.getInstallabilityErrors`), worker activation and control, the install hint, "Keep offline", then goes offline with `setOffline(true)`, reloads, builds a Linux x86-64 program, and loads `classic.html` and `targets.html`.
+`node tests/site/pwa_test.js .` serves the repo under `/sub/app/` and checks: manifest fields and links, each icon's real size, Chrome's own installability check (`Page.getInstallabilityErrors`), worker activation and control, the install hint, "Keep offline", then goes offline with `setOffline(true)`, reloads, builds a Linux x86-64 program, and loads `playground.html`.
 
 `node tests/site/pwa_upgrade_test.js . [old-rev]` checks the upgrade path that bumping `ASSET_VERSION` relies on: it serves the worker committed at `old-rev` (default `HEAD`), caches `djld.xz` through it, then serves the working-tree worker and checks that the new worker activates, the old assets cache and the toolchain in it are deleted, the new cache exists and `djld.xz` is cached again in it. Run it before committing a version bump (while `HEAD` still has the old one) or pass the revision of the release users have.
 

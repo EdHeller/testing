@@ -24,33 +24,15 @@ Some notes on how I built this, sorry that they are relatively sparse: https://g
 
 - `clang`: clang compiler, compiled to wasm w/ WASI (preview1)
 - `lld`: lld linker, compiled to wasm w/ WASI (preview1)
-- `main`.css
 - `memfs`: WASI (preview1) implementation of in-memory filesystem; source in `memfs_src/`,
-- `shared.js`: shared utilities for all tools (web and d8)
-- `shared_web.js`: shared utilities for all web tools (asm.html, index.html, etc.)
+- `shared.js`: shared utilities for the page, its workers and d8
 - `sysroot.tar`: C++ standard headers and libraries (from wasi-sdk; see `build/make_sysroot.sh`)
-- `service_worker.js`: Service worker used by all web pages
-- `worker.js`: Dedicated work used to compile/run
-
-## Assemble 6502 code
-
-- `6502.html`
-- `6502.js`
-- `vasm6502_oldstyle`: [vasm assembler](http://www.compilers.de/vasm.html) (2.0f) compiled to wasm w/ WASI
-
-## Compile C++ code to x86/wasm assembly
-
-- `asm.html`
-- `asm.js`
+- `service_worker.js`: Service worker for offline use
+- `version.js`: the version of the site, shown by Help > About
 
 ## Compile C++ code in d8 (v8's console shell)
 
 - `d8.js`
-
-## Compile and run C++ code
-
-- `index.html`
-- `web.js`
 
 ## Playground (`index.html`, the home page)
 
@@ -58,10 +40,11 @@ A VS Code-style page built on the [Monaco editor](https://github.com/microsoft/m
 plain static files in `vendor/monaco` (the AMD build of monaco-editor 0.58.0, loaded with its own `loader.js`), so the
 site needs **no node and no build step at run time**: serve the folder with any static web server
 (for example `python3 -m http.server`) and open `index.html`. Node/npm was only used once to download the Monaco files.
-(`playground.html` just redirects here; the original demo is `classic.html`.)
+(`playground.html` just redirects here.)
 
 Features:
 
+- **Settings > Font Sizes** sets the size of the editor, the output and other panels, the problems list, the explorer, the side bar, the tabs, the menus and the status bar, each on its own (kept in the browser). **Help > About** shows the version of the site.
 - Edit C/C++ files in a small project (Explorer with tabs, new/rename/delete, drag and drop,
   download, `.tar` of everything), run them as WebAssembly (output pane, a canvas
 for `<canvas.h>` / `<canvas_main.h>` graphics, optional C++ exceptions using the

@@ -6,48 +6,21 @@
 // Two caches: the app shell (small files, refreshed on every online visit) and the large assets
 // (.xz/.tar.xz toolchain and sysroots, wasm, Monaco; cache-first, kept across shell versions).
 // Bump SHELL_VERSION when the precache list changes; bump ASSET_VERSION only to drop all downloaded toolchains.
-const SHELL_VERSION = 'v11';
+const SHELL_VERSION = 'v12';   // v12: the old Help pages (classic, demo, asm, 6502, targets) and vendor/lib removed; version.js
 const ASSET_VERSION = 'v6';   // v6: sysroot-cosmo-x86_64.tar.xz (kcpuids AVX2 fix) replaced under the same name; v5: sysroot-dos-i386.tar.xz (stdlib.h: alloca) replaced under the same name; v4: LLVM 23.1.7, wasi-sdk 35, SDL 3.5
 const SHELL_CACHE = 'wasm-clang-shell-' + SHELL_VERSION;
 const ASSET_CACHE = 'wasm-clang-assets-' + ASSET_VERSION;
 const expectedCaches = [SHELL_CACHE, ASSET_CACHE];
 
 const SHELL_URLS = [
-  './vendor/lib/ace/ace.js',
-  './vendor/lib/ace/keybinding-emacs.js',
-  './vendor/lib/ace/keybinding-sublime.js',
-  './vendor/lib/ace/keybinding-vim.js',
-  './vendor/lib/ace/mode-assembly_x86.js',
-  './vendor/lib/ace/mode-c_cpp.js',
-  './vendor/lib/golden-layout/golden-layout.js',
-  './vendor/lib/golden-layout/css/goldenlayout-base.css',
-  './vendor/lib/golden-layout/css/themes/goldenlayout-light-theme.css',
-  './vendor/lib/jquery.min.js',
-  './vendor/lib/xterm/addon-fit.js',
-  './vendor/lib/xterm/xterm.css',
-  './vendor/lib/xterm/xterm.js',
   './',
-  './6502.html',
-  './6502.js',
-  './asm.html',
-  './asm.js',
   './index.html',
-  './classic.html',
-  './main.css',
   './memfs',
   './shared.js',
-  './shared_web.js',
-  './web.js',
-  './worker.js',
   './loader.js',
   './xz-decompress.min.js',
-  './demo.html',
-  './demo.css',
-  './demo.js',
-  './demo_worker.js',
-  './targets.html',
-  './targets.js',
   './targets_data.js',
+  './version.js',
   './playground.html',
   './playground.js',
   './samples/c-torture.json.gz',
@@ -77,7 +50,7 @@ const SHELL_URLS = [
 // A file that is cache-first: big, content never changes under the same name (or is versioned by hash).
 function isAsset(url) {
   return /\.(xz|wasm|tar|zip|ttf|woff2?)$/.test(url.pathname) || url.pathname.includes('/vendor/monaco/') ||
-         url.pathname.includes('/vendor/lib/') || url.pathname.endsWith('/memfs');
+         url.pathname.endsWith('/memfs');
 }
 
 self.addEventListener('install', event => {

@@ -46,7 +46,7 @@ check(true,'index.html reloads and the editor starts while offline');
 await p.evaluate(()=>document.getElementById('build').click());
 await p.waitForFunction(()=>/Built for|failed|rror/.test(document.getElementById('buildStatus').textContent),null,{timeout:120000});
 const st=await p.textContent('#buildStatus');check(/Built for/.test(st),'build works offline: '+st.slice(0,80));
-for(const pg of ['classic.html','targets.html']){const q=await ctx.newPage();const r=await q.goto(base+pg).catch(e=>null);check(r&&r.ok(),pg+' loads offline (existing pages keep working)');await q.close()}
+for(const pg of ['playground.html']){const q=await ctx.newPage();const r=await q.goto(base+pg).catch(e=>null);check(r&&r.ok(),pg+' loads offline (existing pages keep working)');await q.close()}
 const q=await ctx.newPage();await q.goto(base+'nonexistent-xyz.html').catch(()=>{});await q.close();
 await ctx.setOffline(false);
 check(errs.length===0,'no page errors '+errs.join('|'));

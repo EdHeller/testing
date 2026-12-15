@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-// The targets shown in targets.html. Used by both the page and its worker.
+// The targets the playground builds for. Used by both the page and its worker (targets_worker.js).
 //
 // kind 'hosted': a C++ program built against a sysroot with a C library and
 //   libc++ (musl on Linux, mingw-w64 on Windows, Apple's open source headers

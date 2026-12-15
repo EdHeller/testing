@@ -980,14 +980,19 @@ monacoReady.then(m => {
   registerMakefileLanguage(m);
   applyIndent();
   monacoEditor = m.editor.create($('editor'), {
-    automaticLayout: true, minimap: {enabled: !phoneLayout(), renderCharacters: false}, fontSize: 14, tabSize: 2,
+    automaticLayout: true, minimap: {enabled: !phoneLayout(), renderCharacters: false}, fontSize: fontSize('editor'), tabSize: 2,
     fontFamily: "Consolas, 'Courier New', Menlo, monospace", lineNumbersMinChars: 3,
     scrollBeyondLastLine: false, renderWhitespace: 'selection', theme: theme === 'light' ? 'vs' : 'vs-dark',
     model: null, fixedOverflowWidgets: true, smoothScrolling: true, cursorSmoothCaretAnimation: 'on',
     glyphMargin: true, renderLineHighlight: 'all', bracketPairColorization: {enabled: true}, guides: {bracketPairs: 'active', indentation: true},
     stickyScroll: {enabled: true}, padding: {top: 4}, folding: true, showFoldingControls: 'always', foldingHighlight: true,
-    mouseWheelZoom: true,
   });
+  // Ctrl + mouse wheel changes the Editor font size of Settings > Font Sizes (Monaco's own wheel zoom is not kept)
+  $('editor').addEventListener('wheel', event => {
+    if (!(event.ctrlKey || event.metaKey) || !event.deltaY) return;
+    event.preventDefault(); event.stopPropagation();
+    setFontSize('editor', fontSize('editor') + (event.deltaY < 0 ? 1 : -1));
+  }, {capture: true, passive: false});
   monacoEditor.onDidChangeCursorPosition(() => { updateCursorStatus(); updateBreadcrumbs(); });
   monacoEditor.onDidChangeCursorSelection(updateCursorStatus);
   monacoEditor.addCommand(m.KeyMod.CtrlCmd | m.KeyCode.Enter, () => run());
@@ -3674,8 +3679,8 @@ function commandList() {
                 const on = monacoEditor.getOption(monacoApi.editor.EditorOption.wordWrap) !== 'off';
                 monacoEditor.updateOptions({wordWrap: on ? 'off' : 'on'});
               }},
-              {label: 'Zoom In', run: () => monacoEditor.updateOptions({fontSize: monacoEditor.getOption(monacoApi.editor.EditorOption.fontSize) + 1})},
-              {label: 'Zoom Out', run: () => monacoEditor.updateOptions({fontSize: Math.max(8, monacoEditor.getOption(monacoApi.editor.EditorOption.fontSize) - 1)})});
+              {label: 'Zoom In', run: () => setFontSize('editor', fontSize('editor') + 1)},
+              {label: 'Zoom Out', run: () => setFontSize('editor', fontSize('editor') - 1)});
   }
   for (const name of [...Object.keys(SAMPLES), ...Object.keys(LAZY_SAMPLES)]) {
     list.push({label: `Load Sample: ${name}`, run: () => {
@@ -3804,6 +3809,91 @@ $('paletteInput').addEventListener('keydown', event => {
 });
 $('palette').addEventListener('pointerdown', event => { if (event.target === $('palette')) closePalette(); });
 
+// ---- Dialogs: Help > About and Settings > Font Sizes --------------------------------------------------------
+
+function showDialog(title, body) {
+  $('dialogTitle').textContent = title;
+  $('dialogBody').replaceChildren(...body);
+  $('dialog').hidden = false;
+  ($('dialogBody').querySelector('input, button') || $('dialogClose')).focus();
+}
+function closeDialog() {
+  if ($('dialog').hidden) return;
+  $('dialog').hidden = true;
+  if (monacoState === 'ready') monacoEditor.focus();
+}
+$('dialogClose').addEventListener('click', closeDialog);
+$('dialog').addEventListener('pointerdown', event => { if (event.target === $('dialog')) closeDialog(); });
+$('dialog').addEventListener('keydown', event => { if (event.key === 'Escape') { event.preventDefault(); event.stopPropagation(); closeDialog(); } });
+const el = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; };
+
+function showAbout() {
+  showDialog('About', [
+    el('p', {className: 'version'}, `wasm-clang playground ${typeof SITE_VERSION === 'string' ? SITE_VERSION : '(unknown version)'}`),
+    el('p', {}, 'C and C++ in the browser: clang and lld compiled to WebAssembly, with programs built for WebAssembly, Linux, Windows, macOS, DOS and Cosmopolitan.'),
+    el('p', {className: 'note'}, navigator.serviceWorker && navigator.serviceWorker.controller ? 'Works offline (installed by the service worker).' : 'Not cached for offline use yet.'),
+  ]);
+}
+
+// Font sizes of the parts of the page, in CSS pixels. Only the sizes the user changed are stored and applied (as rules after the
+// page's own), so the phone layout keeps its own larger sizes for the rest.
+const FONT_PARTS = [
+  {id: 'editor', label: 'Editor', def: 14, min: 6, max: 40},
+  {id: 'output', label: 'Output, decompiler and command panels', def: 12.5, min: 6, max: 32,
+   css: v => `pre.output, .plain, .optrow textarea, .optrow select, .makebar input { font-size: ${v}px !important; }`},
+  {id: 'problems', label: 'Problems list', def: 13, min: 6, max: 32, css: v => `#problems li { font-size: ${v}px !important; }`},
+  {id: 'files', label: 'Explorer (file list)', def: 13, min: 6, max: 32,
+   css: v => `#fileList li { font-size: ${v}px !important; height: ${Math.round(v * 1.7)}px !important; }`},
+  {id: 'side', label: 'Run and Build settings (side bar)', def: 13, min: 6, max: 32,
+   css: v => `.rsec-body, .rsec-body label, .rsec-body button, .rsec-body select, .rsec-body input { font-size: ${v}px !important; }`},
+  {id: 'tabs', label: 'Editor tabs and breadcrumbs', def: 13, min: 6, max: 32,
+   css: v => `#tabbar .tabfile { font-size: ${v}px !important; } #breadcrumbs { font-size: ${Math.max(6, v - 1)}px !important; }`},
+  {id: 'menus', label: 'Menus and command palette', def: 13, min: 6, max: 32,
+   css: v => `.mi, #paletteInput, #paletteList li .label { font-size: ${v}px !important; }`},
+  {id: 'status', label: 'Status bar', def: 12, min: 6, max: 24,
+   css: v => `#statusbar, #statusbar .sb, #statusbar .sb-text { font-size: ${v}px !important; }`},
+];
+let fontSizes = {};
+try { fontSizes = JSON.parse(localStorage.getItem('playground-fonts') || '{}') || {}; } catch (e) {}
+function fontSize(id) { const part = FONT_PARTS.find(p => p.id === id); return Number(fontSizes[id]) || part.def; }
+function applyFontSizes() {
+  let style = $('userFonts');
+  if (!style) { style = el('style', {id: 'userFonts'}); document.head.append(style); }
+  style.textContent = FONT_PARTS.filter(p => p.css && fontSizes[p.id]).map(p => p.css(fontSizes[p.id])).join('\n') +
+      (fontSizes.editor ? `\n#fallback { font-size: ${fontSizes.editor}px !important; }` : '');
+  if (monacoState === 'ready' && monacoEditor.getOption(monacoApi.editor.EditorOption.fontSize) !== fontSize('editor'))
+    monacoEditor.updateOptions({fontSize: fontSize('editor')});
+}
+function setFontSize(id, value) {
+  const part = FONT_PARTS.find(p => p.id === id);
+  const v = Math.min(part.max, Math.max(part.min, Math.round(Number(value) * 2) / 2));
+  if (!Number.isFinite(v) || v === part.def) delete fontSizes[id]; else fontSizes[id] = v;
+  try { localStorage.setItem('playground-fonts', JSON.stringify(fontSizes)); } catch (e) {}
+  applyFontSizes();
+}
+applyFontSizes();
+
+function showFontSettings() {
+  const rows = FONT_PARTS.map(part => {
+    const input = el('input', {type: 'number', min: part.min, max: part.max, step: 0.5, value: fontSize(part.id), id: 'font-' + part.id});
+    const note = el('span', {className: 'px'}, 'px');
+    input.addEventListener('input', () => { if (input.value !== '') setFontSize(part.id, input.value); });
+    input.addEventListener('change', () => { input.value = fontSize(part.id); });
+    return el('label', {className: 'fontrow'}, el('span', {}, part.label), input, note);
+  });
+  const reset = el('button', {textContent: 'Reset All'});
+  reset.addEventListener('click', () => {
+    fontSizes = {};
+    try { localStorage.removeItem('playground-fonts'); } catch (e) {}
+    applyFontSizes();
+    for (const part of FONT_PARTS) $('font-' + part.id).value = part.def;
+  });
+  const done = el('button', {textContent: 'Done', className: 'primary'});
+  done.addEventListener('click', closeDialog);
+  showDialog('Font Sizes', [...rows, el('p', {className: 'note'}, 'Ctrl + mouse wheel in the editor also changes its size. Sizes are saved in this browser.'),
+                            el('div', {className: 'dialog-actions'}, reset, done)]);
+}
+
 // ---- Menu bar -------------------------------------------------------------------------------------------
 
 const MENUS = {
@@ -3843,12 +3933,14 @@ const MENUS = {
     {label: 'Check Code (Lint)', run: () => lint()},
     {label: 'Format Document', key: 'Shift+Alt+F', run: () => formatActive()},
   ],
+  Settings: () => [
+    {label: 'Font Sizes…', run: showFontSettings},
+    {label: 'Switch Light/Dark Theme', run: () => $('themeBtn').click()},
+  ],
   Help: () => [
-    {label: 'Original Editor', run: () => { location.href = 'classic.html'; }},
-    {label: 'Link C, C++ and Assembly', run: () => { location.href = 'demo.html'; }},
-    {label: 'Compile to Assembly', run: () => { location.href = 'asm.html'; }},
-    {label: '6502 Assembler', run: () => { location.href = '6502.html'; }},
-    {label: 'Self-test of Every Target', run: () => { location.href = 'targets.html'; }},
+    {label: 'Keyboard Shortcuts…', run: () => openPalette('commands')},
+    '-',
+    {label: 'About', run: showAbout},
   ],
 };
 for (const name of Object.keys(MENUS)) {

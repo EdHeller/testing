@@ -276,6 +276,13 @@
 </div>
 <div id="dropOverlay" hidden>Drop to add to your project</div>
 <div id="ctxMenu" class="ctxmenu" hidden></div>
+<div id="dialog" hidden>
+  <div class="dialog-box" role="dialog" aria-modal="true" aria-labelledby="dialogTitle">
+    <div class="dialog-head"><span id="dialogTitle"></span>
+      <button id="dialogClose" class="icon-btn" title="Close (Escape)" aria-label="Close">&#x2715;</button></div>
+    <div id="dialogBody"></div>
+  </div>
+</div>
 <div id="palette" hidden>
   <div class="palette-box">
     <input id="paletteInput" spellcheck="false" autocomplete="off" aria-label="Command Palette">
@@ -295,6 +302,7 @@
   }
 </script>
 <script src="vendor/monaco/vs/loader.js"></script>
+<script src="version.js"></script>
 <script src="wasmfeatures.js"></script>
 <script src="targets_data.js"></script>
 <script src="ghidra.js"></script>
