@@ -1,10 +1,10 @@
 # PowerPC Mac OS X 10.3 and 10.4
 
-This directory builds a cross toolchain that makes C programs for PowerPC Macs running Mac OS X **10.3 Panther** and
+This directory builds a cross toolchain that makes C and C++ programs for PowerPC Macs running Mac OS X **10.3 Panther** and
 **10.4 Tiger** (G3 and later). LLVM can't do this: it has no PowerPC Mach-O writer, and clang does not accept
 `powerpc-apple-darwin` targets. GCC still has the Darwin PowerPC port, so the toolchain is:
 
-- **GCC 14.2** for `powerpc-apple-darwin8` (the compilers and libgcc);
+- **GCC 14.2** for `powerpc-apple-darwin8` (the compilers, libgcc and libstdc++);
 - **Apple's assembler** and `ranlib` from cctools-port 921;
 - the **classic cctools ld**, the same linker `build/ld-classic/` builds for 32-bit Intel;
 - Apple's **Csu-79** start code, and stub `libSystem.B.dylib` files to link against.
@@ -17,10 +17,12 @@ only, and there is no PowerPC Mac OS X system here. `make_test_iso.sh` makes a d
 
 | file | what it is |
 |------|------------|
-| `make_ppc_toolchain.sh` | fetches GCC 14.2, xnu-1228.15.4 and Csu-79, builds the classic ld, `as` and `ranlib`, the sysroot, GCC and libgcc, then runs `make_ppc_runtime.sh` |
+| `make_ppc_toolchain.sh` | fetches GCC 14.2, xnu-1228.15.4 and Csu-79, builds the classic ld, `as` and `ranlib`, the sysroot, GCC and libgcc, runs `make_ppc_runtime.sh`, then builds libstdc++ |
+| `ld-wrapper.sh` | installed as `powerpc-apple-darwin8-ld`: runs the classic ld with the flags GCC's driver passes, which takes any Darwin linker for ld64 (`-demangle` is dropped, `-platform_version macos X Y` becomes `-macosx_version_min X`) |
 | `make_ppc_headers.py` | adds PowerPC to the current macOS headers of `sysroot-macos-headers.tar.xz`, with the `ppc/` headers of xnu-1228.15.4 (10.5.8), all under the APSL (below) |
 | `make_ppc_runtime.sh` | builds `crt1.10.3.o` and `crt1.10.4.o`, a stub dyld, the libSystem stubs and `libppc_compat.a` |
 | `libsystem-ppc-exports.txt` | the names the libSystem stubs export: Darling's PowerPC slices, which use the old symbol table (`build/ld-classic/exports.py` reads them) |
+| `cxa_atexit_ppc.c` | `__cxa_atexit`, which registers the destructors of C++ static objects: 10.3 has none (it came in 10.4). Programs for 10.4 use it too |
 | `atomic8_ppc.c` | 8-byte atomic operations (`__atomic_load_8` and the rest), behind one lock: 32-bit PowerPC has no 8-byte atomic instructions, and 10.3 and 10.4 have no library for them |
 | `cc_macos_ppc.sh` | the compiler driver: `cc_macos_ppc.sh 10.3|10.4 <out> <files>` |
 | `make_test_iso.sh` | puts programs on an HFS and ISO 9660 disc with a `run.sh` that runs them and saves the output on the Desktop |
@@ -42,7 +44,22 @@ only, and there is no PowerPC Mac OS X system here. `make_test_iso.sh` makes a d
 - **Archives** are indexed with Apple's `ranlib`: the classic ld can't read the index llvm-ar writes for big-endian
   objects.
 
-C only for now: libstdc++ is not built yet.
+## C++
+
+C++ uses GCC's **libstdc++** (C++23, and the C++26 parts GCC 14 has), linked statically, as is libgcc:
+
+- **Exceptions** unwind with libgcc's DWARF unwinder, which finds each image's `__eh_frame` through keymgr, as Apple's
+  GCC did on 10.3 and 10.4. The unwinder and the 64-bit division functions are linked from libgcc: the libSystem stubs
+  leave out every name libgcc has, which a current libSystem exports and 10.3 does not.
+- **thread_local** works on both versions: GCC keeps it in its own emulation (emutls), on pthread keys.
+- **Static destructors** run through `cxa_atexit_ppc.c`'s `__cxa_atexit`.
+- **libstdc++ is configured for 10.3.** Its configure tests link against the stub libSystem, which has a current
+  libSystem's names, so `make_ppc_toolchain.sh` turns off what 10.3 lacks: `aligned_alloc`, `posix_memalign`,
+  `timespec_get`, `uselocale`, `strnlen`, `arc4random` and `getentropy` (`std::random_device` reads `/dev/urandom`),
+  and the `*at` functions and `utimensat` (`std::filesystem` uses `chmod`, `utime` and the rest instead).
+- **Newer functions are bound lazily**, when first called: `std::filesystem::space` calls `statvfs`, which came in 10.4,
+  and on 10.3 dyld stops the program at that call with "lazy symbol binding failed".
+- `cc_macos_ppc.sh` compiles `.cpp`, `.cc` and `.cxx` files with `powerpc-apple-darwin8-g++` and adds `libstdc++.a`.
 
 ## Headers
 
@@ -62,7 +79,11 @@ build/ppc-darwin/cc_macos_ppc.sh 10.3 ctest_10.3 tests/mac_c_test.c
 ```
 
 ```bash
-build/ppc-darwin/make_test_iso.sh ppc-tests.iso ctest_10.3
+build/ppc-darwin/cc_macos_ppc.sh 10.3 cxxtest_10.3 tests/mac_cxx_test.cpp
+```
+
+```bash
+build/ppc-darwin/make_test_iso.sh ppc-tests.iso ctest_10.3 cxxtest_10.3
 ```
 
 In the emulator, load the disc, open Terminal and run `sh /Volumes/PPCTESTS/run.sh`. The output is also saved to

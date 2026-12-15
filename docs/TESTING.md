@@ -35,7 +35,7 @@ The c-torture counts give passes out of the programs that built. The failures ar
 | Darling (a current macOS on Linux) | macOS Intel, OS X 10.8+ (C self-test, C++ self-test) | 192 / 192, 39 / 39 | – | – |
 | Darling (a current macOS on Linux) | macOS Intel, OS X 10.6+ (C self-test, C++ self-test; `LC_UNIXTHREAD`) | 193 / 193, 37 / 37 | – | – |
 | Darling (i386) | 32-bit Intel Mac OS X 10.4 and 10.5, classic ld (`build/ld-classic`, native tool; C self-test) | 205 / 205 each | – | – |
-| – | PowerPC Mac OS X 10.3 and 10.4, GCC 14.2 (`build/ppc-darwin`, native tool; C self-test) | not run: no PowerPC emulator here | – | – |
+| – | PowerPC Mac OS X 10.3 and 10.4, GCC 14.2 (`build/ppc-darwin`, native tool; C and C++ self-tests) | not run: no PowerPC emulator here | – | – |
 | Linux x86-64 | Cosmopolitan x86-64 and fat | 186 / 186 | 1607 / 1628 | 1618 / 1627 |
 | FreeBSD 15.2 x86-64 (QEMU virtual machine) | Cosmopolitan x86-64 and fat | 186 / 186 | 1607 / 1628 | 1618 / 1627 |
 | NetBSD 11.1 x86-64 (QEMU virtual machine) | Cosmopolitan x86-64 and fat | 186 / 186 | 1607 / 1628 | 1618 / 1627 |

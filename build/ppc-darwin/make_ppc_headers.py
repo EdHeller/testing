@@ -151,6 +151,38 @@ src = src.replace(old, '#if defined(__ppc__) && !defined(_DONT_USE_CTYPE_INLINE_
 open(cdefs, 'w').write(src)
 changed.append('sys/cdefs.h')
 
+# With ctype's inline functions off (sys/cdefs.h above), libstdc++'s ctype<char> still asks for a character's class bits
+# through __maskrune and __istype: on PowerPC they are made from the classic functions, which every version has
+ct = os.path.join(inc, '_ctype.h')
+src = open(ct).read()
+old = '#endif /* !_CTYPE_H_ */'
+assert src.count(old) == 1, '_ctype.h: end of guard not found'
+src = src.replace(old, """#if defined(__ppc__) && defined(_DONT_USE_CTYPE_INLINE_)
+__BEGIN_DECLS
+int isalnum(int); int isalpha(int); int iscntrl(int); int isdigit(int); int isgraph(int); int islower(int);
+int isprint(int); int ispunct(int); int isspace(int); int isupper(int); int isxdigit(int);
+__END_DECLS
+static __inline unsigned long __maskrune(__darwin_ct_rune_t _c, unsigned long _f) {
+\tunsigned long _m = 0;
+\tif (_c < -1 || _c > 255) return 0;
+\tif (isupper(_c)) _m |= _CTYPE_U;
+\tif (islower(_c)) _m |= _CTYPE_L;
+\tif (isalpha(_c)) _m |= _CTYPE_A;
+\tif (isdigit(_c)) _m |= _CTYPE_D;
+\tif (isxdigit(_c)) _m |= _CTYPE_X;
+\tif (isspace(_c)) _m |= _CTYPE_S;
+\tif (isprint(_c)) _m |= _CTYPE_R;
+\tif (isgraph(_c)) _m |= _CTYPE_G;
+\tif (ispunct(_c)) _m |= _CTYPE_P;
+\tif (iscntrl(_c)) _m |= _CTYPE_C;
+\tif (_c == ' ' || _c == '\\t') _m |= _CTYPE_B;
+\treturn _m & _f;
+}
+static __inline int __istype(__darwin_ct_rune_t _c, unsigned long _f) { return !!__maskrune(_c, _f); }
+#endif
+""" + old)
+open(ct, 'w').write(src)
+changed.append('_ctype.h')
 # stdin, stdout and stderr: 10.3 and 10.4 programs that are not UNIX03 use __sF[], as Libc-498's stdio.h has them
 # (__stdinp and the others are not in 10.3)
 st = os.path.join(inc, '_stdio.h')

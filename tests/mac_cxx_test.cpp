@@ -28,8 +28,10 @@
 #include <sys/utsname.h>
 #include <unistd.h>
 
-// OS X 10.6 has no thread-local storage (it came in 10.7): built with a 10.6 minimum, the thread_local checks are left out.
-#if defined(__APPLE__) && defined(__ENVIRONMENT_MAC_OS_X_VERSION_MIN_REQUIRED__) && __ENVIRONMENT_MAC_OS_X_VERSION_MIN_REQUIRED__ < 1070
+// OS X 10.6 has no thread-local storage (it came in 10.7): built by clang with a 10.6 minimum, the thread_local checks are
+// left out. GCC (the PowerPC toolchain) keeps thread_local in its own emulation, on pthread keys, which any version has.
+#if defined(__APPLE__) && defined(__clang__) && defined(__ENVIRONMENT_MAC_OS_X_VERSION_MIN_REQUIRED__) && \
+    __ENVIRONMENT_MAC_OS_X_VERSION_MIN_REQUIRED__ < 1070
 #define NO_THREAD_LOCAL 1
 #endif
 
