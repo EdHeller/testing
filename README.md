@@ -83,6 +83,8 @@ download the result.
   Cosmopolitan's `-mtiny` libraries (the default ones need cosmocc's patched GNU ld), from cosmocc 5.0.0. On x86-64 one file of
   them is rebuilt with `build/cosmo-dlopen-tls.patch`: in 5.0.0 `cosmo_dlopen` calls host libraries (SDL3) on Cosmopolitan's own
   thread pointer, and the host C library crashes at its first thread-local access (`build/make_cosmo_sysroots.sh` explains).
+  One branch of `kcpuids.o` is also patched: Cosmopolitan left the AVX2 flag set when CPUID leaf 1 reports no AVX, which a
+  virtual machine can do (macOS 10.14 in a VM on a Core Ultra 9 275HX did), and `strstr()` then died with an illegal instruction.
   x86-64 and fat builds also give `program.elf`: the same x86-64 program as a plain ELF file with the BSD notes (`apelink -V elf`). It starts
   by name on Linux, FreeBSD and NetBSD (tested), where NetBSD's shell refuses the `.com` (its first line holds NUL bytes). It carries the
   OpenBSD note too, but was not run on OpenBSD.

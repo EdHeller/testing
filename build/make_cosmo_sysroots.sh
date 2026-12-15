@@ -51,6 +51,20 @@ for arch in x86_64 aarch64; do
     "$CC/bin/x86_64-linux-cosmo-ar" r "$d/libcosmo.a" "$p/dlopen.o"   # (replaces the member of that name)
     echo "x86-64 dlopen.o rebuilt with cosmo-dlopen-tls.patch"
   fi
+  if [ $arch = x86_64 ]; then
+    # Cosmopolitan's CPU check (_init_kCpuids, libc/nexgen32e/kcpuids.S) clears the AVX2 and AVX-512 bits of CPUID leaf 7
+    # when the system hasn't turned AVX on, but it skips that clearing altogether when leaf 1 doesn't report AVX. A
+    # virtual machine can hide AVX in leaf 1 and still pass leaf 7 through: macOS 10.14 in a VM on a Core Ultra 9 275HX
+    # does. strstr() then takes its AVX2 path and the program dies with SIGILL ("Illegal instruction: 4"). Make that
+    # branch go to the clearing code instead (je +0x4f -> je +0x26).
+    python3 - "$d/libcosmo.a" <<'PY'
+import sys
+p = sys.argv[1]; b = open(p, "rb").read()
+old = bytes.fromhex("41f6401b10744f41f6401b08741f"); new = bytes.fromhex("41f6401b10742641f6401b08741f")
+assert b.count(old) == 1, "kcpuids.o is not the cosmocc 5.0.0 one: check the AVX2 clearing by hand"
+open(p, "wb").write(b.replace(old, new)); print("x86-64 kcpuids.o: AVX2 cleared when leaf 1 has no AVX")
+PY
+  fi
   # lld can't read the zlib-compressed debug sections.
   STRIP=$([ $arch = x86_64 ] && echo "$STRIP_X86" || echo "$STRIP_A64")
   for f in "$d"/*.[oa]; do "$STRIP" --strip-debug "$f"; done
