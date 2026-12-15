@@ -49,4 +49,9 @@ if [ ! -f "$S/usr/lib/libc.a" ]; then
    && make -j"$J" > make.log 2>&1 && make DESTDIR="$S" install > install.log 2>&1)
 fi
 (cd gb && make -j"$J" all-target-libstdc++-v3 > libstdc++.log 2>&1 && make install-target-libstdc++-v3 >> libstdc++.log 2>&1)
+# libatomic, for 8-byte atomics (OpenRISC has 4-byte ones only), built on its own: the top-level configure above has it off
+rm -rf la; mkdir la
+(cd la && "../gcc-$GCCV/libatomic/configure" --host=$T --build=x86_64-pc-linux-gnu --prefix="$PREFIX" --disable-shared \
+   --enable-static --disable-multilib CC="$T-gcc" CFLAGS=-O2 > configure.log 2>&1 && make -j"$J" > make.log 2>&1 \
+   && cp .libs/libatomic.a "$PREFIX/$T/lib/")
 echo "OpenRISC toolchain in $PREFIX"

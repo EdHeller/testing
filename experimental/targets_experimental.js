@@ -203,7 +203,7 @@ const or1kLinux = {
     exe = exe || 'program';
     // (what the gcc driver runs for -static)
     await tool('experimental/or1k-ld', 'ld', '-Bstatic', '-o', exe, `${L}/crt1.o`, `${L}/crti.o`, `${G}/crtbeginT.o`, `-L${G}`, `-L${L}`,
-               ...objs, ...(cxx ? ['-lstdc++', '-lm'] : []), '--start-group', '-lgcc', '-lc', '--end-group', `${G}/crtend.o`, `${L}/crtn.o`);
+               ...objs, ...(cxx ? ['-lstdc++', '-lm'] : []), '--start-group', '-lgcc', '-latomic', '-lc', '--end-group', `${G}/crtend.o`, `${L}/crtn.o`);
     return exe;
   },
   runHint: exe => `On OpenRISC Linux: chmod +x ${exe} && ./${exe}. On a PC with QEMU: qemu-or1k ./${exe} (Debian/Ubuntu: package qemu-user)`,

@@ -4,6 +4,10 @@
 # options the driver would (targets_worker.js), and runs the assembler and linker itself.
 #
 # Usage: [WASM_OPT=wasm-opt] [JOBS=n] build/make_gcc_wasm.sh <target triple> <wasi-sdk dir> <gcc source> <deps source dir> <out dir> [work dir]
+#   TARGET_TOOLS: the bin folder of the target's native toolchain (from build/ppc-darwin or build/openrisc), with <target>-as,
+#   -ld, -objdump and the rest. GCC's configure asks them what they support (COMDAT groups, mergeable strings, .cfi
+#   directives, TLS, .p2align) and cc1 writes assembly to match: without them it still works, but writes plainer assembly
+#   than the native compiler, and emulated thread-local variables that the target's libstdc++ does not use.
 #   target: powerpc-apple-darwin8 or or1k-linux-musl (the triples build/ppc-darwin and build/openrisc build natively)
 #   deps source dir: holds gmp_6.3.0*.orig.tar.xz, mpfr4_4.2.1.orig.tar.xz and mpclib3_1.3.1.orig.tar.gz (Ubuntu's source
 #   packages: apt-get source --download-only gmp mpfr4 mpclib3), built once for WebAssembly into <work dir>/deps.
@@ -44,6 +48,7 @@ fi
 $CC -O1 -DWASI_PORT_C -c "$LDC/wasi_port.c" -o "$WORK/wasi_port.o"
 
 B=$WORK/build-$T
+[ -n "${TARGET_TOOLS:-}" ] && export PATH="$(realpath "$TARGET_TOOLS"):$PATH"   # (configure finds <target>-objdump there)
 # configure cache settings, for the top-level configure and for gcc/'s own (run later by make configure-gcc, which sees
 # only the environment): no mmap for the collector (above), and none of what WASI lacks
 export gcc_cv_func_mmap_anon=no gcc_cv_func_mmap_dev_zero=no gcc_cv_func_mmap_file=no ac_cv_func_mmap_fixed_mapped=no \
@@ -54,7 +59,8 @@ if [ ! -f "$B/Makefile" ]; then
      "$SRC/configure" --build=x86_64-pc-linux-gnu --host=i686-pc-linux-gnu --target=$T --prefix=/gcc \
      --enable-languages=c,c++ --disable-nls --disable-plugin --disable-lto --disable-multilib --disable-shared \
      --disable-bootstrap --disable-libsanitizer --without-isl --without-zstd --disable-host-pie --disable-host-shared \
-     --with-gmp="$D" --with-mpfr="$D" --with-mpc="$D" --with-system-zlib=no > configure.log 2>&1)
+     --with-gmp="$D" --with-mpfr="$D" --with-mpc="$D" --with-system-zlib=no \
+     ${TARGET_TOOLS:+--with-as="$TARGET_TOOLS/$T-as" --with-ld="$TARGET_TOOLS/$T-ld"} > configure.log 2>&1)
 fi
 (cd "$B" && make -j"$J" all-build-libiberty all-build-libcpp all-build-fixincludes all-libiberty all-libcpp \
    all-libdecnumber all-libbacktrace all-libcody all-zlib > libs.log 2>&1 && make configure-gcc >> libs.log 2>&1)
