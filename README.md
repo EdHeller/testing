@@ -44,7 +44,7 @@ site needs **no node and no build step at run time**: serve the folder with any 
 
 Features:
 
-- **Settings > Font Sizes** sets the size of the editor, the output and other panels, the problems list, the explorer, the side bar, the tabs, the menus and the status bar, each on its own (kept in the browser). **Help > About** shows the version of the site.
+- **Settings > Fonts** chooses the editor's font (from the coding fonts installed on the computer, or any font-family list, with or without ligatures) and sets the size of the editor, the output and other panels, the problems list, the explorer, the side bar, the tabs, the menus and the status bar, each on its own (kept in the browser). **Help > About** shows the version of the site.
 - Edit C/C++ files in a small project (Explorer with tabs, new/rename/delete, drag and drop,
   download, `.tar` of everything), run them as WebAssembly (output pane, a canvas
 for `<canvas.h>` / `<canvas_main.h>` graphics, optional C++ exceptions using the

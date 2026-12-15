@@ -220,6 +220,12 @@ a.download { color: var(--link); margin-right: 8px; }
 #dialogBody .version { font-size: 20px; font-weight: 300; }
 .fontrow { display: grid; grid-template-columns: 1fr auto auto; gap: 8px; align-items: center; margin: 6px 0; }
 .fontrow input { width: 64px; background: var(--input); color: var(--fg); border: 1px solid var(--border); border-radius: 2px; padding: 3px 6px; font: inherit; }
+.fontrow.wide { grid-template-columns: auto 1fr; }
+.fontrow select { min-width: 0; }
+#font-family-custom { box-sizing: border-box; margin: 0 0 6px; }
+.checkrow { display: flex; gap: 8px; align-items: flex-start; margin: 6px 0; white-space: normal; }
+.checkrow span { min-width: 0; }
+#dialogBody hr { border: none; border-top: 1px solid var(--border); margin: 10px 0; }
 .fontrow .px { color: var(--muted); font-size: 12px; min-width: 52px; }
 .dialog-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 12px; }
 .dialog-actions .primary { background: var(--accent); border-color: var(--accent); color: var(--accent-fg); }

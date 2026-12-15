@@ -1,5 +1,5 @@
-// Help > About shows the site's version; Settings > Font Sizes changes each part of the page on its own and remembers it; the old
-// Help pages are gone.
+// Help > About shows the site's version; Settings > Fonts changes the editor's font and each part of the page's size on its own and
+// remembers them; the old Help pages are gone.
 // usage: node pg_settings_test.js <site folder>
 const fs = require('fs');
 const path = require('path');
@@ -31,7 +31,7 @@ const {start, check, summary} = require('./pg2_lib.js');
     const editorSize = () => p.evaluate(() => monacoEditor.getOption(monacoApi.editor.EditorOption.fontSize));
     const before = {output: await size('#output'), files: await size('#fileList li'), status: await size('#statusbar .sb'), editor: await editorSize()};
     await menu('Settings');
-    await pick('Font Sizes');
+    await pick('Fonts');
     check(await p.locator('#dialogBody .fontrow').count() >= 6, 'Font Sizes lists the parts of the page');
     await p.fill('#font-editor', '20');
     await p.fill('#font-output', '17');
@@ -49,10 +49,38 @@ const {start, check, summary} = require('./pg2_lib.js');
     await p.keyboard.down('Control'); await p.mouse.wheel(0, -100); await p.keyboard.up('Control');
     check(await editorSize() === 21 && await p.evaluate(() => JSON.parse(localStorage.getItem('playground-fonts')).editor) === 21, 'Ctrl + wheel in the editor changes and keeps the setting');
     await menu('Settings');
-    await pick('Font Sizes');
+    await pick('Fonts');
     check(await p.inputValue('#font-editor') === '21', 'the dialog shows the zoomed size');
     await p.click('#dialogBody button:text-is("Reset All")');
     check(await editorSize() === before.editor && await size('#output') === before.output && await size('#fileList li') === before.files, 'Reset All brings back the page sizes');
+
+    // the editor font
+    const editorFamily = () => p.evaluate(() => monacoEditor.getOption(monacoApi.editor.EditorOption.fontFamily));
+    const lineFont = () => p.evaluate(() => getComputedStyle(document.querySelector('#editor .view-line')).fontFamily);
+    const fonts = await p.evaluate(() => [...document.getElementById('font-family').options].map(o => o.textContent));
+    check(fonts[0].startsWith('Default') && fonts.at(-1).startsWith('Other') && !fonts.includes('SF Mono') && !fonts.includes('Consolas'),
+          'the font list has the default, the fonts found and Other, not fonts this computer lacks: ' + fonts.join(', '));
+    const pickFont = fonts.find(f => f === 'JetBrains Mono') || fonts.find(f => f === 'DejaVu Sans Mono');
+    if (!pickFont) check(false, 'no known coding font installed here to try (JetBrains Mono or DejaVu Sans Mono)');
+    else {
+        await p.selectOption('#font-family', {label: pickFont});
+        check((await editorFamily()).includes(pickFont) && (await lineFont()).includes(pickFont), `choosing ${pickFont} sets the editor font: ${await lineFont()}`);
+        await p.check('#font-ligatures');
+        check(await p.evaluate(() => monacoEditor.getOption(monacoApi.editor.EditorOption.fontLigatures)) !== '"liga" off, "calt" off', 'ligatures turn on');
+    }
+    await p.selectOption('#font-family', 'custom');
+    check(!await p.isHidden('#font-family-custom'), 'Other shows a box for a font-family list');
+    await p.fill('#font-family-custom', "'Courier New', 'DejaVu Sans Mono', monospace");
+    check((await editorFamily()).includes('Courier New'), 'a typed font-family list is used: ' + await editorFamily());
+    await p.click('#dialogBody button:text-is("Done")');
+    await p.reload();
+    await p.waitForFunction(() => window.playgroundReady && window.monacoReady, null, {timeout: 60000});
+    check((await editorFamily()).includes('Courier New'), 'the editor font is kept after a reload');
+    await menu('Settings');
+    await pick('Fonts');
+    check(await p.inputValue('#font-family') === 'custom' && (await p.inputValue('#font-family-custom')).includes('Courier New'), 'the dialog shows the typed list again');
+    await p.click('#dialogBody button:text-is("Reset All")');
+    check((await editorFamily()).startsWith('Consolas') && await p.evaluate(() => localStorage.getItem('playground-editor-font')) === null, 'Reset All brings back the default font');
     check(errs.length === 0, 'no page errors ' + errs.join(' | '));
     await t.close();
     summary();

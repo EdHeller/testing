@@ -981,7 +981,7 @@ monacoReady.then(m => {
   applyIndent();
   monacoEditor = m.editor.create($('editor'), {
     automaticLayout: true, minimap: {enabled: !phoneLayout(), renderCharacters: false}, fontSize: fontSize('editor'), tabSize: 2,
-    fontFamily: "Consolas, 'Courier New', Menlo, monospace", lineNumbersMinChars: 3,
+    fontFamily: editorFont.family, fontLigatures: editorFont.ligatures, lineNumbersMinChars: 3,
     scrollBeyondLastLine: false, renderWhitespace: 'selection', theme: theme === 'light' ? 'vs' : 'vs-dark',
     model: null, fixedOverflowWidgets: true, smoothScrolling: true, cursorSmoothCaretAnimation: 'on',
     glyphMargin: true, renderLineHighlight: 'all', bracketPairColorization: {enabled: true}, guides: {bracketPairs: 'active', indentation: true},
@@ -3815,13 +3815,13 @@ $('paletteInput').addEventListener('keydown', event => {
 });
 $('palette').addEventListener('pointerdown', event => { if (event.target === $('palette')) closePalette(); });
 
-// ---- Dialogs: Help > About and Settings > Font Sizes --------------------------------------------------------
+// ---- Dialogs: Help > About and Settings > Fonts --------------------------------------------------------
 
 function showDialog(title, body) {
   $('dialogTitle').textContent = title;
   $('dialogBody').replaceChildren(...body);
   $('dialog').hidden = false;
-  ($('dialogBody').querySelector('input, button') || $('dialogClose')).focus();
+  ([...$('dialogBody').querySelectorAll('select, input, button')].find(e => e.checkVisibility()) || $('dialogClose')).focus();
 }
 function closeDialog() {
   if ($('dialog').hidden) return;
@@ -3830,7 +3830,9 @@ function closeDialog() {
 }
 $('dialogClose').addEventListener('click', closeDialog);
 $('dialog').addEventListener('pointerdown', event => { if (event.target === $('dialog')) closeDialog(); });
-$('dialog').addEventListener('keydown', event => { if (event.key === 'Escape') { event.preventDefault(); event.stopPropagation(); closeDialog(); } });
+document.addEventListener('keydown', event => {
+  if (event.key === 'Escape' && !$('dialog').hidden) { event.preventDefault(); event.stopPropagation(); closeDialog(); }
+}, true);
 const el = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; };
 
 function showAbout() {
@@ -3879,6 +3881,69 @@ function setFontSize(id, value) {
 }
 applyFontSizes();
 
+// The editor's font: a CSS font-family list (one of the fonts found on this computer, or the user's own list) and ligatures.
+const DEFAULT_EDITOR_FONT = "Consolas, 'Courier New', Menlo, monospace";
+const EDITOR_FONTS = ['Cascadia Code', 'Cascadia Mono', 'Consolas', 'Courier New', 'DejaVu Sans Mono', 'Fira Code', 'Fira Mono', 'Hack',
+  'IBM Plex Mono', 'Inconsolata', 'JetBrains Mono', 'Liberation Mono', 'Menlo', 'Monaco', 'Noto Sans Mono', 'Roboto Mono', 'SF Mono',
+  'Source Code Pro', 'Ubuntu Mono'];
+let editorFont = {family: DEFAULT_EDITOR_FONT, ligatures: false};
+try { Object.assign(editorFont, JSON.parse(localStorage.getItem('playground-editor-font') || '{}')); } catch (e) {}
+// Whether a font is installed: text in it is a different width from text in both generic fallbacks.
+function fontInstalled(name) {
+  const ctx = (fontInstalled.canvas ||= document.createElement('canvas')).getContext('2d');
+  const width = font => { ctx.font = `72px ${font}`; return ctx.measureText('mmmmmmmmmmlli10OOwW@#').width; };
+  return ['monospace', 'serif', 'sans-serif'].some(generic => width(`"${name}", ${generic}`) !== width(generic));
+}
+function applyEditorFont() {
+  let style = $('userEditorFont');
+  if (!style) { style = el('style', {id: 'userEditorFont'}); document.head.append(style); }
+  style.textContent = `#fallback { font-family: ${editorFont.family} !important; }`;
+  if (monacoState === 'ready') {
+    monacoEditor.updateOptions({fontFamily: editorFont.family, fontLigatures: editorFont.ligatures});
+    if (document.fonts) document.fonts.ready.then(() => monacoApi.editor.remeasureFonts());
+  }
+}
+function setEditorFont(change) {
+  Object.assign(editorFont, change);
+  if (!editorFont.family.trim()) editorFont.family = DEFAULT_EDITOR_FONT;
+  try {
+    if (editorFont.family === DEFAULT_EDITOR_FONT && !editorFont.ligatures) localStorage.removeItem('playground-editor-font');
+    else localStorage.setItem('playground-editor-font', JSON.stringify(editorFont));
+  } catch (e) {}
+  applyEditorFont();
+}
+applyEditorFont();
+
+function editorFontRows() {
+  const fontList = name => `'${name}', monospace`;
+  const found = EDITOR_FONTS.filter(fontInstalled);
+  const select = el('select', {id: 'font-family'},
+      el('option', {value: DEFAULT_EDITOR_FONT}, 'Default (Consolas, Courier New, Menlo)'),
+      el('option', {value: 'monospace'}, "The browser's monospace font"),
+      ...found.map(name => { const o = el('option', {value: fontList(name)}, name); o.style.fontFamily = fontList(name); return o; }),
+      el('option', {value: 'custom'}, 'Other (type a font-family list)…'));
+  const custom = el('input', {type: 'text', id: 'font-family-custom', spellcheck: false, placeholder: "'My Font', monospace", className: 'plain'});
+  const known = [...select.options].some(o => o.value === editorFont.family && o.value !== 'custom');
+  select.value = known ? editorFont.family : 'custom';
+  custom.value = known ? '' : editorFont.family;
+  custom.hidden = known;
+  select.addEventListener('change', () => {
+    custom.hidden = select.value !== 'custom';
+    if (select.value === 'custom') { custom.value = custom.value || editorFont.family; custom.focus(); }
+    else setEditorFont({family: select.value});
+  });
+  custom.addEventListener('input', () => setEditorFont({family: custom.value}));
+  const lig = el('input', {type: 'checkbox', id: 'font-ligatures', checked: editorFont.ligatures});
+  lig.addEventListener('change', () => setEditorFont({ligatures: lig.checked}));
+  return [
+    el('label', {className: 'fontrow wide'}, el('span', {}, 'Editor font'), select),
+    custom,
+    el('label', {className: 'checkrow'}, lig, el('span', {}, 'Ligatures (fonts that have them: Fira Code, JetBrains Mono, Cascadia Code)')),
+    el('p', {className: 'note'}, `Only fonts installed on this computer are listed (${found.length} of ${EDITOR_FONTS.length} known coding fonts found).`),
+    el('hr'),
+  ];
+}
+
 function showFontSettings() {
   const rows = FONT_PARTS.map(part => {
     const input = el('input', {type: 'number', min: part.min, max: part.max, step: 0.5, value: fontSize(part.id), id: 'font-' + part.id});
@@ -3893,10 +3958,12 @@ function showFontSettings() {
     try { localStorage.removeItem('playground-fonts'); } catch (e) {}
     applyFontSizes();
     for (const part of FONT_PARTS) $('font-' + part.id).value = part.def;
+    setEditorFont({family: DEFAULT_EDITOR_FONT, ligatures: false});
+    $('font-family').value = DEFAULT_EDITOR_FONT; $('font-family-custom').hidden = true; $('font-ligatures').checked = false;
   });
   const done = el('button', {textContent: 'Done', className: 'primary'});
   done.addEventListener('click', closeDialog);
-  showDialog('Font Sizes', [...rows, el('p', {className: 'note'}, 'Ctrl + mouse wheel in the editor also changes its size. Sizes are saved in this browser.'),
+  showDialog('Fonts', [...editorFontRows(), ...rows, el('p', {className: 'note'}, 'Ctrl + mouse wheel in the editor also changes its size. Fonts and sizes are saved in this browser.'),
                             el('div', {className: 'dialog-actions'}, reset, done)]);
 }
 
@@ -3940,7 +4007,7 @@ const MENUS = {
     {label: 'Format Document', key: 'Shift+Alt+F', run: () => formatActive()},
   ],
   Settings: () => [
-    {label: 'Font Sizes…', run: showFontSettings},
+    {label: 'Fonts…', run: showFontSettings},
     {label: 'Switch Light/Dark Theme', run: () => $('themeBtn').click()},
   ],
   Help: () => [
