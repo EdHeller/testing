@@ -1995,10 +1995,10 @@ function showFeatures(features, exceptions) {
 
 // ---- Targets -------------------------------------------------------------------------------
 
-for (const [label, kinds] of [['Programs', ['hosted', 'wasi']], ['Object files only', ['obj']]]) {
+for (const [label, kinds, experimental] of [['Programs', ['hosted', 'wasi']], ['Object files only', ['obj']], ['Experimental', ['hosted'], true]]) {
   const group = document.createElement('optgroup');
   group.label = label;
-  for (const t of TARGETS.filter(t => kinds.includes(t.kind))) {
+  for (const t of TARGETS.filter(t => kinds.includes(t.kind) && !!t.experimental === !!experimental)) {
     const option = document.createElement('option');
     option.value = t.id;
     option.textContent = t.label;
@@ -3837,7 +3837,7 @@ const el = (tag, props = {}, ...kids) => { const e = Object.assign(document.crea
 
 function showAbout() {
   showDialog('About', [
-    el('p', {className: 'version'}, `wasm-clang playground ${typeof SITE_VERSION === 'string' ? SITE_VERSION : '(unknown version)'}`),
+    el('p', {className: 'version'}, `wasm-clang playground ${typeof SITE_VERSION === 'string' ? SITE_VERSION : '(unknown version)'}${typeof EXPERIMENTAL_TARGETS !== 'undefined' ? ' (experimental build)' : ''}`),
     el('p', {}, 'C and C++ in the browser: clang and lld compiled to WebAssembly, with programs built for WebAssembly, Linux, Windows, macOS, DOS and Cosmopolitan.'),
     el('p', {className: 'note'}, navigator.serviceWorker && navigator.serviceWorker.controller ? 'Works offline (installed by the service worker).' : 'Not cached for offline use yet.'),
   ]);
@@ -4064,6 +4064,7 @@ document.addEventListener('keydown', event => {
 
 const MUSL_LOADER_NAMES = {x86_64: 'ld-musl-x86_64.so.1', i386: 'ld-musl-i386.so.1', aarch64: 'ld-musl-aarch64.so.1', arm: 'ld-musl-armhf.so.1', riscv64: 'ld-musl-riscv64.so.1'};
 function runHint(target, exe) {
+  if (target.runHint) return target.runHint(exe);
   if (target.os === 'cosmo' && target.arch === 'fat') {
     return `One file for Intel/AMD and ARM64. Linux, macOS and BSD: chmod +x ${exe} && ./${exe}  (if the shell says it can't execute it, try: sh ./${exe}). ` +
            `Windows (Intel/AMD): run ${exe} from Command Prompt or double-click it (keep the .com name). ` +

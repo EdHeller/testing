@@ -19,6 +19,7 @@
 
 self.importScripts('shared.js', 'loader.js', 'wasmfeatures.js', 'targets_data.js', 'ghidra.js', 'wasmdebug.js', 'cofffix.js', 'macho_unixthread.js');
 try { self.importScripts('apestub.js'); } catch (e) {}   // DOS in an APE file (apeDosHeaderKeepMagic); without it the DOS program is only reachable with APEDOS.EXE
+try { self.importScripts('experimental/targets_experimental.js'); } catch (e) {}   // only in the experimental build of the site
 
 const ANSI = /\x1b\[[0-9;]*m/g;
 // Where host output goes: 'log' (tool messages), 'capture' (collected into
@@ -155,7 +156,7 @@ function sniff(bytes, fmt) {
   switch (fmt) {
     case 'elf': return hex(4) === '7f454c46';
     case 'coff': return hex(2) === '4d5a';  // "MZ"
-    case 'macho': return ['cffaedfe', 'cefaedfe'].includes(hex(4));
+    case 'macho': return ['cffaedfe', 'cefaedfe', 'feedface'].includes(hex(4));   // (feedface: big-endian, PowerPC)
     case 'wasm': return hex(4) === '0061736d';
     default: return u8.length > 0;
   }
@@ -163,13 +164,14 @@ function sniff(bytes, fmt) {
 
 const loadedSysroots = new Set();
 
-// Unpacks sysroot-<name>.tar(.xz) into /sysroots/<name>, once.
+// Unpacks sysroot-<name>.tar(.xz) into /sysroots/<name>, once. A name with a folder ('experimental/x') is that folder's
+// sysroot-x.tar(.xz), unpacked into /sysroots/x.
 async function loadSysroots(names) {
   await api.ready;
   if (loadedSysroots.size === 0) api.memfs.addDirectory('sysroots/');
   for (const name of names) {
     if (loadedSysroots.has(name)) continue;
-    await api.untar(api.memfs, `sysroot-${name}.tar`);
+    await api.untar(api.memfs, name.replace(/[^/]+$/, base => `sysroot-${base}.tar`));
     loadedSysroots.add(name);
   }
 }
@@ -245,6 +247,7 @@ function hostedCc1(target, cxx) {
 // Compiles one file for a hosted (or object-only) target. lang is 'c', 'c++'
 // or 'assembler'. |includes| are extra -I directories.
 async function compileHosted(target, input, obj, lang, includes = [], warn = [], lint = false) {
+  if (target.compile) return target.compile(input, obj, lang, includes, warn, lint);   // a target with its own compiler (experimental/)
   if (lang === 'assembler') {
     await tool('clang', 'clang', '-cc1as', '-triple', target.triple,
                '-filetype', 'obj', '-o', obj, input);
@@ -337,7 +340,9 @@ function cosmoTlsRewrite(file) {
 // Links objects (and archives) into an executable for a hosted target. |cxx|
 // says whether to link the C++ library. Returns the output file's name.
 async function linkHosted(target, objs, cxx, exe, libs = [], raw = false, dynamic = false) {
-  if (target.os === 'linux') {
+  if (target.link) {   // a target with its own linker (experimental/)
+    exe = await target.link(objs, cxx, exe, libs);
+  } else if (target.os === 'linux') {
     const lib = `/sysroots/${target.sysroots[0]}/usr/lib`;
     const rtdir = `/sysroots/${target.sysroots[0]}/rt`;
     exe = exe || 'program';

@@ -1,0 +1,3 @@
+# The experimental targets (experimental/) stay out of `git archive`, which makes the normal site bundle;
+# build/package_experimental.sh adds them for the experimental one.
+experimental/ export-ignore

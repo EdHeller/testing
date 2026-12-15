@@ -5,8 +5,9 @@ shipped as `ld_classic` beside ld64, and which is plain C. It then uses it to li
 32-bit Intel Mac OS X **10.4 Tiger and 10.5 Leopard**: the first Intel Macs (Core Solo and Core Duo).
 lld cannot do this: it writes no Mach-O for i386 or for systems this old.
 
-It is a native tool for now; the page does not use it yet. The plan is to build it for WebAssembly next: it is C, and it
-needs a 32-bit target, which wasm32 is.
+`make_ld_classic.sh` builds it natively, or, with `WASI_SDK=<wasi-sdk dir>`, as a WebAssembly (WASI) program, which the
+experimental build of the site uses (`experimental/ld_classic.xz`, for the 32-bit Intel 10.4 and the PowerPC targets).
+The WebAssembly ld writes the same files as the native one; only the random LC_UUID differs.
 
 ## Files
 
@@ -20,6 +21,8 @@ needs a 32-bit target, which wasm32 is.
 | `stubify.py` | rewrites clang's i386 assembly into what this linker expects (below) |
 | `libsystem_stub.py`, `libsystem-i386-exports.txt` | the libSystem.B.dylib stub each version links against (the classic ld reads no .tbd files) |
 | `exports.py` | how the export list was made, from Darling's i386 libSystem and the libraries it re-exports |
+| `wasi_port.h`, `wasi_port.c`, `wasi_main.c`, `wasi-include/` | what the WASI build needs that WASI lacks: stubs for processes and users (popen, fork, getpwnam, kill fail as on a system without them), no-op chmod/fchmod, mkstemp and mktemp, and a `main` with no `envp` |
+| `make_macos_i386_sysroot.sh` | packs what `make_macos_i386.sh` makes into `sysroot-macos-i386.tar`, the experimental 10.4 target's sysroot |
 | `os_version_10_4.c` | `__isPlatformVersionAtLeast` for `__builtin_available`, from the kernel version (compiler-rt's needs dispatch_once, 10.6) |
 
 `make_macos_i386.sh` makes:

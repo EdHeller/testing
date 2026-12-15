@@ -9,7 +9,7 @@ This directory builds a cross toolchain that makes C and C++ programs for PowerP
 - the **classic cctools ld**, the same linker `build/ld-classic/` builds for 32-bit Intel;
 - Apple's **Csu-79** start code, and stub `libSystem.B.dylib` files to link against.
 
-It is a native tool; the page does not use it. **Nothing built here has run on PowerPC yet**: Darling runs Intel code
+It is a native tool. The experimental build of the site has the same toolchain as WebAssembly (`experimental/README.md`): GCC's `cc1` and `cc1plus` (`build/make_gcc_wasm.sh`), `as` (`make_as_ppc.sh` with `WASI_SDK` set), the classic ld, and `sysroot-ppc-darwin.tar` (`make_ppc_sysroot.sh`). **Nothing built here has run on PowerPC yet**: Darling runs Intel code
 only, and there is no PowerPC Mac OS X system here. `make_test_iso.sh` makes a disc to try the programs in an emulator
 (Infinite Mac, QEMU, SheepShaver and PearPC can run 10.3 or 10.4 with your own copy of the system).
 
@@ -25,6 +25,8 @@ only, and there is no PowerPC Mac OS X system here. `make_test_iso.sh` makes a d
 | `cxa_atexit_ppc.c` | `__cxa_atexit`, which registers the destructors of C++ static objects: 10.3 has none (it came in 10.4). Programs for 10.4 use it too |
 | `atomic8_ppc.c` | 8-byte atomic operations (`__atomic_load_8` and the rest), behind one lock: 32-bit PowerPC has no 8-byte atomic instructions, and 10.3 and 10.4 have no library for them |
 | `cc_macos_ppc.sh` | the compiler driver: `cc_macos_ppc.sh 10.3|10.4 <out> <files>` |
+| `make_as_ppc.sh` | builds `as` for PowerPC from cctools-port alone, natively or (with `WASI_SDK=<dir>`) as WebAssembly for the experimental build |
+| `make_ppc_sysroot.sh` | packs the toolchain's headers, start files and libraries into `sysroot-ppc-darwin.tar`, the experimental targets' sysroot |
 | `make_test_iso.sh` | puts programs on an HFS and ISO 9660 disc with a `run.sh` that runs them and saves the output on the Desktop |
 
 ## How the programs are made

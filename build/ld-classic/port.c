@@ -6,10 +6,23 @@ static int unthunk(const void *a, const void *b, void *arg) {
   const struct thunked *t = arg;
   return t->compare(t->thunk, a, b);
 }
+#ifdef __wasi__
+/* wasi-libc has no qsort_r: the linker sorts with no sort inside a comparison, so one saved thunk at a time is enough */
+static const struct thunked *current;
+static int unthunk_saved(const void *a, const void *b) { return unthunk(a, b, (void *)current); }
+void ld_classic_qsort_r(void *base, size_t count, size_t size, void *thunk, int (*compare)(void *, const void *, const void *)) {
+  struct thunked t = {thunk, compare};
+  const struct thunked *saved = current;
+  current = &t;
+  qsort(base, count, size, unthunk_saved);
+  current = saved;
+}
+#else
 void ld_classic_qsort_r(void *base, size_t count, size_t size, void *thunk, int (*compare)(void *, const void *, const void *)) {
   struct thunked t = {thunk, compare};
   qsort_r(base, count, size, unthunk, &t);
 }
+#endif
 
 /* uuid_generate_random (libuuid on Linux, libSystem on macOS): a random (version 4) UUID for LC_UUID. */
 #include <unistd.h>
