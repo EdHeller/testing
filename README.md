@@ -325,7 +325,11 @@ the details. C only for now: clang's unwind tables are not in the form the class
 `tests/macos_i386_test.js` checks the programs. Under Darling (i386) the C self-test passes for both versions, 205 checks with 0 failed.
 They are untested on a real Mac; macOS 10.14 is the last that runs 32-bit programs. A WebAssembly build of the linker, for the page,
 is the next step.
-PowerPC Macs (10.0–10.5) remain out of reach: LLVM has no PowerPC Mach-O writer.
+**Mac OS X 10.3 and 10.4 on PowerPC** (native tool, not in the page): LLVM has no PowerPC Mach-O writer, so `build/ppc-darwin/`
+builds a GCC 14.2 cross compiler for `powerpc-apple-darwin8`, with Apple's assembler (cctools-port) and the same classic linker.
+`build/ppc-darwin/cc_macos_ppc.sh 10.3|10.4` compiles C for the G3 and later. Nothing has run on PowerPC here (Darling runs Intel
+code only); `build/ppc-darwin/make_test_iso.sh` makes a disc to try the programs in an emulator such as Infinite Mac.
+`build/ppc-darwin/README.md` has the details.
 `build/make_macos_rtlib.sh` adds compiler-rt's `___isPlatformVersionAtLeast` so `@available` and
 `__builtin_available` work on systems older than the one the code assumes.
 

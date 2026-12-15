@@ -77,6 +77,31 @@
 #if defined(__APPLE__) && defined(__ENVIRONMENT_MAC_OS_X_VERSION_MIN_REQUIRED__) && __ENVIRONMENT_MAC_OS_X_VERSION_MIN_REQUIRED__ < 1060
 #define OSX_10_6_CALLS_CHECKED 1
 #endif
+// GCC (the PowerPC Mac OS X 10.3 and 10.4 toolchain) has no __builtin_available, and it does not make the functions
+// the headers mark as newer weak imports. Here __builtin_available(macOS 10.7, *) asks the kernel instead (Darwin 7
+// is 10.3 ... Darwin 19 is 10.15), and the functions checked with it are declared weak_import.
+#if defined(__APPLE__) && !defined(__clang__)
+static int mac_os_at_least(const char *spec) {   // spec: "macOS 10.7, *"
+  int want_major = 0, want_minor = 0;
+  sscanf(spec, "macOS %d.%d", &want_major, &want_minor);
+  char rel[32] = "";
+  size_t len = sizeof rel;
+  int mib[2] = {CTL_KERN, KERN_OSRELEASE};
+  if (sysctl(mib, 2, rel, &len, NULL, 0) != 0) return 0;
+  int darwin = atoi(rel), major = darwin >= 20 ? darwin - 9 : 10, minor = darwin >= 20 ? 0 : darwin - 4;
+  return major != want_major ? major > want_major : minor >= want_minor;
+}
+#define __builtin_available(...) mac_os_at_least(#__VA_ARGS__)
+#ifdef OSX_10_6_CALLS_CHECKED
+extern int posix_memalign(void **, size_t, size_t) __attribute__((weak_import));
+#endif
+#ifdef OSX_10_7_CALLS_CHECKED
+extern size_t strnlen(const char *, size_t) __attribute__((weak_import));
+extern void arc4random_buf(void *, size_t) __attribute__((weak_import));
+extern uint32_t arc4random_uniform(uint32_t) __attribute__((weak_import));
+#endif
+extern int clock_gettime(clockid_t, struct timespec *) __attribute__((weak_import));
+#endif
 
 static int failures, checks;
 static const char *area = "";
@@ -110,8 +135,9 @@ typedef struct { unsigned a : 3, b : 5; int c : 8; } Bits;
 static void test_types(void) {
   AREA("types and ABI");
   CHECK(sizeof(char) == 1 && sizeof(short) == 2 && sizeof(int) == 4);
-#ifdef __i386__
-  // 32-bit Intel Macs: 4-byte pointers and longs, and double is 4-aligned inside structs.
+#if defined(__i386__) || defined(__ppc__)
+  // 32-bit Intel and PowerPC Macs: 4-byte pointers and longs, and double is 4-aligned inside structs
+  // (PowerPC aligns a double to 8 only as a struct's first member).
   CHECK(sizeof(long long) == 8 && sizeof(void *) == 4 && sizeof(long) == 4);
   CHECK(offsetof(struct Padded, i) == 4 && offsetof(struct Padded, x) == 12);
   CHECK(sizeof(struct Padded) == 20 && _Alignof(struct Padded) == 4);
@@ -127,8 +153,13 @@ static void test_types(void) {
   union Pun p = {.f = 1.0f};
   CHECK(p.u == 0x3f800000u);
 #if defined(__BYTE_ORDER__)
+#ifdef __ppc__
+  CHECK(__BYTE_ORDER__ == __ORDER_BIG_ENDIAN__);
+  CHECK(p.b[0] == 0x3f);
+#else
   CHECK(__BYTE_ORDER__ == __ORDER_LITTLE_ENDIAN__);
   CHECK(p.b[3] == 0x3f);
+#endif
 #endif
   CHECK(BLUE == 6 && sizeof(enum Color) == 4);
   Bits b = {.a = 5, .b = 17, .c = -3};
@@ -683,7 +714,11 @@ static void test_sockets(void) {
   CHECK(inet_pton(AF_INET, "192.168.1.20", &ia) == 1);
   char ip[INET_ADDRSTRLEN];
   CHECK(inet_ntop(AF_INET, &ia, ip, sizeof ip) && strcmp(ip, "192.168.1.20") == 0);
+#ifdef __BIG_ENDIAN__
+  CHECK(htons(0x1234) == 0x1234 && ntohl(htonl(0xdeadbeef)) == 0xdeadbeef);
+#else
   CHECK(htons(0x1234) == (uint16_t)((0x34 << 8) | 0x12) && ntohl(htonl(0xdeadbeef)) == 0xdeadbeef);
+#endif
   END();
 }
 
@@ -779,16 +814,22 @@ static void test_macos(void) {
   int64_t mem = 0;
   len = sizeof mem;
   CHECK(sysctlbyname("hw.memsize", &mem, &len, NULL, 0) == 0 && mem > 0);
+#ifdef __BIG_ENDIAN__
+  CHECK(OSSwapInt32(0x11223344) == 0x44332211 && OSSwapBigToHostInt16(0x0102) == 0x0102);
+#else
   CHECK(OSSwapInt32(0x11223344) == 0x44332211 && OSSwapBigToHostInt16(0x0102) == 0x0201);
+#endif
   // The run-time version check agrees with the kernel: Darwin 17 is 10.13, Darwin 9 is 10.5.
   int darwin = atoi(osrel);
-  CHECK(__builtin_available(macOS 10.4, *));
+  CHECK(__builtin_available(macOS 10.3, *));
   if (__builtin_available(macOS 10.13, *)) CHECK(darwin >= 17); else CHECK(darwin < 17);
   if (__builtin_available(macOS 10.6, *)) CHECK(darwin >= 10); else CHECK(darwin < 10);
 #ifdef __arm64__
   printf("[macOS %s, arm64] ", osrel);
 #elif defined(__i386__)
   printf("[macOS %s, i386] ", osrel);
+#elif defined(__ppc__)
+  printf("[macOS %s, ppc] ", osrel);
 #else
   printf("[macOS %s, x86_64] ", osrel);
 #endif
