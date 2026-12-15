@@ -852,13 +852,13 @@ async function runEditor(msg) {
   return {files, exitCode, runError};
 }
 
-// Decompiles one function of a built executable with Ghidra's decompiler (ghidra_decompiler.xz, ghidra-specs.tar.xz; see
+// Decompiles one function of a built executable with Ghidra's decompiler (ghidra_decompiler2.xz, ghidra-specs.tar.xz; see
 // build/make_ghidra_decompiler_wasm.sh and ghidra.js). The processor specifications are unpacked into /Processors once.
 let ghidraDecompiler = null, ghidraProcessors = null;
 async function decompileRequest(msg) {
   await api.ready;
   outputMode = 'log';
-  if (!ghidraDecompiler) ghidraDecompiler = await Ghidra.Decompiler.create(await api.getModule('ghidra_decompiler'));
+  if (!ghidraDecompiler) ghidraDecompiler = await Ghidra.Decompiler.create(await api.getModule('ghidra_decompiler2'));
   if (!ghidraProcessors) {
     await api.untar(api.memfs, 'ghidra-specs.tar');
     ghidraProcessors = JSON.parse(new TextDecoder().decode(api.memfs.getFileContents('Processors/processors.json')));

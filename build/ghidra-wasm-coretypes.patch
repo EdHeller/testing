@@ -1,0 +1,59 @@
+--- a/wasm_wrapper.cc
++++ b/wasm_wrapper.cc
+@@ -14,6 +14,7 @@
+ #include "xml_arch.hh"
+ #include <string>
+ #include <cstring>
++#include <cstdlib>
+ #include <iostream>
+ #include <sstream>
+ #include <vector>
+@@ -102,6 +103,48 @@
+         store.registerTag(sdoc->getRoot());
+     }
+ 
++    // A size from the compiler specification's <data_organization>, e.g. <long_size value="4"/>; |def| when it has none.
++    int specSize(const char *tag, int def) const {
++        size_t p = cspec_content.find(std::string("<") + tag + " ");
++        if (p == std::string::npos) return def;
++        size_t v = cspec_content.find("value=\"", p);
++        if (v == std::string::npos) return def;
++        int n = atoi(cspec_content.c_str() + v + 7);
++        return n > 0 ? n : def;
++    }
++
++    // The core types with C names, sized as the target's C compiler sizes them (long is 4 bytes on Windows, 8 on 64-bit
++    // Linux and macOS), as Ghidra itself names them; without this the decompiler prints int4, uint8, xunknown8 and the rest.
++    virtual void buildCoreTypes(DocumentStorage &store) override {
++        if (store.getTag("coretypes") != (const Element *)0) { SleighArchitecture::buildCoreTypes(store); return; }
++        const int ptr = archid.find(":64:") != std::string::npos ? 8 : 4;
++        const int shortSize = specSize("short_size", 2), intSize = specSize("integer_size", 4);
++        const int longSize = specSize("long_size", ptr), llSize = specSize("long_long_size", 8), wcharSize = specSize("wchar_size", 4);
++        types->setCoreType("void", 1, TYPE_VOID, false);
++        types->setCoreType("bool", 1, TYPE_BOOL, false);
++        // One name for each size: the first that fits (int before long before longlong)
++        const int sizes[] = {1, 2, 4, 8};
++        for (int size : sizes) {
++            const char *s = size == 1 ? "sbyte" : size == shortSize ? "short" : size == intSize ? "int" : size == longSize ? "long"
++                          : size == llSize ? "longlong" : nullptr;
++            const char *u = size == 1 ? "byte" : size == shortSize ? "ushort" : size == intSize ? "uint" : size == longSize ? "ulong"
++                          : size == llSize ? "ulonglong" : nullptr;
++            std::string fallback = "int" + std::to_string(size * 8), ufallback = "uint" + std::to_string(size * 8);
++            types->setCoreType(s ? s : fallback, size, TYPE_INT, false);
++            types->setCoreType(u ? u : ufallback, size, TYPE_UINT, false);
++            types->setCoreType(size == 1 ? std::string("undefined") : "undefined" + std::to_string(size), size, TYPE_UNKNOWN, false);
++        }
++        types->setCoreType("float", 4, TYPE_FLOAT, false);
++        types->setCoreType("double", 8, TYPE_FLOAT, false);
++        types->setCoreType("float10", 10, TYPE_FLOAT, false);
++        types->setCoreType("float16", 16, TYPE_FLOAT, false);
++        types->setCoreType("code", 1, TYPE_CODE, false);
++        types->setCoreType("char", 1, TYPE_INT, true);
++        types->setCoreType(wcharSize == 2 ? "wchar_t" : "char16_t", 2, TYPE_INT, true);
++        types->setCoreType(wcharSize == 4 ? "wchar_t" : "char32_t", 4, TYPE_INT, true);
++        types->cacheCoreTypes();
++    }
++
+     virtual Translate* buildTranslator(DocumentStorage &store) override {
+         return new WasmSleigh(loader, context, sla_data, sla_size);
+     }

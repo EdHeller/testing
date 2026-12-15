@@ -1,16 +1,20 @@
 #!/bin/bash
 # Builds Ghidra's C++ decompiler (the standalone fork https://github.com/mauricelam/ghidra-decompiler, which has a memory-based
-# C interface for WebAssembly) with wasi-sdk, as a reactor module, and packs the processor specifications the playground's
+# C interface for WebAssembly; ghidra-wasm-coretypes.patch gives its types C names) with wasi-sdk, as a reactor module, and packs the processor specifications the playground's
 # targets need. Driven by ghidra.js (reads ELF, PE and Mach-O programs, makes the image the decompiler takes).
 #
 # Usage: build/make_ghidra_decompiler_wasm.sh <wasi-sdk dir> <work dir> <output dir>
-# Outputs: ghidra_decompiler.xz and ghidra-specs.tar.xz (copy both next to the site's index.html).
+# Outputs: ghidra_decompiler2.xz and ghidra-specs.tar.xz (copy both next to the site's index.html). The "2" is for the C type
+# names: the service worker keeps .xz files cache-first, so a changed decompiler gets a new name.
 # Needs git, python3, xz and network access (zlib and the decompiler are cloned).
 set -euo pipefail
+HERE=$(cd "$(dirname "$0")" && pwd)
 W=$(realpath "$1"); WORK=$(realpath -m "$2"); OUT=$(realpath -m "$3")
 mkdir -p "$WORK" "$OUT"; cd "$WORK"
 [ -d gd ] || git clone -q --depth 1 https://github.com/mauricelam/ghidra-decompiler gd
 [ -d zlib ] || git clone -q --depth 1 https://github.com/madler/zlib.git zlib
+# C names for the decompiler's types (int, long, char, undefined8 ...) sized from the target's compiler spec
+grep -q 'specSize(' gd/wasm_wrapper.cc || patch -s -d gd -p1 < "$HERE/ghidra-wasm-coretypes.patch"
 EH="-fwasm-exceptions -mllvm -wasm-use-legacy-eh=false"
 FL="-Os $EH -D_WASI_EMULATED_SIGNAL -D_WASI_EMULATED_PROCESS_CLOCKS -D_WASI_EMULATED_MMAN -D_WASI_EMULATED_GETPID"
 # zlib (the decompiler reads compressed specifications through it)
@@ -34,7 +38,7 @@ $W/bin/wasm-ld -m wasm32 --no-entry --export=init_decompiler --export=decompile_
   -L$L/eh -L$L/noeh -L$L $L/crt1-reactor.o obj/*.o zlib-prefix/lib/libz.a -lc++ -lc++abi -lunwind \
   -lwasi-emulated-signal -lwasi-emulated-process-clocks -lwasi-emulated-mman -lc \
   $W/lib/clang/23/lib/wasm32-unknown-wasip1/libclang_rt.builtins.a -o ghidra_decompiler.wasm
-xz -9e -T0 --check=crc32 -c ghidra_decompiler.wasm > "$OUT/ghidra_decompiler.xz"
+xz -9e -T0 --check=crc32 -c ghidra_decompiler.wasm > "$OUT/ghidra_decompiler2.xz"
 
 # Specifications for the architectures our targets produce (x86-64, x86, AArch64, ARM, RISC-V), with processors.json for them.
 python3 - "$WORK/gd" "$WORK/specs" <<'PY'
@@ -53,4 +57,4 @@ json.dump(procs, open(os.path.join(dst, 'Processors/processors.json'), 'w'))
 PY
 (cd specs && tar --sort=name --owner=0 --group=0 --numeric-owner -cf ../ghidra-specs.tar Processors)
 xz -9e -T0 --check=crc32 -c ghidra-specs.tar > "$OUT/ghidra-specs.tar.xz"
-ls -la "$OUT/ghidra_decompiler.xz" "$OUT/ghidra-specs.tar.xz"
+ls -la "$OUT/ghidra_decompiler2.xz" "$OUT/ghidra-specs.tar.xz"

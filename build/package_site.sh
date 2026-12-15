@@ -38,10 +38,10 @@ fi
 if [ -n "${LIBRESPRITE:-}" ]; then
   cp "$(realpath "$LIBRESPRITE")"/libresprite.xz "$(realpath "$LIBRESPRITE")"/libresprite-data.tar.xz "$SITE/"
 fi
-# Optional: set GHIDRA=<dir with ghidra_decompiler.xz and ghidra-specs.tar.xz> (build/make_ghidra_decompiler_wasm.sh) for the
+# Optional: set GHIDRA=<dir with ghidra_decompiler2.xz and ghidra-specs.tar.xz> (build/make_ghidra_decompiler_wasm.sh) for the
 # Decompile panel.
 if [ -n "${GHIDRA:-}" ]; then
-  cp "$(realpath "$GHIDRA")"/ghidra_decompiler.xz "$(realpath "$GHIDRA")"/ghidra-specs.tar.xz "$SITE/"
+  cp "$(realpath "$GHIDRA")"/ghidra_decompiler2.xz "$(realpath "$GHIDRA")"/ghidra-specs.tar.xz "$SITE/"
 fi
 # Optional: set APELINK=<apelink.wasm> (build/make_apelink_wasm.sh) for the "Cosmopolitan fat" target.
 if [ -n "${APELINK:-}" ]; then

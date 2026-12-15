@@ -1021,7 +1021,7 @@ class API {
 
   async getModule(name) {
     // (programs that are driven from JavaScript, the image editor and the decompiler, still run in the page)
-    if (this.native && !/^(libresprite|ghidra_decompiler)$/.test(name)) return {native: name};
+    if (this.native && !/^(libresprite|ghidra_decompiler2)$/.test(name)) return {native: name};
     if (this.moduleCache[name]) return this.moduleCache[name];
     const module = await this.hostLogAsync(`Fetching and compiling ${name}`,
                                            this.compileStreaming(name));

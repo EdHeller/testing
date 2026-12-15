@@ -189,7 +189,8 @@ attribute flash, C64 hires bitmaps and character sets, other platforms' tile lay
 The **Decompile** tab shows the C that Ghidra's decompiler recovers from the program the last Build made, for any function in it
 (the functions your sources mention come first, the library ones after). The decompiler is Ghidra's own C++ code
 ([mauricelam/ghidra-decompiler](https://github.com/mauricelam/ghidra-decompiler), Apache-2.0) built to WebAssembly by
-`build/make_ghidra_decompiler_wasm.sh` (1.2 MB compressed) with the processor specifications for x86-64, x86, ARM64, ARM and
+`build/make_ghidra_decompiler_wasm.sh` (1.2 MB compressed; `build/ghidra-wasm-coretypes.patch` gives its types C names:
+`int`, `long`, `char`, `undefined8`, sized as the target's compiler sizes them, so `long` is 4 bytes on Windows) with the processor specifications for x86-64, x86, ARM64, ARM and
 RISC-V (2 MB). `ghidra.js` reads ELF (Linux), PE (Windows) and Mach-O (macOS) programs and makes the image the decompiler takes.
 Checked by `tests/playground/pg_ghidra_test.js` on every Linux target (musl and glibc: x86-64, i386, ARM64, ARM, RISC-V),
 Windows x86-64 and ARM64, and macOS Intel and Apple silicon builds (each: build, open the tab, decompile `fib`). Cosmopolitan builds (x86-64, ARM64, fat) are decompiled from the ELF files the build makes them from (the `.com` itself is a shell script, a PE and a Mach-O at once), with a "Program" choice for the fat one; a universal Mach-O (lipo) offers its slices. Not covered: WebAssembly programs (Ghidra has no WebAssembly processor in this build), a `.com` downloaded and loaded back in (only the build's own ELF files are read),
