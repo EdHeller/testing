@@ -3087,7 +3087,7 @@ const sourceNames = () => {   // identifiers that are called or defined in the p
   return names;
 };
 async function refreshDecompile() {
-  if (!lastExe) { $('decompNote').hidden = false; $('decompFuncLabel').hidden = true; $('decompOut').textContent = ''; return; }
+  if (!lastExe) { $('decompNote').hidden = false; $('decompFuncLabel').hidden = true; $('decompOut').textContent = ''; $('decompWarn').hidden = true; return; }
   // The programs to choose from: what the build says to use (Cosmopolitan: the ELF files), the slices of a universal Mach-O, or the file.
   if (!lastExe.images || !lastExe.images.length) lastExe.images = Ghidra.listImages(lastExe.bytes) || [{label: lastExe.name, bytes: lastExe.bytes}];
   const imageSelect = $('decompImage');
@@ -3104,7 +3104,7 @@ async function refreshDecompile() {
   } catch (e) {
     $('decompNote').hidden = false; $('decompFuncLabel').hidden = true;
     $('decompNote').textContent = `${lastExe.name}: ${e.message}. The decompiler reads ELF (Linux), PE (Windows) and Mach-O (macOS) programs for x86, ARM64, ARM and RISC-V.`;
-    $('decompOut').textContent = '';
+    $('decompOut').textContent = ''; $('decompWarn').hidden = true;
     return;
   }
   if (decompiled === lastExe) return;
@@ -3131,6 +3131,7 @@ async function refreshDecompile() {
   $('decompNote').hidden = false;
   $('decompNote').textContent = `${lastExe.name}${lastExe.images.length > 1 || image.label !== lastExe.name ? ` (${image.label})` : ''}: ${info.format}, ${info.arch}. C recovered by Ghidra's decompiler (a decompiler guesses names and types, so it is not your source).`;
   $('decompFuncLabel').hidden = !select.options.length;
+  $('decompWarn').hidden = true;
   $('decompOut').textContent = select.options.length ? '' : 'No function names in this program (it was built without a symbol table).';
   if (select.options.length) runDecompile();
 }
@@ -3140,10 +3141,15 @@ async function runDecompile() {
   if (!func || !lastExe) return;
   const run = ++decompileRun;
   $('decompOut').textContent = `Decompiling ${func}… (the first time this loads the decompiler)`;
+  $('decompWarn').hidden = true;
   const image = lastExe.images[+$('decompImage').value || 0];
   const r = await request({id: 'decompile', bytes: image.bytes.slice().buffer, func});
   if (run !== decompileRun) return;
   $('decompOut').textContent = r.ok ? r.text.replace(/^\n+/, '') : `Could not decompile: ${r.message}`;
+  $('decompWarn').hidden = !(r.ok && /Type propagation algorithm not settling/.test(r.text));
+  $('decompWarn').textContent = 'About "Type propagation algorithm not settling": Ghidra refines the types of variables in passes and stops after 7 '
+      + 'when they keep changing. The C above is still what the code does; some variables may have a less exact type (such as '
+      + 'a plain integer where a pointer was meant). It is a limit of Ghidra itself, seen mostly in large library functions with SSE vector code.';
 }
 $('decompFunc').addEventListener('change', runDecompile);
 $('decompImage').addEventListener('change', () => { decompiled = null; refreshDecompile(); });
