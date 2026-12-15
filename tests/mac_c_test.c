@@ -73,6 +73,10 @@
 #define NO_THREAD_LOCAL 1
 #define OSX_10_7_CALLS_CHECKED 1
 #endif
+// OS X 10.4 and 10.5 (32-bit Intel, linked with the classic ld): posix_memalign came in 10.6.
+#if defined(__APPLE__) && defined(__ENVIRONMENT_MAC_OS_X_VERSION_MIN_REQUIRED__) && __ENVIRONMENT_MAC_OS_X_VERSION_MIN_REQUIRED__ < 1060
+#define OSX_10_6_CALLS_CHECKED 1
+#endif
 
 static int failures, checks;
 static const char *area = "";
@@ -106,11 +110,20 @@ typedef struct { unsigned a : 3, b : 5; int c : 8; } Bits;
 static void test_types(void) {
   AREA("types and ABI");
   CHECK(sizeof(char) == 1 && sizeof(short) == 2 && sizeof(int) == 4);
+#ifdef __i386__
+  // 32-bit Intel Macs: 4-byte pointers and longs, and double is 4-aligned inside structs.
+  CHECK(sizeof(long long) == 8 && sizeof(void *) == 4 && sizeof(long) == 4);
+  CHECK(offsetof(struct Padded, i) == 4 && offsetof(struct Padded, x) == 12);
+  CHECK(sizeof(struct Padded) == 20 && _Alignof(struct Padded) == 4);
+  CHECK(SIZE_MAX == UINT32_MAX && INTPTR_MAX == INT32_MAX);
+#else
   CHECK(sizeof(long long) == 8 && sizeof(void *) == 8 && sizeof(long) == 8);
-  CHECK(sizeof(size_t) == sizeof(void *) && sizeof(off_t) == 8);
-  CHECK(sizeof(long double) >= 8);
   CHECK(offsetof(struct Padded, i) == 4 && offsetof(struct Padded, x) == 16);
   CHECK(sizeof(struct Padded) == 24 && _Alignof(struct Padded) == 8);
+  CHECK(SIZE_MAX == UINT64_MAX && INTPTR_MAX == INT64_MAX);
+#endif
+  CHECK(sizeof(size_t) == sizeof(void *) && sizeof(off_t) == 8);
+  CHECK(sizeof(long double) >= 8);
   union Pun p = {.f = 1.0f};
   CHECK(p.u == 0x3f800000u);
 #if defined(__BYTE_ORDER__)
@@ -122,7 +135,6 @@ static void test_types(void) {
   CHECK(b.a == 5 && b.b == 17 && b.c == -3);
   CHECK(CHAR_BIT == 8 && INT_MAX == 2147483647 && UINT_MAX == 4294967295u);
   CHECK(LLONG_MIN == -9223372036854775807LL - 1);
-  CHECK(SIZE_MAX == UINT64_MAX && INTPTR_MAX == INT64_MAX);
   CHECK((int8_t)200 == -56 && (uint8_t)-1 == 255);
   CHECK(-7 / 2 == -3 && -7 % 2 == -1 && (-7 >> 1) == -4);
   CHECK((1u << 31) == 2147483648u);
@@ -276,8 +288,14 @@ static void test_stdlib(void) {
   CHECK(z && z[0] == 0 && z[99] == 0);
   free(z);
   void *al;
+#ifdef OSX_10_6_CALLS_CHECKED
+  if (__builtin_available(macOS 10.6, *)) {
+#endif
   CHECK(posix_memalign(&al, 4096, 8192) == 0 && ((uintptr_t)al % 4096) == 0);
   free(al);
+#ifdef OSX_10_6_CALLS_CHECKED
+  }
+#endif
   void *big = malloc((size_t)64 << 20);  // 64 MiB
   CHECK(big != NULL);
   if (big) { memset(big, 1, (size_t)64 << 20); free(big); }
@@ -310,7 +328,12 @@ static void test_stdlib(void) {
 #endif
   CHECK(getenv("PATH_DOES_NOT_EXIST_XYZ") == NULL);
   CHECK(setenv("MAC_C_TEST", "value", 1) == 0 && strcmp(getenv("MAC_C_TEST"), "value") == 0);
+#if defined(__APPLE__) && !__DARWIN_UNIX03
+  unsetenv("MAC_C_TEST");  // returns void before UNIX03 (Mac OS X 10.4 programs)
+  CHECK(getenv("MAC_C_TEST") == NULL);
+#else
   CHECK(unsetenv("MAC_C_TEST") == 0 && getenv("MAC_C_TEST") == NULL);
+#endif
   END();
 }
 
@@ -757,9 +780,15 @@ static void test_macos(void) {
   len = sizeof mem;
   CHECK(sysctlbyname("hw.memsize", &mem, &len, NULL, 0) == 0 && mem > 0);
   CHECK(OSSwapInt32(0x11223344) == 0x44332211 && OSSwapBigToHostInt16(0x0102) == 0x0201);
-  CHECK(__builtin_available(macOS 10.13, *));
+  // The run-time version check agrees with the kernel: Darwin 17 is 10.13, Darwin 9 is 10.5.
+  int darwin = atoi(osrel);
+  CHECK(__builtin_available(macOS 10.4, *));
+  if (__builtin_available(macOS 10.13, *)) CHECK(darwin >= 17); else CHECK(darwin < 17);
+  if (__builtin_available(macOS 10.6, *)) CHECK(darwin >= 10); else CHECK(darwin < 10);
 #ifdef __arm64__
   printf("[macOS %s, arm64] ", osrel);
+#elif defined(__i386__)
+  printf("[macOS %s, i386] ", osrel);
 #else
   printf("[macOS %s, x86_64] ", osrel);
 #endif

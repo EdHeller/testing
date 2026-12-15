@@ -32,8 +32,9 @@ The c-torture counts give passes out of the programs that built. The failures ar
 | macOS 15, Intel (GitHub runner) | macOS x86-64 | 202 / 202 | 1615 / 1701 (Apple clang) | 1627 / 1701 (Apple clang) |
 | macOS 10.14 Mojave, Intel (the owner's virtual machine) | macOS x86-64; SDL3 tour (static and with the dylib) | the owner reports all pass | – | – |
 | macOS 10.14 Mojave, Intel (the owner's virtual machine) | Cosmopolitan fat (after the AVX2 fix) | 186 / 186 | – | – |
-| Darling (a current macOS on Linux) | macOS Intel, OS X 10.8+ (C self-test, C++ self-test) | 190 / 190, 39 / 39 | – | – |
-| Darling (a current macOS on Linux) | macOS Intel, OS X 10.6+ (C self-test, C++ self-test; `LC_UNIXTHREAD`) | 191 / 191, 37 / 37 | – | – |
+| Darling (a current macOS on Linux) | macOS Intel, OS X 10.8+ (C self-test, C++ self-test) | 192 / 192, 39 / 39 | – | – |
+| Darling (a current macOS on Linux) | macOS Intel, OS X 10.6+ (C self-test, C++ self-test; `LC_UNIXTHREAD`) | 193 / 193, 37 / 37 | – | – |
+| Darling (i386) | 32-bit Intel Mac OS X 10.4 and 10.5, classic ld (`build/ld-classic`, native tool; C self-test) | 205 / 205 each | – | – |
 | Linux x86-64 | Cosmopolitan x86-64 and fat | 186 / 186 | 1607 / 1628 | 1618 / 1627 |
 | FreeBSD 15.2 x86-64 (QEMU virtual machine) | Cosmopolitan x86-64 and fat | 186 / 186 | 1607 / 1628 | 1618 / 1627 |
 | NetBSD 11.1 x86-64 (QEMU virtual machine) | Cosmopolitan x86-64 and fat | 186 / 186 | 1607 / 1628 | 1618 / 1627 |

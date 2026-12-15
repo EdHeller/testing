@@ -316,8 +316,16 @@ or newer): lld writes no 32-bit Mach-O, so the first Intel Macs (Core Solo, Core
 target too (`LC_UNIXTHREAD` at `start`, no thread-local data, nothing newer than 10.6 bound at start); under Darling the self-tests
 pass, and argv, `environ` and the exit status come through `start`. No 10.6 or 10.7 Mac was available, so they are untested there.
 
-Why not older: 10.4 and 10.5 predate the compressed dyld info (`LC_DYLD_INFO`) that lld writes, and `dyld_stub_binder`; lld would need the
-old relocation-based binding. PowerPC Macs (10.0–10.5) are out of reach: LLVM has no PowerPC Mach-O writer.
+**Mac OS X 10.4 and 10.5 on 32-bit Intel** (native tool, not in the page yet): lld can't do these. 10.4 and 10.5 predate the
+compressed dyld info (`LC_DYLD_INFO`) that lld writes, and `dyld_stub_binder`; and lld writes no 32-bit Mach-O. `build/ld-classic/` builds
+Apple's classic linker (the `ld` of cctools-921, plain C) as a Linux program, with Apple's own start code (Csu-79).
+`build/ld-classic/cc_macos_i386.sh 10.4|10.5` compiles C with clang for the first Intel Macs (Core Solo, Core Duo) and links it.
+A pass over clang's assembly adds the call stubs and coalesced sections this older linker expects; `build/ld-classic/README.md` has
+the details. C only for now: clang's unwind tables are not in the form the classic linker reads, so there are no C++ exceptions.
+`tests/macos_i386_test.js` checks the programs. Under Darling (i386) the C self-test passes for both versions, 205 checks with 0 failed.
+They are untested on a real Mac; macOS 10.14 is the last that runs 32-bit programs. A WebAssembly build of the linker, for the page,
+is the next step.
+PowerPC Macs (10.0–10.5) remain out of reach: LLVM has no PowerPC Mach-O writer.
 `build/make_macos_rtlib.sh` adds compiler-rt's `___isPlatformVersionAtLeast` so `@available` and
 `__builtin_available` work on systems older than the one the code assumes.
 

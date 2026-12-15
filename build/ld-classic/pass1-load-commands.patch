@@ -1,0 +1,19 @@
+--- a/ld/pass1.c
++++ b/ld/pass1.c
+@@ -5295,6 +5295,16 @@
+ 	    case LC_PREBOUND_DYLIB:
+ 	    case LC_CODE_SIGNATURE:
+ 	    case LC_SEGMENT_SPLIT_INFO:
++	    /*
++	     * Written by newer compilers, and information only for a static
++	     * link (this linker predates them): LC_VERSION_MIN_MACOSX (0x24),
++	     * LC_VERSION_MIN_IPHONEOS (0x25), LC_FUNCTION_STARTS (0x26),
++	     * LC_DATA_IN_CODE (0x29), LC_SOURCE_VERSION (0x2A),
++	     * LC_DYLIB_CODE_SIGN_DRS (0x2B), LC_LINKER_OPTION (0x2D),
++	     * LC_LINKER_OPTIMIZATION_HINT (0x2E), LC_BUILD_VERSION (0x32).
++	     */
++	    case 0x24: case 0x25: case 0x26: case 0x29: case 0x2A: case 0x2B:
++	    case 0x2D: case 0x2E: case 0x32:
+ 		if(cur_obj->swapped)
+ 		    swap_load_command(lc, host_byte_sex);
+ 		break;
