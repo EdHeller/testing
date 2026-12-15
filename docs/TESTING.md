@@ -36,6 +36,9 @@ The c-torture counts give passes out of the programs that built. The failures ar
 | Darling (a current macOS on Linux) | macOS Intel, OS X 10.6+ (C self-test, C++ self-test; `LC_UNIXTHREAD`) | 193 / 193, 37 / 37 | – | – |
 | Darling (i386) | 32-bit Intel Mac OS X 10.4 and 10.5, classic ld (`build/ld-classic`, native tool; C self-test) | 205 / 205 each | – | – |
 | – | PowerPC Mac OS X 10.3 and 10.4, GCC 14.2 (`build/ppc-darwin`, native tool; C and C++ self-tests) | not run: no PowerPC emulator here | – | – |
+| Darling (i386) | Experimental: Mac OS X 10.4 Intel, built in the page (WebAssembly classic ld; C self-test) | 205 / 205 | – | – |
+| – | Experimental: PowerPC Mac OS X 10.3/10.4 built in the page (WebAssembly GCC, as, classic ld) | not run; same assembly as the native GCC (C and C++ self-tests), C program's sections identical | – | – |
+| QEMU (user mode) | Experimental: Linux OpenRISC built in the page (WebAssembly GCC, binutils; C and C++ self-tests) | 178 / 186 (the 8 assume a 64-bit little-endian Mac), 39 / 39 | – | – |
 | Linux x86-64 | Cosmopolitan x86-64 and fat | 186 / 186 | 1607 / 1628 | 1618 / 1627 |
 | FreeBSD 15.2 x86-64 (QEMU virtual machine) | Cosmopolitan x86-64 and fat | 186 / 186 | 1607 / 1628 | 1618 / 1627 |
 | NetBSD 11.1 x86-64 (QEMU virtual machine) | Cosmopolitan x86-64 and fat | 186 / 186 | 1607 / 1628 | 1618 / 1627 |
