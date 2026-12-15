@@ -17,7 +17,7 @@
 // Worker for targets.html: builds a C file for any target clang/lld support,
 // and assembles 6502 code with vasm.
 
-self.importScripts('shared.js', 'loader.js', 'wasmfeatures.js', 'targets_data.js', 'ghidra.js', 'wasmdebug.js', 'cofffix.js');
+self.importScripts('shared.js', 'loader.js', 'wasmfeatures.js', 'targets_data.js', 'ghidra.js', 'wasmdebug.js', 'cofffix.js', 'macho_unixthread.js');
 try { self.importScripts('apestub.js'); } catch (e) {}   // DOS in an APE file (apeDosHeaderKeepMagic); without it the DOS program is only reachable with APEDOS.EXE
 
 const ANSI = /\x1b\[[0-9;]*m/g;
@@ -425,11 +425,15 @@ async function linkHosted(target, objs, cxx, exe, libs = [], raw = false, dynami
     exe = exe || 'program';
     // libSystem is the real system library on the Mac, which this only stubs;
     // symbols from it are looked up when the program starts.
+    // OS X 10.6 and 10.7 don't read LC_MAIN: such a target starts at crt1.o's `start`, and LC_MAIN is turned into
+    // LC_UNIXTHREAD after the link (macho_unixthread.js), in the room -headerpad leaves.
+    const start = target.unixThread ? ['-e', 'start', '-headerpad', '0x200', `${lib}/crt1.o`] : [];
     await tool('lld', 'ld64.lld', '-arch', target.arch, '-platform_version',
                'macos', target.minos || '11.0.0', '11.0.0', '-syslibroot', root, `-L${lib}`,
-               '-o', exe, ...objs, ...libs, `${lib}/libclang_rt.osx.a`,
+               '-o', exe, ...start, ...objs, ...libs, `${lib}/libclang_rt.osx.a`,
                ...(cxx ? ['-lc++', '-lc++abi'] : []),
                '-lSystem', '-undefined', 'dynamic_lookup');
+    if (target.unixThread && !dryRun) api.memfs.addFile(exe, machoUnixThread(new Uint8Array(readFile(exe))));
   } else {
     const root = `/sysroots/${target.sysroots[1]}`;
     exe = exe || 'program.exe';

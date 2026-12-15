@@ -1,5 +1,6 @@
 #!/bin/bash
-# Builds sysroot-macos-legacy-x86_64.tar: the libraries of the "macOS Intel, OS X 10.8+" target (C and C++, no SDL).
+# Builds sysroot-macos-legacy-x86_64.tar: the libraries of the "macOS Intel, OS X 10.8+" target (C and C++, no SDL), and with
+# MIN=10.6 sysroot-macos-legacy106-x86_64.tar for the "OS X 10.6+" target (the same, built for 10.6, and its crt1.o).
 #   usr/lib/libc++.a, libc++abi.a  libc++ 20.1.8 (the version of the C++ headers in sysroot-macos-headers), built for
 #                                  x86_64-apple-macosx10.8.0 and the Core 2 (the oldest Intel Mac CPU 10.8 runs on),
 #                                  with build/macos-legacy-libcxx.patch
@@ -7,8 +8,10 @@
 #   usr/lib/libSystem.tbd          the same stub as the 10.13 target's
 # The target shares sysroot-macos-headers with the other macOS targets.
 #
-# Why 10.8: lld writes LC_MAIN, the entry point command that dyld understands from 10.8 on. Older systems want
-# LC_UNIXTHREAD and a crt1.o, which lld does not write.
+# Why 10.8 for the first: lld writes LC_MAIN, the entry point command that dyld understands from 10.8 on. 10.6 and 10.7 want
+# LC_UNIXTHREAD and a crt1.o: the 10.6 target links build/macos-crt1/crt1.S (written for this project) as its start, and
+# macho_unixthread.js replaces LC_MAIN after the link. 10.6 has no thread-local storage (TLV came in 10.7), so clang
+# builds libc++ for it without thread_local, and refuses thread_local and _Thread_local in programs.
 #
 # What the patch changes (each only when building for an older macOS than the function needs):
 #   clock_gettime (10.12): system_clock and file_time_type use gettimeofday, steady_clock mach_absolute_time
@@ -26,7 +29,9 @@ set -euo pipefail
 LLVM=$(realpath "$1"); CRT=$(realpath "$2"); WORK=$(realpath -m "$3"); OUT=$(realpath -m "$4")
 HERE=$(cd "$(dirname "$0")" && pwd)
 CLANG=${CLANG:-clang-20}; CLANGXX=${CLANGXX:-clang++-20}; AR=${AR:-llvm-ar-20}; RANLIB=${RANLIB:-llvm-ranlib-20}
-TRIPLE=x86_64-apple-macosx10.8.0
+MIN=${MIN:-10.8}
+case $MIN in 10.8) NAME=macos-legacy-x86_64 ;; 10.6) NAME=macos-legacy106-x86_64 ;; *) echo "MIN must be 10.8 or 10.6" >&2; exit 2 ;; esac
+TRIPLE=x86_64-apple-macosx$MIN.0
 rm -rf "$WORK"; mkdir -p "$WORK" "$OUT"
 
 # The C headers only (the C++ headers come from the libc++ build itself).
@@ -51,7 +56,7 @@ cmake -G Ninja -S "$LLVM/runtimes" -B "$WORK/build" \
   -DLIBCXXABI_INCLUDE_TESTS=OFF -DLIBCXX_ENABLE_EXPERIMENTAL_LIBRARY=OFF
 ninja -C "$WORK/build" cxx 2>&1 | tee "$WORK/ninja.log"
 if grep -q "only available on macOS" "$WORK/ninja.log"; then
-  echo "libc++ uses a function that is newer than 10.8 (see above): extend macos-legacy-libcxx.patch" >&2; exit 1
+  echo "libc++ uses a function that is newer than $MIN (see above): extend macos-legacy-libcxx.patch" >&2; exit 1
 fi
 
 # os_version_check.c includes <dispatch/dispatch.h> only for dispatch_once_f; the headers here have no libdispatch.
@@ -64,8 +69,9 @@ EOF
 "$CLANG" --target=$TRIPLE -march=core2 -isysroot "$SYS" -I"$WORK/shim" -fdefine-target-os-macros -Os \
   -c "$CRT/lib/builtins/os_version_check.c" -o "$WORK/os_version_check.o"
 
-d=$WORK/stage/sysroots/macos-legacy-x86_64/usr/lib; mkdir -p "$d"
+d=$WORK/stage/sysroots/$NAME/usr/lib; mkdir -p "$d"
 cp "$WORK/build/lib/libc++.a" "$WORK/build/lib/libc++abi.a" "$d/"
+if [ "$MIN" = 10.6 ]; then "$CLANG" --target=$TRIPLE -c "$HERE/macos-crt1/crt1.S" -o "$d/crt1.o"; fi
 "$AR" rcs "$d/libclang_rt.osx.a" "$WORK/os_version_check.o"
 cat > "$d/libSystem.tbd" <<'TBD'
 --- !tapi-tbd
@@ -79,5 +85,5 @@ exports:
 ...
 TBD
 (cd "$WORK/stage" && tar --format=gnu --sort=name --owner=0 --group=0 --numeric-owner \
-    -cf "$OUT/sysroot-macos-legacy-x86_64.tar" sysroots)
-echo "macos-legacy-x86_64: $(du -h "$OUT/sysroot-macos-legacy-x86_64.tar" | cut -f1)"
+    -cf "$OUT/sysroot-$NAME.tar" sysroots)
+echo "$NAME: $(du -h "$OUT/sysroot-$NAME.tar" | cut -f1)"

@@ -243,6 +243,14 @@ const ALL_TARGETS = [
    cc1Extra: ['-target-cpu', 'core2', '-mframe-pointer=all', '-Wunguarded-availability'],  // (warns about calls newer than 10.8)
    runsOn: 'OS X 10.8 Mountain Lion or later, Intel, including Mojave and later (C and C++; SDL3 needs the macOS Intel target, 10.13 or later)',
    src: HOSTED_CPP('macOS Intel, OS X 10.8+')},
+  // OS X 10.6 Snow Leopard and 10.7 Lion (and later) on 64-bit Intel Macs, C and C++, no SDL3: libc++ built for 10.6, a start
+  // object of this project's (build/macos-crt1/crt1.S), and LC_UNIXTHREAD instead of LC_MAIN (macho_unixthread.js). 10.6 has no
+  // thread-local storage, so clang refuses thread_local and _Thread_local here (the OS X 10.8+ target has them).
+  {id: 'macos-legacy106-x86_64', label: 'macOS Intel, OS X 10.6+ (no SDL)', triple: 'x86_64-apple-macosx10.6.0', kind: 'hosted', fmt: 'macho', os: 'macos',
+   arch: 'x86_64', sysroots: ['macos-headers', 'macos-legacy106-x86_64'], minos: '10.6.0', unixThread: true,
+   cc1Extra: ['-target-cpu', 'core2', '-mframe-pointer=all', '-Wunguarded-availability'],
+   runsOn: 'OS X 10.6 Snow Leopard or later on a 64-bit Intel Mac (Core 2 or newer), including 10.7 and later (C and C++, without thread_local; SDL3 needs the macOS Intel target, 10.13 or later)',
+   src: HOSTED_CPP('macOS Intel, OS X 10.6+')},
   macos('arm64', 'macOS Apple silicon', 'arm64-apple-macosx11.0.0', 'macOS 11 Big Sur or later, Apple silicon (11.0 is the minimum version)',
         ['-target-cpu', 'apple-m1', '-target-abi', 'darwinpcs', '-mframe-pointer=non-leaf']),
 

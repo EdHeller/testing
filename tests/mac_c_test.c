@@ -67,6 +67,12 @@
 #elif defined(__COSMOPOLITAN__) || (defined(__linux__) && !defined(__GLIBC__))
 #define NO_ARC4RANDOM 1   // (Cosmopolitan, musl)
 #endif
+// OS X 10.6 (built with a 10.6 minimum): no thread-local storage (it came in 10.7), and strnlen, arc4random_buf and
+// arc4random_uniform came in 10.7 too (checked at run time below).
+#if defined(__APPLE__) && defined(__ENVIRONMENT_MAC_OS_X_VERSION_MIN_REQUIRED__) && __ENVIRONMENT_MAC_OS_X_VERSION_MIN_REQUIRED__ < 1070
+#define NO_THREAD_LOCAL 1
+#define OSX_10_7_CALLS_CHECKED 1
+#endif
 
 static int failures, checks;
 static const char *area = "";
@@ -183,7 +189,12 @@ static int cmp_int(const void *a, const void *b) {
 static void test_strings(void) {
   AREA("strings and memory");
   char buf[64];
+#ifdef OSX_10_7_CALLS_CHECKED
+  if (__builtin_available(macOS 10.7, *)) CHECK(strnlen("hello", 3) == 3);
+  CHECK(strlen("hello") == 5);
+#else
   CHECK(strlen("hello") == 5 && strnlen("hello", 3) == 3);
+#endif
   strcpy(buf, "hello");
   strcat(buf, ", world");
   CHECK(strcmp(buf, "hello, world") == 0 && strncmp(buf, "help", 3) == 0);
@@ -286,8 +297,14 @@ static void test_stdlib(void) {
   unsigned char rnd[16];
 #ifndef NO_ARC4RANDOM
   CHECK(arc4random() != arc4random() || true);
+#ifdef OSX_10_7_CALLS_CHECKED
+  if (__builtin_available(macOS 10.7, *)) {
+#endif
   arc4random_buf(rnd, sizeof rnd);
   CHECK(arc4random_uniform(10) < 10);
+#ifdef OSX_10_7_CALLS_CHECKED
+  }
+#endif
 #else
   CHECK(getentropy(rnd, sizeof rnd) == 0);
 #endif
@@ -499,11 +516,17 @@ static atomic_int counter;
 static pthread_mutex_t mu = PTHREAD_MUTEX_INITIALIZER;
 static pthread_cond_t cv = PTHREAD_COND_INITIALIZER;
 static int plain_counter, ready;
+#ifndef NO_THREAD_LOCAL
 static _Thread_local int tls_value = 1;
+#else
+static int tls_value = 1;   // (not thread-local: the check below then only sees the main thread's value change)
+#endif
 
 static void *worker(void *arg) {
   long id = (long)arg;
+#ifndef NO_THREAD_LOCAL
   tls_value = (int)id + 100;
+#endif
   for (int i = 0; i < 10000; ++i) {
     atomic_fetch_add(&counter, 1);
     pthread_mutex_lock(&mu);

@@ -28,6 +28,11 @@
 #include <sys/utsname.h>
 #include <unistd.h>
 
+// OS X 10.6 has no thread-local storage (it came in 10.7): built with a 10.6 minimum, the thread_local checks are left out.
+#if defined(__APPLE__) && defined(__ENVIRONMENT_MAC_OS_X_VERSION_MIN_REQUIRED__) && __ENVIRONMENT_MAC_OS_X_VERSION_MIN_REQUIRED__ < 1070
+#define NO_THREAD_LOCAL 1
+#endif
+
 static int checks, failed, area_failed;
 #define CHECK(cond)                                                              \
   do {                                                                           \
@@ -75,11 +80,14 @@ static void test_exceptions() {
   end();
 }
 
+#ifndef NO_THREAD_LOCAL
 static thread_local int tls_counter = 0;
 struct TlsDtor { ~TlsDtor() { ++*hits; } std::atomic<int> *hits = nullptr; };
+#endif
 
 static void test_threads() {
   area("threads and thread_local");
+#ifndef NO_THREAD_LOCAL
   std::atomic<int> sum{0};
   std::vector<std::thread> ts;
   for (int t = 0; t < 4; t++)
@@ -90,6 +98,14 @@ static void test_threads() {
   std::atomic<int> hits{0};
   std::thread([&hits] { thread_local TlsDtor d; d.hits = &hits; }).join();
   CHECK(hits == 1);
+#else
+  std::printf("[no thread_local before 10.7] ");
+  std::atomic<int> sum{0};
+  std::vector<std::thread> ts;
+  for (int t = 0; t < 4; t++) ts.emplace_back([&sum, t] { for (int i = 0; i < 1000; i++) sum++; sum += t; });
+  for (auto &t : ts) t.join();
+  CHECK(sum == 4000 + 6);
+#endif
   std::mutex mu; std::condition_variable cv; bool ready = false; int got = 0;
   std::thread producer([&] { std::lock_guard<std::mutex> l(mu); got = 7; ready = true; cv.notify_one(); });
   { std::unique_lock<std::mutex> l(mu); cv.wait(l, [&] { return ready; }); }
