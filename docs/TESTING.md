@@ -30,6 +30,9 @@ The c-torture counts give passes out of the programs that built. The failures ar
 | macOS 15, Apple silicon (GitHub runner) | macOS arm64 | 202 / 202 | 1610 / 1701 (Apple clang) | 1621 / 1701 (Apple clang) |
 | macOS 15, Apple silicon, Rosetta | macOS x86-64 | 202 / 202 | – | – |
 | macOS 15, Intel (GitHub runner) | macOS x86-64 | 202 / 202 | 1615 / 1701 (Apple clang) | 1627 / 1701 (Apple clang) |
+| macOS 10.14 Mojave, Intel (the owner's virtual machine) | macOS x86-64; SDL3 tour (static and with the dylib) | the owner reports all pass | – | – |
+| macOS 10.14 Mojave, Intel (the owner's virtual machine) | Cosmopolitan fat (after the AVX2 fix) | 186 / 186 | – | – |
+| Darling (a current macOS on Linux) | macOS Intel, OS X 10.8+ (C self-test, C++ self-test) | 190 / 190, 36 / 36 | – | – |
 | Linux x86-64 | Cosmopolitan x86-64 and fat | 186 / 186 | 1607 / 1628 | 1618 / 1627 |
 | FreeBSD 15.2 x86-64 (QEMU virtual machine) | Cosmopolitan x86-64 and fat | 186 / 186 | 1607 / 1628 | 1618 / 1627 |
 | NetBSD 11.1 x86-64 (QEMU virtual machine) | Cosmopolitan x86-64 and fat | 186 / 186 | 1607 / 1628 | 1618 / 1627 |
@@ -71,7 +74,7 @@ The reasons for every c-torture failure are in `tests/wasi/c_torture_target_note
 
 ## Not tested
 
-- A physical Mac; macOS versions other than 15; SDL3 windows and the GPU on macOS.
+- A physical Mac; macOS other than 15 and 10.14; OS X 10.8 to 10.13 for the *OS X 10.8+* target; SDL3 windows and the GPU on macOS.
 - Windows ARM64 on real hardware (only under QEMU); Windows 10.
 - OpenBSD; the BSDs on ARM64 or on real hardware.
 - Real ARM and RISC-V boards; real DOS hardware and MS-DOS; Firefox and Safari.

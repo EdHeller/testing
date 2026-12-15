@@ -298,6 +298,20 @@ static void test_stdlib(void) {
 }
 
 // ---------------------------------------------------------------- time
+// A monotonic clock. OS X before 10.12 has no clock_gettime: there (only when built for such an old macOS) use gettimeofday.
+static int monotonic_now(struct timespec *ts) {
+#if defined(__APPLE__) && defined(__clang__)
+  if (__builtin_available(macOS 10.12, *)) return clock_gettime(CLOCK_MONOTONIC, ts);
+  struct timeval tv;
+  int r = gettimeofday(&tv, NULL);
+  ts->tv_sec = tv.tv_sec;
+  ts->tv_nsec = tv.tv_usec * 1000;
+  return r;
+#else
+  return clock_gettime(CLOCK_MONOTONIC, ts);
+#endif
+}
+
 static void test_time(void) {
   AREA("time");
   time_t t = 86400 * 365;  // 1971-01-01 00:00:00 UTC
@@ -310,10 +324,10 @@ static void test_time(void) {
   tmv.tm_mday += 40;
   CHECK(timegm(&tmv) == t + 40 * 86400);
   struct timespec a, b;
-  CHECK(clock_gettime(CLOCK_MONOTONIC, &a) == 0);
+  CHECK(monotonic_now(&a) == 0);
   struct timespec nap = {0, 20 * 1000 * 1000};
   nanosleep(&nap, NULL);
-  clock_gettime(CLOCK_MONOTONIC, &b);
+  monotonic_now(&b);
   double dt = (b.tv_sec - a.tv_sec) + (b.tv_nsec - a.tv_nsec) / 1e9;
   CHECK(dt >= 0.015 && dt < 2.0);
   struct timeval tv;

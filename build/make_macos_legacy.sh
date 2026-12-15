@@ -1,0 +1,83 @@
+#!/bin/bash
+# Builds sysroot-macos-legacy-x86_64.tar: the libraries of the "macOS Intel, OS X 10.8+" target (C and C++, no SDL).
+#   usr/lib/libc++.a, libc++abi.a  libc++ 20.1.8 (the version of the C++ headers in sysroot-macos-headers), built for
+#                                  x86_64-apple-macosx10.8.0 and the Core 2 (the oldest Intel Mac CPU 10.8 runs on),
+#                                  with build/macos-legacy-libcxx.patch
+#   usr/lib/libclang_rt.osx.a      compiler-rt's os_version_check.c (___isPlatformVersionAtLeast, for @available)
+#   usr/lib/libSystem.tbd          the same stub as the 10.13 target's
+# The target shares sysroot-macos-headers with the other macOS targets.
+#
+# Why 10.8: lld writes LC_MAIN, the entry point command that dyld understands from 10.8 on. Older systems want
+# LC_UNIXTHREAD and a crt1.o, which lld does not write.
+#
+# What the patch changes (each only when building for an older macOS than the function needs):
+#   clock_gettime (10.12): system_clock and file_time_type use gettimeofday, steady_clock mach_absolute_time
+#   openat, unlinkat, fdopendir, fchmodat (10.10): remove_all walks with directory_iterator, permissions uses chmod
+#   utimensat (10.13): last_write_time uses utimes
+# Every other symbol the two libraries take from libSystem exists on 10.7 already (checked by hand: nm -u).
+#
+# Usage: build/make_macos_legacy.sh <llvm-project at llvmorg-20.1.8> <compiler-rt source dir> <work dir> <output dir>
+#   llvm-project needs only runtimes, libcxx, libcxxabi, libc, cmake, llvm/cmake, llvm/utils/lit, llvm/utils/llvm-lit
+#   and libunwind/include (a sparse checkout is enough). It is patched in place. compiler-rt can be any recent one.
+#   The C headers come from sysroot-macos-headers.tar.xz in this repository.
+# Needs clang-20 and lld-20 (Ubuntu 24.04: apt install clang-20 lld-20 llvm-20), cmake and ninja.
+set -euo pipefail
+
+LLVM=$(realpath "$1"); CRT=$(realpath "$2"); WORK=$(realpath -m "$3"); OUT=$(realpath -m "$4")
+HERE=$(cd "$(dirname "$0")" && pwd)
+CLANG=${CLANG:-clang-20}; CLANGXX=${CLANGXX:-clang++-20}; AR=${AR:-llvm-ar-20}; RANLIB=${RANLIB:-llvm-ranlib-20}
+TRIPLE=x86_64-apple-macosx10.8.0
+rm -rf "$WORK"; mkdir -p "$WORK" "$OUT"
+
+# The C headers only (the C++ headers come from the libc++ build itself).
+(cd "$WORK" && xz -dc "$HERE/../sysroot-macos-headers.tar.xz" | tar x)
+SYS=$WORK/sysroots/macos-headers; rm -rf "$SYS/usr/include/c++"
+
+if ! grep -q "MIN_REQUIRED__ < 101200" "$LLVM/libcxx/src/chrono.cpp"; then patch -d "$LLVM" -p1 < "$HERE/macos-legacy-libcxx.patch"; fi
+
+FLAGS="-isysroot $SYS -Os -march=core2 -Wunguarded-availability"
+cmake -G Ninja -S "$LLVM/runtimes" -B "$WORK/build" \
+  -DCMAKE_BUILD_TYPE=Release -DCMAKE_SYSTEM_NAME=Darwin -DCMAKE_SYSTEM_PROCESSOR=x86_64 \
+  -DCMAKE_C_COMPILER="$CLANG" -DCMAKE_CXX_COMPILER="$CLANGXX" \
+  -DCMAKE_C_COMPILER_TARGET=$TRIPLE -DCMAKE_CXX_COMPILER_TARGET=$TRIPLE -DCMAKE_ASM_COMPILER_TARGET=$TRIPLE \
+  -DCMAKE_C_FLAGS="$FLAGS" -DCMAKE_CXX_FLAGS="$FLAGS" \
+  -DCMAKE_AR="$(command -v "$AR")" -DCMAKE_RANLIB="$(command -v "$RANLIB")" \
+  -DCMAKE_TRY_COMPILE_TARGET_TYPE=STATIC_LIBRARY \
+  -DLLVM_ENABLE_RUNTIMES="libcxx;libcxxabi" \
+  -DLIBCXX_ENABLE_SHARED=OFF -DLIBCXXABI_ENABLE_SHARED=OFF \
+  -DLIBCXX_ENABLE_STATIC_ABI_LIBRARY=ON -DLIBCXX_CXX_ABI=libcxxabi \
+  -DLIBCXXABI_USE_LLVM_UNWINDER=OFF -DLIBCXXABI_ENABLE_STATIC_UNWINDER=OFF \
+  -DLIBCXX_INCLUDE_TESTS=OFF -DLIBCXX_INCLUDE_BENCHMARKS=OFF \
+  -DLIBCXXABI_INCLUDE_TESTS=OFF -DLIBCXX_ENABLE_EXPERIMENTAL_LIBRARY=OFF
+ninja -C "$WORK/build" cxx 2>&1 | tee "$WORK/ninja.log"
+if grep -q "only available on macOS" "$WORK/ninja.log"; then
+  echo "libc++ uses a function that is newer than 10.8 (see above): extend macos-legacy-libcxx.patch" >&2; exit 1
+fi
+
+# os_version_check.c includes <dispatch/dispatch.h> only for dispatch_once_f; the headers here have no libdispatch.
+mkdir -p "$WORK/shim/dispatch"
+cat > "$WORK/shim/dispatch/dispatch.h" <<'EOF'
+/* The two libdispatch declarations compiler-rt's os_version_check.c uses (libSystem has had dispatch_once_f since 10.6). */
+typedef long dispatch_once_t;
+void dispatch_once_f(dispatch_once_t *predicate, void *context, void (*function)(void *));
+EOF
+"$CLANG" --target=$TRIPLE -march=core2 -isysroot "$SYS" -I"$WORK/shim" -fdefine-target-os-macros -Os \
+  -c "$CRT/lib/builtins/os_version_check.c" -o "$WORK/os_version_check.o"
+
+d=$WORK/stage/sysroots/macos-legacy-x86_64/usr/lib; mkdir -p "$d"
+cp "$WORK/build/lib/libc++.a" "$WORK/build/lib/libc++abi.a" "$d/"
+"$AR" rcs "$d/libclang_rt.osx.a" "$WORK/os_version_check.o"
+cat > "$d/libSystem.tbd" <<'TBD'
+--- !tapi-tbd
+tbd-version: 4
+targets: [ x86_64-macos, arm64-macos ]
+install-name: '/usr/lib/libSystem.B.dylib'
+current-version: 1351
+exports:
+  - targets: [ x86_64-macos, arm64-macos ]
+    symbols: [ dyld_stub_binder ]
+...
+TBD
+(cd "$WORK/stage" && tar --format=gnu --sort=name --owner=0 --group=0 --numeric-owner \
+    -cf "$OUT/sysroot-macos-legacy-x86_64.tar" sysroots)
+echo "macos-legacy-x86_64: $(du -h "$OUT/sysroot-macos-legacy-x86_64.tar" | cut -f1)"

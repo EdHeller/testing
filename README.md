@@ -271,7 +271,8 @@ Measured with `tests/wasi/old_cpu_test.js` (the instructions of the finished exe
 | Linux x86-64 | SSE2 (part of the 64-bit ABI, in every 64-bit PC) and nothing newer: no AVX, POPCNT or BMI; runs on QEMU's `qemu64` and `Opteron_G1` | cannot be lowered (SSE2 is the floating point unit of the ABI), does not need to be |
 | Linux ARM (32-bit) | ARMv7 (Alpine's armv7 libraries): Cortex-A7/A8/A9 and later; **stops on ARMv6** (Raspberry Pi 1 and Zero) | needs ARMv6 libraries (Alpine's `armhf`): not built |
 | Linux ARM64, RISC-V 64 | ARMv8.0 (Cortex-A53), rv64gc | – |
-| macOS Intel | compiled for `penryn` (SSE4.1); macOS 10.13 or later | – |
+| macOS Intel | compiled for `penryn` (SSE4.1); macOS 10.13 or later | the target *macOS Intel, OS X 10.8+* (C and C++, no SDL3) |
+| macOS Intel, OS X 10.8+ | compiled for `core2` (SSSE3), libc++ too; OS X 10.8 or later | not below 10.8: see below |
 | Windows | x86-64 and ARM64 only: there is no 32-bit Windows target | – |
 | WebAssembly | the sysroot is built with bulk memory, reference types, sign extension, non-trapping float-to-int, multi-value and extended constants (browsers of 2023–2024 and later: Safari needs 17.4 for extended constants); *WebAssembly 3.0* off keeps newer features out of your own code | – |
 
@@ -291,6 +292,21 @@ and hours. Native Mach-O programs run there (the C self-check passes, SDL3 with 
 So a Cosmopolitan build is checked on a real Mac only.
 
 The macOS Intel target's minimum version is macOS 10.13 (High Sierra); it was tested on 10.14 (Mojave). Apple silicon needs macOS 11 (Big Sur) or later.
+
+**OS X 10.8 and later** (target *macOS Intel, OS X 10.8+*, `macos-legacy-x86_64`): C and C++ for Intel Macs back to 10.8 Mountain Lion, without SDL3
+(SDL3 itself needs 10.13). It uses the same C headers, with `x86_64-apple-macosx10.8.0` and the Core 2, and its own libc++
+(`sysroot-macos-legacy-x86_64.tar.xz`, made by `build/make_macos_legacy.sh`): libc++ 20.1.8 built for 10.8, with
+`build/macos-legacy-libcxx.patch` so that it doesn't call what 10.8 lacks (`clock_gettime` came in 10.12, `openat` and friends in 10.10,
+`utimensat` in 10.13). The compiler warns (`-Wunguarded-availability`) when your own code calls something newer than 10.8; wrap such
+calls in `if (__builtin_available(macOS 10.12, *))`, as `tests/mac_c_test.c` does for `clock_gettime`.
+`tests/playground/pg_mac_legacy_test.js` builds the C and C++ self-tests (`tests/mac_c_test.c`, `tests/mac_cxx_test.cpp`) for it and checks
+the programs: minimum version 10.8 (`LC_VERSION_MIN_MACOSX`), `LC_MAIN` and the classic dyld info, only long-standing symbols bound at start,
+no instruction newer than the Core 2; with `DARLING=1` it runs them under Darling (they pass). Darling is a current macOS, and no OS X
+older than 10.14 was available to run them on, so 10.8 to 10.13 are untested.
+
+Why not older: lld writes the `LC_MAIN` entry point, which dyld reads from 10.8 on. 10.6 and 10.7 need `LC_UNIXTHREAD` and a `crt1.o`
+(Apple's Csu), which lld doesn't write; 10.4 and 10.5 also predate the compressed dyld info lld uses. PowerPC Macs (10.0–10.5) are out
+of reach: LLVM has no PowerPC Mach-O writer.
 `build/make_macos_rtlib.sh` adds compiler-rt's `___isPlatformVersionAtLeast` so `@available` and
 `__builtin_available` work on systems older than the one the code assumes.
 

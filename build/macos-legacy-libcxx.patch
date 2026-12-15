@@ -1,0 +1,87 @@
+diff --git a/libcxx/src/chrono.cpp b/libcxx/src/chrono.cpp
+index dbc0f617..a52bc888 100644
+--- a/libcxx/src/chrono.cpp
++++ b/libcxx/src/chrono.cpp
+@@ -41,6 +41,10 @@
+     defined(__NVPTX__) || (defined(_POSIX_TIMERS) && _POSIX_TIMERS > 0)
+ #  define _LIBCPP_HAS_CLOCK_GETTIME
+ #endif
++// macOS before 10.12 has no clock_gettime: use gettimeofday (and mach_absolute_time for steady_clock).
++#if defined(__APPLE__) && (defined(__ENVIRONMENT_MAC_OS_X_VERSION_MIN_REQUIRED__) && __ENVIRONMENT_MAC_OS_X_VERSION_MIN_REQUIRED__ < 101200)
++#  undef _LIBCPP_HAS_CLOCK_GETTIME
++#endif
+ 
+ #if defined(_LIBCPP_WIN32API)
+ #  define WIN32_LEAN_AND_MEAN
+@@ -170,7 +174,19 @@ system_clock::time_point system_clock::from_time_t(time_t t) noexcept { return s
+ 
+ #if _LIBCPP_HAS_MONOTONIC_CLOCK
+ 
+-#  if defined(__APPLE__)
++#  if defined(__APPLE__) && (defined(__ENVIRONMENT_MAC_OS_X_VERSION_MIN_REQUIRED__) && __ENVIRONMENT_MAC_OS_X_VERSION_MIN_REQUIRED__ < 101200)
++
++static steady_clock::time_point __libcpp_steady_clock_now() {
++  static mach_timebase_info_data_t tb = [] {
++    mach_timebase_info_data_t t;
++    mach_timebase_info(&t);
++    return t;
++  }();
++  unsigned long long t = mach_absolute_time();
++  return steady_clock::time_point(nanoseconds(static_cast<long long>(t / tb.denom * tb.numer + t % tb.denom * tb.numer / tb.denom)));
++}
++
++#  elif defined(__APPLE__)
+ 
+ // On Apple platforms, only CLOCK_UPTIME_RAW, CLOCK_MONOTONIC_RAW or
+ // mach_absolute_time are able to time functions in the nanosecond range.
+diff --git a/libcxx/src/filesystem/filesystem_clock.cpp b/libcxx/src/filesystem/filesystem_clock.cpp
+index e1f88707..aba8c9ac 100644
+--- a/libcxx/src/filesystem/filesystem_clock.cpp
++++ b/libcxx/src/filesystem/filesystem_clock.cpp
+@@ -38,6 +38,10 @@
+     (defined(_POSIX_TIMERS) && _POSIX_TIMERS > 0)
+ #  define _LIBCPP_HAS_CLOCK_GETTIME
+ #endif
++// macOS before 10.12 has no clock_gettime: use gettimeofday (and mach_absolute_time for steady_clock).
++#if defined(__APPLE__) && (defined(__ENVIRONMENT_MAC_OS_X_VERSION_MIN_REQUIRED__) && __ENVIRONMENT_MAC_OS_X_VERSION_MIN_REQUIRED__ < 101200)
++#  undef _LIBCPP_HAS_CLOCK_GETTIME
++#endif
+ 
+ _LIBCPP_BEGIN_NAMESPACE_FILESYSTEM
+ 
+diff --git a/libcxx/src/filesystem/operations.cpp b/libcxx/src/filesystem/operations.cpp
+index 23c1c281..b23978a4 100644
+--- a/libcxx/src/filesystem/operations.cpp
++++ b/libcxx/src/filesystem/operations.cpp
+@@ -760,7 +760,7 @@ void __permissions(const path& p, perms prms, perm_options opts, error_code* ec)
+   }
+   const auto real_perms = static_cast<detail::ModeT>(prms & perms::mask);
+ 
+-#if defined(AT_SYMLINK_NOFOLLOW) && defined(AT_FDCWD)
++#if defined(AT_SYMLINK_NOFOLLOW) && defined(AT_FDCWD) && !(defined(__APPLE__) && (defined(__ENVIRONMENT_MAC_OS_X_VERSION_MIN_REQUIRED__) && __ENVIRONMENT_MAC_OS_X_VERSION_MIN_REQUIRED__ < 101000))
+   const int flags = set_sym_perms ? AT_SYMLINK_NOFOLLOW : 0;
+   if (detail::fchmodat(AT_FDCWD, p.c_str(), real_perms, flags) == -1) {
+     return err.report(detail::get_last_error());
+@@ -824,7 +824,7 @@ bool __remove(const path& p, error_code* ec) {
+ //
+ // The second implementation is used on platforms where `openat()` & friends are available,
+ // and it threads file descriptors through recursive calls to avoid such race conditions.
+-#if defined(_LIBCPP_WIN32API) || defined(__MVS__)
++#if defined(_LIBCPP_WIN32API) || defined(__MVS__) || (defined(__APPLE__) && (defined(__ENVIRONMENT_MAC_OS_X_VERSION_MIN_REQUIRED__) && __ENVIRONMENT_MAC_OS_X_VERSION_MIN_REQUIRED__ < 101000))
+ #  define REMOVE_ALL_USE_DIRECTORY_ITERATOR
+ #endif
+ 
+diff --git a/libcxx/src/filesystem/time_utils.h b/libcxx/src/filesystem/time_utils.h
+index 89352e5b..7e32bf06 100644
+--- a/libcxx/src/filesystem/time_utils.h
++++ b/libcxx/src/filesystem/time_utils.h
+@@ -33,7 +33,8 @@
+ #endif
+ 
+ // We can use the presence of UTIME_OMIT to detect platforms that provide utimensat.
+-#if defined(UTIME_OMIT)
++// macOS before 10.13 has no utimensat (UTIME_OMIT is defined all the same): use utimes.
++#if defined(UTIME_OMIT) && !(defined(__APPLE__) && defined(__ENVIRONMENT_MAC_OS_X_VERSION_MIN_REQUIRED__) && __ENVIRONMENT_MAC_OS_X_VERSION_MIN_REQUIRED__ < 101300)
+ #  define _LIBCPP_USE_UTIMENSAT
+ #endif
+ 

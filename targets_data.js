@@ -236,6 +236,13 @@ const ALL_TARGETS = [
 
   macos('x86_64', 'macOS Intel', 'x86_64-apple-macosx10.13.0', 'macOS 10.13 High Sierra or later, Intel (10.13 is the minimum version; tested on 10.14 Mojave)',
         ['-target-cpu', 'penryn', '-mframe-pointer=all']),
+  // OS X 10.8 Mountain Lion and later on Intel, C and C++ only: SDL3 needs 10.13. libc++ is built for 10.8 (build/make_macos_legacy.sh);
+  // 10.8 is as far back as lld's Mach-O files go (LC_MAIN). The C headers are the same as the 10.13 target's.
+  {id: 'macos-legacy-x86_64', label: 'macOS Intel, OS X 10.8+ (no SDL)', triple: 'x86_64-apple-macosx10.8.0', kind: 'hosted', fmt: 'macho', os: 'macos',
+   arch: 'x86_64', sysroots: ['macos-headers', 'macos-legacy-x86_64'], minos: '10.8.0',
+   cc1Extra: ['-target-cpu', 'core2', '-mframe-pointer=all', '-Wunguarded-availability'],  // (warns about calls newer than 10.8)
+   runsOn: 'OS X 10.8 Mountain Lion or later, Intel, including Mojave and later (C and C++; SDL3 needs the macOS Intel target, 10.13 or later)',
+   src: HOSTED_CPP('macOS Intel, OS X 10.8+')},
   macos('arm64', 'macOS Apple silicon', 'arm64-apple-macosx11.0.0', 'macOS 11 Big Sur or later, Apple silicon (11.0 is the minimum version)',
         ['-target-cpu', 'apple-m1', '-target-abi', 'darwinpcs', '-mframe-pointer=non-leaf']),
 
