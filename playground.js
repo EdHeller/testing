@@ -2016,6 +2016,7 @@ function updateTargetNote() {
   const t = currentTarget();
   let note = `${t.triple} — ${t.runsOn}`;
   if (t.kind === 'obj') note += ' (no C library; only object files are produced)';
+  if (t.dosPart) note += '. DOS header: tick "DOS starts program.com by itself" below Build for (then NetBSD needs program.elf); left off, the BSDs start program.com by name and DOS uses APEDOS program.com.';
   $('targetNote').textContent = note;
   $('dosInComLabel').hidden = !t.dosPart;
   updateTargetStatus();
