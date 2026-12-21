@@ -6,7 +6,7 @@
 // Two caches: the app shell (small files, refreshed on every online visit) and the large assets
 // (.xz/.tar.xz toolchain and sysroots, wasm, Monaco; cache-first, kept across shell versions).
 // Bump SHELL_VERSION when the precache list changes; bump ASSET_VERSION only to drop all downloaded toolchains.
-const SHELL_VERSION = 'v13';   // v13: 2.2.1 (Download all, BSD-friendly .com, DOS header option); v12: the old Help pages (classic, demo, asm, 6502, targets) and vendor/lib removed; version.js
+const SHELL_VERSION = 'v14';   // v14: 2.2.2 (Lifetime checks); v13: 2.2.1 (Download all, BSD-friendly .com, DOS header option); v12: the old Help pages (classic, demo, asm, 6502, targets) and vendor/lib removed; version.js
 const ASSET_VERSION = 'v6';   // v6: sysroot-cosmo-x86_64.tar.xz (kcpuids AVX2 fix) replaced under the same name; v5: sysroot-dos-i386.tar.xz (stdlib.h: alloca) replaced under the same name; v4: LLVM 23.1.7, wasi-sdk 35, SDL 3.5
 const SHELL_CACHE = 'wasm-clang-shell-' + SHELL_VERSION;
 const ASSET_CACHE = 'wasm-clang-assets-' + ASSET_VERSION;

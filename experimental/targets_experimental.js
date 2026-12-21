@@ -111,7 +111,7 @@ async function gccCompile(target, input, obj, lang, includes, warn, lint) {
   await tool(`experimental/${cxx ? 'cc1plus' : 'cc1'}-${target.gcc}`, cxx ? 'cc1plus' : 'cc1', '-quiet', '-nostdinc',
              ...target.gccIncludes(cxx).flatMap(d => ['-isystem', d]), ...target.gccFlags, ...(cxx && target.gccCxxFlags || []),
              ...includes.flatMap(d => ['-I', d]), '-fdiagnostics-color=never', '-fmax-errors=19',
-             ...warn.filter(w => /^-W/.test(w)), lint ? '-O0' : '-O2', ...gccUserFlags(), ...(lint ? ['-fsyntax-only'] : []),
+             ...warn.filter(w => /^-W/.test(w) && !/^-Wlifetime-safety/.test(w)), lint ? '-O0' : '-O2', ...gccUserFlags(), ...(lint ? ['-fsyntax-only'] : []),   // (-Wlifetime-safety is clang's; GCC has no such warning)
              input, '-o', lint ? '/dev/null' : s);
   if (!lint) await target.assemble(s, obj);
 }

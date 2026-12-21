@@ -4144,13 +4144,16 @@ function runHint(target, exe) {
 // ---- Warnings, linting and formatting (clang and clang-format, both running in this page) ----------
 
 const STRICTNESS = {errors: [], normal: ['-Wall', '-Wextra'], strict: ['-Wall', '-Wextra', '-Wpedantic', '-Wshadow', '-Wconversion', '-Wformat=2', '-Wnull-dereference', '-Wcast-qual', '-Wold-style-cast', '-Woverloaded-virtual']};
-const warnFlags = () => $('warnings').checked ? ['-Wall', '-Wextra'] : [];
-const liveWarnFlags = () => { const s = $('liveStrict').value; return s === 'normal' ? warnFlags() : STRICTNESS[s] || []; };
+// Lifetime checks: clang's lifetime safety analysis (C++; a no-op for C), on by default, in every build and check while ticked.
+const lifetimeFlags = () => $('lifetime').checked ? ['-Wlifetime-safety'] : [];
+const warnFlags = () => [...($('warnings').checked ? ['-Wall', '-Wextra'] : []), ...lifetimeFlags()];
+const liveWarnFlags = () => { const s = $('liveStrict').value; return s === 'normal' ? warnFlags() : s === 'errors' ? [] : [...(STRICTNESS[s] || []), ...lifetimeFlags()]; };
 const LINT_FLAGS = ['-Wall', '-Wextra', '-Wpedantic', '-Wshadow'];
 try {
   $('fmtStyle').value = localStorage.getItem('playground-fmtstyle') || 'LLVM';
   $('formatOnSave').checked = localStorage.getItem('playground-fmtsave') === '1';
   $('warnings').checked = localStorage.getItem('playground-warnings') !== '0';
+  $('lifetime').checked = localStorage.getItem('playground-lifetime') !== '0';
 } catch (e) {}
 // The editor's own indentation follows the code style, so typing and Format Document agree.
 const STYLE_INDENT = {LLVM: 2, Google: 2, Chromium: 2, Mozilla: 2, WebKit: 4, Microsoft: 4, GNU: 2};
@@ -4172,13 +4175,14 @@ $('fmtStyle').addEventListener('change', () => {
 });
 $('formatOnSave').addEventListener('change', () => { try { localStorage.setItem('playground-fmtsave', $('formatOnSave').checked ? '1' : '0'); } catch (e) {} });
 $('warnings').addEventListener('change', () => { try { localStorage.setItem('playground-warnings', $('warnings').checked ? '1' : '0'); } catch (e) {} scheduleLiveCheck(); });
+$('lifetime').addEventListener('change', () => { try { localStorage.setItem('playground-lifetime', $('lifetime').checked ? '1' : '0'); } catch (e) {} scheduleLiveCheck(); });
 
 async function lint() {
   if ($('lint').disabled) return;
   setBusy(true, 'Checking the code…');
   const result = await request({
     id: 'project', target: 'wasi', files: projectFiles(), exceptions: exceptionsMode(),
-    wasm3: wasm3List(), warn: LINT_FLAGS, lint: true, compilerFlags: $('compileFlags').value,
+    wasm3: wasm3List(), warn: [...LINT_FLAGS, ...lifetimeFlags()], lint: true, compilerFlags: $('compileFlags').value,
   });
   setBusy(false);
   const diag = diagnostics(result.log) || (result.ok ? '' : result.message);

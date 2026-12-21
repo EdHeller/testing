@@ -101,6 +101,8 @@
             <div class="rsec-body">
           <label id="warnLabel" title="Show compiler warnings (-Wall -Wextra) in the Problems panel and as squiggles">
             <input type="checkbox" id="warnings" checked> Warnings (-Wall -Wextra)</label>
+          <label id="lifetimeLabel" title="clang's lifetime safety analysis (-Wlifetime-safety, C++): follows pointers, references and views such as std::string_view through each function and warns when one is used after what it points to is gone (a local that went out of scope, a temporary, a std::vector that push_back may have moved). Used by Run, Build, Check Code and the checks while typing. Clang marks it experimental: it can miss cases and, rarely, warn about correct code.">
+            <input type="checkbox" id="lifetime" checked> Lifetime checks (-Wlifetime-safety)</label>
           <label id="liveLabel" title="A moment after you stop typing, check the code in the background and underline problems in the editor: red for errors, yellow for warnings (Check Code does the same on request, with more warnings).">
             <input type="checkbox" id="liveCheck" checked> Underline problems as you type</label>
           <label class="field col">Checks while typing
