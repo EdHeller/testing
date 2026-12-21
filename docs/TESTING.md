@@ -74,7 +74,7 @@ c-torture tests that fail on **every** target, WebAssembly included, are left ou
 | Cosmopolitan on Windows | self-test: `symlink`, `readlink`, directory count, clean-up | fail | Windows creates symbolic links only for administrators or in Developer Mode; the other three depend on the link |
 | Cosmopolitan on Windows | self-test: `chmod 0600` | fails | Windows has no Unix permission bits |
 | Cosmopolitan on Windows | self-test: `execl("/bin/sh")` | fails | Windows has no `/bin/sh`. `system()` and `popen()` pass, because they use Cosmopolitan's built-in shell |
-| NetBSD | `program.com` of the fat + DOS build started by name | refused | that `.com` keeps the DOS header fields on its first line (NUL bytes, which NetBSD's shell will not read). Use `program.elf`, which that build gives next to it, or `ape-x86_64.elf program.com`. The x86-64 and fat builds rewrite the first line into a shell command with no NUL (`apeShellFirstLine`) and start by name: self-test 186/186 on NetBSD 11.1 and FreeBSD 15.2 |
+| NetBSD | `program.com` of the fat + DOS build with "DOS starts program.com by itself" started by name | refused | that `.com` keeps the DOS header fields on its first line (NUL bytes, which NetBSD's shell will not read). Use `program.elf`, which that build gives next to it, or `ape-x86_64.elf program.com`. The other builds (x86-64, fat, fat + DOS with the option off, the default) rewrite the first line into a shell command with no NUL (`apeShellFirstLine`) and start by name: self-test 186/186 on NetBSD 11.1 and FreeBSD 15.2 |
 
 The reasons for every c-torture failure are in `tests/wasi/c_torture_target_notes.json`. Harness details and what the runs changed are in `tests/wasi/README.md`.
 
@@ -94,6 +94,6 @@ The reasons for every c-torture failure are in `tests/wasi/c_torture_target_note
 
 **Any system with a C compiler.** `node tests/run_c_torture_here.js [--opt 2] [--cc clang]` runs c-torture with that machine's own compiler and exits 1 on a new failure. This tests the compiler, not the page.
 
-**c-torture for a page target.** `node tests/wasi/run_c_torture_targets.js <dir> --target <id> --opt 2 --keep` builds the programs. It runs them itself for Linux, Windows (Wine) and DOS. Cosmopolitan programs it runs on Linux (x86-64 directly, ARM64 under QEMU); for the BSDs copy the kept programs there and run them yourself (by name; the fat + DOS build through `ape-x86_64.elf` on NetBSD).
+**c-torture for a page target.** `node tests/wasi/run_c_torture_targets.js <dir> --target <id> --opt 2 --keep` builds the programs. It runs them itself for Linux, Windows (Wine) and DOS. Cosmopolitan programs it runs on Linux (x86-64 directly, ARM64 under QEMU); for the BSDs copy the kept programs there and run them yourself (by name; a fat + DOS build made with "DOS starts program.com by itself" through `ape-x86_64.elf` on NetBSD).
 
 **Page tests.** `tests/playground/pg_*.js` drive the page in Chromium. The Cosmopolitan DOS ones need `dosbox-x`, `busybox`, `zsh`, `mtools`, `qemu-system-i386` and the FreeDOS 1.3 floppy edition unpacked to `/home/user/kit/fd`.

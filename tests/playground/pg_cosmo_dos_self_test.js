@@ -17,6 +17,7 @@ async function buildIn(site, target, files, extra = ['program.com']) {
     await p.selectOption('#target', target);
     await p.waitForTimeout(1500);   // (a sample or a target can reload the page)
     await p.waitForFunction(() => window.playgroundReady && window.monacoReady, null, {timeout: 60000});
+    await p.check('#dosInCom');   // the option "DOS starts program.com by itself" (off by default)
     if (files === 'sdl') files = {'main.c': await p.evaluate(() => SAMPLES['SDL3 graphics, DOS (C)']['main.c'])};
     await p.evaluate(fs0 => { for (const k of [...vfs.keys()]) { dropModel(k); vfs.delete(k); } for (const [f, c] of Object.entries(fs0)) vfs.set(f, {bytes: new TextEncoder().encode(c), build: /\.c$/.test(f)}); renderFiles(); openFile(Object.keys(fs0)[0]); }, files);
     await p.waitForFunction(() => !document.getElementById('build').disabled, null, {timeout: 60000});
@@ -38,6 +39,7 @@ async function buildIn(site, target, files, extra = ['program.com']) {
   const comBytes = Buffer.from(r.got['program.com']);
   const com = path.join(tmp, 'program.com'); fs.writeFileSync(com, comBytes); fs.chmodSync(com, 0o755);
   check(!!r.got['APEDOS.EXE'], 'APEDOS.EXE is still offered (fallback)');
+  check(!!r.got['program.elf'], 'program.elf is offered (NetBSD\'s shell refuses this .com: its first line holds the DOS fields)');
 
   // 1. the header: the ORIGINAL APE magic MZqFpD=' + newline (byte 9, the second newline, is 0x0f: e_cparhdr = 0x0f0a); the PE header offset stays
   check(comBytes.toString('latin1', 0, 9) === "MZqFpD='\n" && comBytes[9] === 0x0f, 'header starts with the original magic MZqFpD=\' + newline');

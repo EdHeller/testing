@@ -218,7 +218,7 @@ const ALL_TARGETS = [
    runsOn: 'Linux, macOS, Windows and BSD on Intel/AMD, and Linux and macOS on ARM64, from one file (Cosmopolitan libc, joined with apelink)',
    src: HOSTED_CPP('Cosmopolitan fat')},
 
-  // The same, with a 32-bit DOS program from the same C sources next to it (DJGPP's library). The DOS program is carried at the end of program.com and DOS runs
+  // The same, with a 32-bit DOS program from the same C sources next to it (DJGPP's library). The DOS program is carried at the end of program.com and, with the option "DOS starts program.com by itself" (off by default: the BSDs' shells refuse that header), DOS runs
   // program.com by itself (a DOS header and a stub, see docs/DOS_IN_APE.md); APEDOS.EXE (APEDOS program.com) is the fallback. The DOS file runs on HX's DPMI host (HDPMI32) too, which is offered.
   {id: 'cosmo-fat-dos', label: 'Cosmopolitan fat + DOS (x86-64, ARM64, DOS 32-bit)', triple: 'x86_64 + aarch64 (Cosmopolitan) + i586-pc-msdosdjgpp',
    kind: 'hosted', os: 'cosmo', arch: 'fat', parts: ['cosmo-x86_64', 'cosmo-aarch64'], dosPart: 'dos-i386', fmt: 'coff',
@@ -226,7 +226,7 @@ const ALL_TARGETS = [
    sdl: ['sdl3-cosmo-headers', 'sdl3-cosmo-x86_64', 'sdl3-cosmo-aarch64', 'sdl3-libs'], sdlDynamic: true,
    sdlFiles: COSMO_SDL_LIBS.fat,
    extraFiles: [{from: '/sysroots/dos-i386/rt/APEDOS.EXE', name: 'APEDOS.EXE',
-                 kind: 'Fallback: runs the DOS program inside program.com on DOS: APEDOS program.com [arguments] (DOS starts program.com by itself)'},
+                 kind: 'Runs the DOS program inside program.com on DOS: APEDOS program.com [arguments] (not needed with the option "DOS starts program.com by itself")'},
                 {from: '/sysroots/dos-i386/rt/HDPMI32.EXE', name: 'HDPMI32.EXE',
                  kind: 'HX\'s DPMI host (optional: run "HDPMI32 -r" before the DOS program; HX is free to distribute)'}],
    runsOn: 'Linux, macOS, Windows and BSD on Intel/AMD, Linux and macOS on ARM64 (program.com), and 32-bit DOS (program.exe, C only)',

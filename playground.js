@@ -2017,8 +2017,12 @@ function updateTargetNote() {
   let note = `${t.triple} — ${t.runsOn}`;
   if (t.kind === 'obj') note += ' (no C library; only object files are produced)';
   $('targetNote').textContent = note;
+  $('dosInComLabel').hidden = !t.dosPart;
   updateTargetStatus();
 }
+// Cosmopolitan fat + DOS: off by default, so program.com starts by name on the BSDs; on, DOS starts it by itself (and NetBSD needs program.elf).
+try { $('dosInCom').checked = localStorage.getItem('playground-dos-in-com') === '1'; } catch (e) {}
+$('dosInCom').addEventListener('change', () => { try { localStorage.setItem('playground-dos-in-com', $('dosInCom').checked ? '1' : '0'); } catch (e) {} });
 
 // ---- The worker -------------------------------------------------------------------------------
 
@@ -4334,7 +4338,7 @@ function updateLinkScripts() {
   linkScriptChoice = current;
 }
 // What a Run or Build sends along: the options typed in the Linker panel and the chosen script.
-const linkerExtras = () => ({linkFlags: $('linkFlags').value.replace(SDL_FLAG, ' '), linkScript: linkScriptChoice || undefined, compilerFlags: $('compileFlags').value});
+const linkerExtras = () => ({dosInCom: $('dosInCom').checked, linkFlags: $('linkFlags').value.replace(SDL_FLAG, ' '), linkScript: linkScriptChoice || undefined, compilerFlags: $('compileFlags').value});
 function usesSdl() {
   return [...vfs].some(([path, f]) => f.build && SOURCE_EXTS.has(extOf(path)) && /#\s*include\s*[<"]SDL3\//.test(decoder.decode(f.bytes)));
 }

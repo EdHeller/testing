@@ -75,8 +75,9 @@ download the result.
   (`apeShellFirstLine` in `targets_worker.js`), so every shell reads only text. Tested: NetBSD 11.1 and FreeBSD 15.2 (C self-test
   186/186 for x86-64 and fat, by `./name`, through `sh` and `ksh`, found on `PATH`, a path with a space), Linux bash, dash, zsh and
   busybox sh, the APE loader and `--assimilate`. Not tested on a real Mac or on Windows (the fields changed are ones they do not read;
-  Wine and Darling here fail on the original `.com` as well). The fat + DOS build keeps those fields for DOS, so it still gives
-  `program.elf` (`apelink -V elf`: the x86-64 program as a plain ELF file with the BSD notes) for NetBSD.
+  Wine and Darling here fail on the original `.com` as well). The fat + DOS build with the option "DOS starts program.com by itself"
+  keeps those fields for DOS, so then it gives `program.elf` (`apelink -V elf`: the x86-64 program as a plain ELF file with the BSD
+  notes) for NetBSD.
 - **DOS 32-bit, DJGPP style** (`dos-i386`): C programs for 32-bit protected-mode DOS. clang compiles (as for `i386-pc-windows-gnu`),
   `cofffix.js` turns the object into what DJGPP's COFF linker expects, and DJGPP's own GNU ld (binutils 2.30, built to WebAssembly
   as `djld.xz`; `build/make_djgpp_ld.sh` rebuilds it from the vanilla binutils 2.30 source, see docs/DOS_IN_APE.md) links it with DJGPP's libc into a DOS `.exe` (go32 stub + COFF). `CWSDPMI.EXE`, the DPMI host, is offered
@@ -93,7 +94,9 @@ download the result.
   CWSDPMI DPMI host as a stub) is put in front of the program, so the result is one file that needs no `CWSDPMI.EXE`; `build/dos/Makefile` does the same outside
   the page. Sysroot: `build/make_dos_sysroots.sh`. **SDL3** works too (upstream SDL's DOS port: the software renderer draws into a VESA frame buffer, keyboard and
   mouse deliver events; audio and threads are untested). Limits: C only, tested in DOSBox-X (`tests/dos/`, `tests/playground/pg_dos_test.js`), not on real hardware, FreeDOS or Windows.
-- **Cosmopolitan fat + DOS** (`cosmo-fat-dos`): the fat build above, plus a 32-bit DOS `program.exe` made from the same C sources. **DOS runs `program.com` by itself**
+- **Cosmopolitan fat + DOS** (`cosmo-fat-dos`): the fat build above, plus a 32-bit DOS `program.exe` made from the same C sources. By default `program.com` gets the BSD-friendly first line
+  above and DOS runs it with `APEDOS program.com` (or runs `program.exe`). With the option **DOS starts program.com by itself** (Build and run;
+  off by default, shown for this target) **DOS runs `program.com` by itself**
   (`PROGRAM.COM args`, no loader; FreeDOS 1.3 (reports DOS 7.10) and DOSBox-X tested, real MS-DOS 7 not available) **with the original APE magic `MZqFpD='` kept**: DOS loads the module
   with a 16 bit page count (`0x4470 << 5` wraps, as in MS-DOS's EXEC code), so byte 9 (the second newline, now 0x0f) and the free header fields put the module, a 1 KB real-mode stub, into the zero
   padding of the APE header. The stub unpacks the DJGPP program, which is carried at the end of the file (a 48 byte trailer, `CDOSNAT1`, offset, size), into a temporary `.EXE`, runs it with the

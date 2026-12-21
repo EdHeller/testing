@@ -85,6 +85,8 @@
             <input type="checkbox" id="exceptions"> C++ exceptions</label>
           <label id="debugLabel" title="Build the program so that the Pause button and breakpoints (click in the gutter of the editor, F9) can stop it. Programs run a little slower in loops. With breakpoints the program is built without optimization.">
             <input type="checkbox" id="debugging" checked> Pause and breakpoints</label>
+          <label id="dosInComLabel" hidden title="Cosmopolitan fat + DOS: let DOS start program.com by itself. This needs DOS header fields on the .com's first line, and NetBSD's shell will not read that line, so the build then also gives program.elf for NetBSD. Off: program.com starts by name on the BSDs, and DOS runs it with APEDOS program.com (or runs program.exe).">
+            <input type="checkbox" id="dosInCom"> DOS starts program.com by itself</label>
           <label class="field col">libc++ checks
             <select id="hardening" title="What the C++ library checks while the program runs. Debug: an out-of-range std::vector[] or std::array[], front() or back() of an empty container, a null std::unique_ptr dereference and more stop the program with a message saying which. Fast and Extensive check less (a bare trap, no message); None checks nothing, so a mistake is undefined behaviour (it may seem to work or corrupt memory).">
               <option value="debug">Debug (stops with a message)</option>

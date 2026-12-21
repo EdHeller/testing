@@ -21,6 +21,9 @@ const {start, check, summary, path, fs} = require('./pg2_lib.js'), runDos = requ
   const got = r.got;
   check(/Built for/.test(r.status), 'build: ' + r.status.replace(/\s+/g, ' ').slice(-300));
   check(got['program.com'] && got['program.exe'] && got['HDPMI32.EXE'] && got['APEDOS.EXE'], 'program.com, program.exe, APEDOS.EXE and HDPMI32.EXE are offered: ' + Object.keys(got));
+  const line1 = Buffer.from(got['program.com']).subarray(0, Buffer.from(got['program.com']).indexOf(10));
+  check(!line1.includes(0) && !got['program.elf'], 'by default the first line holds no NUL (the BSDs start it by name) and no program.elf is given: ' + JSON.stringify(line1.toString('latin1')));
+  check(await p.evaluate(() => !document.getElementById('dosInComLabel').hidden && !document.getElementById('dosInCom').checked), 'the option "DOS starts program.com by itself" is shown, off');
   const com = path.join(tmp, 'program.com'); fs.writeFileSync(com, Buffer.from(got['program.com'])); fs.chmodSync(com, 0o755);
   const a = cp.spawnSync(com, {encoding: 'utf8'});
   check(a.status === 0 && /one source, 1 arg/.test(a.stdout), 'program.com runs natively: ' + JSON.stringify(a.stdout));
@@ -30,7 +33,7 @@ const {start, check, summary, path, fs} = require('./pg2_lib.js'), runDos = requ
   check(/one source, 2 arg/.test(out), 'program.exe runs in DOSBox-X by itself: ' + JSON.stringify(out));
   out = runDos(tmp, 'PROGRAM.EXE x y', {redir: false, extraConf: 'hdpmi32 -r\n'});
   check(/one source, 3 arg/.test(out), 'program.exe runs on HX\'s DPMI host: ' + JSON.stringify(out));
-  // the DOS program is also at the end of program.com: the trailer, and APEDOS.EXE runs it from there (DOS cannot start the .com itself)
+  // the DOS program is also at the end of program.com: the trailer, and APEDOS.EXE runs it from there (with the option off DOS cannot start the .com itself)
   const comBytes = fs.readFileSync(com), tr = comBytes.subarray(comBytes.length - 48);
   check(tr.toString('latin1', 0, 8) === 'CDOSNAT1' && tr.toString('latin1', 40, 48) === 'CDOSNAT1', 'program.com ends with the DOS trailer');
   const off = Number(tr.readBigUInt64LE(8)), len = Number(tr.readBigUInt64LE(16));

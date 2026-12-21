@@ -794,7 +794,7 @@ async function buildCosmoFat(msg, target) {
   let bytes = null, dosAlone = false;
   // DOS runs the file by itself, with the original APE magic MZqFpD=' kept (apestub.js apeDosHeaderKeepMagic: only data fields of the header change, the
   // stub goes into the zero padding; docs/DOS_IN_APE.md). If anything does not fit, the plain APE file is made (APEDOS.EXE runs it).
-  if (dosExe && typeof apeDosHeaderKeepMagic === 'function') {
+  if (dosExe && msg.dosInCom && typeof apeDosHeaderKeepMagic === 'function') {
     try {
       const plain = await link({x86: `${lib}/ape-x86_64.elf`, arm: `${lib}/ape-aarch64.elf`, m1: `${lib}/ape-m1.c`});
       bytes = plain.buffer;
