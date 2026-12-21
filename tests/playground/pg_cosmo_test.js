@@ -3,7 +3,8 @@
 // statically (there is no Windows here; see pecheck.js). Then a C program with a _Thread_local variable used by two threads,
 // and a function that keeps more values live across library calls than there are free callee-saved registers (ARM64: the
 // libraries keep the thread pointer in x28, so user code must not use x28; x86-64: they read it through __get_tls_<reg>).
-// x86-64 also gives program.elf, the plain ELF form (with the NetBSD and OpenBSD notes) that starts by name where the shell refuses the .com.
+// x86-64: the .com's first line is a whole shell command with no NUL bytes (apeShellFirstLine, for NetBSD's shell), so no program.elf is given;
+// it must still start through dash, bash and the APE loader.
 const {start,check,summary,fs}=require('./pg2_lib.js');const checkPE=require('./pecheck.js');const cp=require('child_process');
 const SRC=`#include <iostream>
 #include <string>
@@ -51,9 +52,10 @@ for(const [target,name] of [['cosmo-x86_64','program.com'],['cosmo-aarch64','pro
   const run=target==='cosmo-x86_64'?cp.spawnSync(f,{encoding:'utf8'}):cp.spawnSync('qemu-aarch64-static',[f],{encoding:'utf8'});
   check(run.status===0&&/cosmopolitan 42/.test(run.stdout)&&/caught boom/.test(run.stdout),target+' runs ('+(target==='cosmo-x86_64'?'natively':'qemu-aarch64')+'): '+JSON.stringify(run.stdout)+run.stderr.slice(0,100));
   if(target==='cosmo-x86_64'){const pe=checkPE(Buffer.from(r.bytes[0]));check(pe.length===0,'Windows PE headers and import table are well formed: '+pe.join('; '));
-    const e=Buffer.from(r.elf[0]||[]);check(e.length>64&&e.readUInt32BE(0)===0x7f454c46&&e.includes('NetBSD\0')&&e.includes('OpenBSD\0'),'program.elf is an ELF file with the NetBSD and OpenBSD notes ('+e.length+' bytes)');
-    const g='/tmp/_cosmo_elf';fs.writeFileSync(g,e);fs.chmodSync(g,0o755);const er=cp.spawnSync(g,{encoding:'utf8'});
-    check(er.status===0&&er.stdout===run.stdout,'program.elf starts by name and prints the same: '+JSON.stringify(er.stdout));}
+    const c=Buffer.from(r.bytes[0]),line=c.subarray(0,c.indexOf(10));check(r.elf.length===0&&c.subarray(0,8).toString()==="MZqFpD='"&&!line.includes(0)&&/^MZqFpD='';eval .*#x$/.test(line.toString()),'the first line holds no NUL and no program.elf is given: '+JSON.stringify(line.toString()));
+    for(const sh of ['dash','bash']){const er=cp.spawnSync(sh,['-c',f],{encoding:'utf8'});check(er.status===0&&er.stdout===run.stdout,sh+' starts it and it prints the same');}
+    const ape='/tmp/_cosmo_ape_loader';fs.writeFileSync(ape,cp.execFileSync('tar',['-xJOf',require('path').join(__dirname,'../../sysroot-cosmo-ape.tar.xz'),'sysroots/cosmo-ape/lib/ape-x86_64.elf'],{maxBuffer:1<<26}));
+    if(fs.existsSync(ape)){fs.chmodSync(ape,0o755);const er=cp.spawnSync(ape,[f],{encoding:'utf8'});check(er.status===0&&er.stdout===run.stdout,'the APE loader starts it');}}
 }
 for(const [target,name] of [['cosmo-x86_64','program.com'],['cosmo-aarch64','program.aarch64.elf']]){
   const r=await p.evaluate(async({target,src,name})=>{

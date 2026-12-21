@@ -65,6 +65,7 @@ const readFile = name => api.memfs.getFileContents(name).slice().buffer;
 let userLinkArgs = [];
 // When set, tool() only records the command (the Linker panel shows what a link would run).
 let dryRun = false;
+let cosmoShellFixed = false;  // apeShellFirstLine() rewrote the x86-64 program.com (then no program.elf is needed)
 const dryLog = [];
 // Splits what was typed into the Linker panel like a shell would: spaces separate arguments, "double" and 'single'
 // quotes (also in the middle of one) group them. "-Wl,a,b" (the compiler driver's way to pass options to the linker)
@@ -407,6 +408,12 @@ async function linkHosted(target, objs, cxx, exe, libs = [], raw = false, dynami
       // -s: apelink adds the symbol table to the program's zip when it has one (the time zone data that strftime and
       // localtime pull in is such a zip), and the WebAssembly apelink cannot read symbol tables (build/apelink-wasm/shim.c).
       await tool('apelink', 'apelink', '-V', '-1', '-s', '-l', `${ape}/ape-x86_64.elf`, '-o', exe, dbg);
+      cosmoShellFixed = false;
+      if (!dryRun) {
+        const com = new Uint8Array(readFile(exe));
+        cosmoShellFixed = apeShellFirstLine(com);
+        if (cosmoShellFixed) api.memfs.addFile(exe, com);
+      }
     }
   } else if (target.os === 'dos') {
     // DJGPP's linker (GNU ld, as WebAssembly), with its own linker script and libraries: the result is a DOS .exe (go32 stub + COFF).
@@ -626,13 +633,36 @@ async function loadWasiEh() {
   wasiEhLoaded = true;
 }
 
-// The x86-64 program as a plain ELF file with the OpenBSD and NetBSD notes (apelink -V elf: one input, Unix systems only).
-// The .com starts with a shell script whose first line holds NUL bytes (the DOS and PE headers), and NetBSD's /bin/sh
-// refuses those, so there the .com only starts through the APE loader. This file starts by name on Linux, FreeBSD and
-// NetBSD (tested; it has the OpenBSD note too, untested there). Not on Windows or macOS: use program.com there.
+// NetBSD's /bin/sh (and its ksh) will not read a line that holds a NUL byte ("nul ('\\0') in shell input"), and a .com from
+// apelink has NULs on its first line: bytes 8-0x3b are DOS header fields inside the opening MZqFpD='...' string, and the line goes on
+// through e_lfanew. Every shell reads and runs one line at a time, so this rewrites bytes 8-0x3b (data fields that only DOS reads;
+// Windows reads e_magic and e_lfanew, the APE loader and binfmt the first 8 bytes) into a whole command: close the string, take the
+// .com's own shell script (the text from `o=$(command -v "$0")` to `exit 127`) out of the file and run it with eval, and end with #
+// so the 'x' of e_lfanew is a comment. That script always ends in exec or exit, so no shell reaches the binary lines. $0 and "$@"
+// are the shell's own, as before; command -v finds the file when NetBSD's sh gives only the name it found on PATH.
+// Line numbers, not byte offsets, keep it inside the 52 bytes with the path quoted (paths with spaces work).
+// Tested on NetBSD 11.1 (sh and ksh, ./name, on PATH, a path with a space), FreeBSD 15.2, Linux bash/dash/zsh/busybox sh,
+// the APE loader and --assimilate. Returns false (file unchanged) when the header is not the expected one, or the command does not fit.
+function apeShellFirstLine(bytes) {
+  const b = bytes, enc = new TextEncoder();
+  const find = (s, from = 0) => { const n = enc.encode(s); outer: for (let i = from; i + n.length <= b.length && i < 65536; i++) { for (let j = 0; j < n.length; j++) if (b[i + j] !== n[j]) continue outer; return i; } return -1; };
+  if (String.fromCharCode(...b.subarray(0, 8)) !== "MZqFpD='" || b[0x3c] !== 0x78 || b[0x3d] !== 0x0a) return false;
+  const start = find('o=$(command -v "$0")'), end = start < 0 ? -1 : find('\nexit 127\n', start);
+  if (start < 0 || end < 0 || b[start - 1] !== 0x0a) return false;
+  const newlines = (from, to) => { let n = 0; for (let i = from; i < to; i++) if (b[i] === 0x0a) n++; return n; };
+  const first = newlines(0x3c, start) + 1, count = newlines(start, end + 10);
+  const cmd = `';eval "$(tail -n+${first} "$(command -v "$0")"|sed ${count}q)"`;
+  if (cmd.length > 51) return false;
+  b.set(enc.encode(cmd.padEnd(51, ' ') + '#'), 8);
+  return true;
+}
+
+// The x86-64 program as a plain ELF file with the OpenBSD and NetBSD notes (apelink -V elf: one input, Unix systems only), for a .com
+// whose first line could not be rewritten (apeShellFirstLine: the fat build with DOS inside needs the DOS header fields).
+// It starts by name on Linux, FreeBSD and NetBSD (tested; it has the OpenBSD note too, untested there). Not on Windows or macOS.
 async function cosmoUnixElf(files) {
   await tool('apelink', 'apelink', '-V', 'elf', '-s', '-o', 'program.elf', 'program.com.dbg');
-  files.push({name: 'program.elf', kind: 'x86-64 ELF for Linux and the BSDs (starts by name on NetBSD, whose shell refuses program.com)', bytes: readFile('program.elf')});
+  files.push({name: 'program.elf', kind: 'x86-64 ELF for Linux and the BSDs (starts by name on NetBSD, whose shell refuses this program.com)', bytes: readFile('program.elf')});
 }
 
 // Builds a project for both Cosmopolitan architectures and joins them into one fat
@@ -773,9 +803,10 @@ async function buildCosmoFat(msg, target) {
     } catch (e) { log += `\n(DOS cannot start program.com by itself, use APEDOS.EXE: ${e.message})\n`; }
   }
   if (!bytes) bytes = (await link({x86: `${lib}/ape-x86_64.elf`, arm: `${lib}/ape-aarch64.elf`, m1: `${lib}/ape-m1.c`})).buffer;
+  const shellFixed = !dosAlone && apeShellFirstLine(new Uint8Array(bytes));   // in place; DOS needs its header fields
   files.push({name: 'program.com', kind: dosAlone ? 'Cosmopolitan fat executable (x86-64, ARM64 and DOS: DOS runs it by itself, with the 32-bit DOS program at its end)' : dosExe ? 'Cosmopolitan fat executable (x86-64 and ARM64, with the DOS program at its end: run it on DOS with APEDOS.EXE)' : 'Cosmopolitan fat executable (x86-64 and ARM64)', bytes, primary: true});
   files.push(...dosFiles);
-  await cosmoUnixElf(files);
+  if (!shellFixed) await cosmoUnixElf(files);
   for (const f of target.extraFiles || []) files.push({name: f.name, kind: f.kind, bytes: readFile(f.from.replace(/^\//, ''))});
   addSdlLibraries(files);
   linkerOutputs(files);
@@ -1129,7 +1160,7 @@ async function buildProject(msg) {
     exeBytes = (await withMacPayload(new Uint8Array(exeBytes), sources, includeDirs, anyCxx)).buffer;
   }
   files.push({name: exe, kind: `${target.label} executable`, bytes: exeBytes, primary: true});
-  if (target.os === 'cosmo' && target.arch === 'x86_64') await cosmoUnixElf(files);
+  if (target.os === 'cosmo' && target.arch === 'x86_64' && !cosmoShellFixed) await cosmoUnixElf(files);
   for (const f of target.extraFiles || []) files.push({name: f.name, kind: f.kind, bytes: readFile(f.from.replace(/^\//, ''))});
   addSdlLibraries(files);
   linkerOutputs(files);

@@ -3160,7 +3160,7 @@ async function build() {
   setBusy(true, `Building for ${target.label}…`);
   showTab('build');
   if (phoneLayout() && !$('filesPanel').classList.contains('hidden')) toggleSidebar();   // a phone: close the drawer so the build output is visible
-  $('files').hidden = true;
+  $('files').hidden = true; $('filesAll').textContent = '';
   $('chmodHint').textContent = '';
   $('buildStatus').className = 'note';
   $('buildStatus').textContent = `Building for ${target.label}… (the first build for a system downloads its libraries)`;
@@ -3170,7 +3170,7 @@ async function build() {
   });
   if (!result.ok) {
     setBusy(false, `Build for ${target.label} failed.`);
-    $('files').hidden = true;
+    $('files').hidden = true; $('filesAll').textContent = '';
     const text = diagnostics(result.log) || result.message;
     $('buildStatus').textContent = `Build failed:\n${text}`;
     $('buildStatus').className = 'error';
@@ -3183,6 +3183,46 @@ async function build() {
   showBuildResult(result, target);
 }
 
+// A .zip of files, stored without compression (programs barely compress, and nothing has to load), each with Unix permissions:
+// programs get rwxr-xr-x, so they stay runnable when unzipped on Linux, macOS and the BSDs.
+const CRC_TABLE = (() => { const t = new Uint32Array(256); for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return t; })();
+function crc32(bytes) { let c = 0xffffffff; for (let i = 0; i < bytes.length; i++) c = CRC_TABLE[(c ^ bytes[i]) & 0xff] ^ (c >>> 8); return (c ^ 0xffffffff) >>> 0; }
+function makeZip(files) {   // files: [{name, bytes: Uint8Array, exec}]
+  const parts = [], central = [], now = new Date();
+  const dosTime = (now.getHours() << 11) | (now.getMinutes() << 5) | (now.getSeconds() >> 1);
+  const dosDate = ((now.getFullYear() - 1980) << 9) | ((now.getMonth() + 1) << 5) | now.getDate();
+  let offset = 0;
+  for (const f of files) {
+    const name = new TextEncoder().encode(f.name), crc = crc32(f.bytes), size = f.bytes.length;
+    const local = new DataView(new ArrayBuffer(30));
+    local.setUint32(0, 0x04034b50, true); local.setUint16(4, 10, true); local.setUint16(6, 0x0800, true);   // version 1.0, UTF-8 names
+    local.setUint16(10, dosTime, true); local.setUint16(12, dosDate, true);
+    local.setUint32(14, crc, true); local.setUint32(18, size, true); local.setUint32(22, size, true); local.setUint16(26, name.length, true);
+    const cd = new DataView(new ArrayBuffer(46));
+    cd.setUint32(0, 0x02014b50, true); cd.setUint16(4, 0x031e, true); cd.setUint16(6, 10, true); cd.setUint16(8, 0x0800, true);   // made by Unix
+    cd.setUint16(12, dosTime, true); cd.setUint16(14, dosDate, true);
+    cd.setUint32(16, crc, true); cd.setUint32(20, size, true); cd.setUint32(24, size, true); cd.setUint16(28, name.length, true);
+    cd.setUint32(38, ((f.exec ? 0o100755 : 0o100644) << 16) >>> 0, true); cd.setUint32(42, offset, true);
+    parts.push(local, name, f.bytes); central.push(cd, name);
+    offset += 30 + name.length + size;
+  }
+  const cdSize = central.reduce((n, p) => n + p.byteLength, 0);
+  const end = new DataView(new ArrayBuffer(22));
+  end.setUint32(0, 0x06054b50, true); end.setUint16(8, files.length, true); end.setUint16(10, files.length, true);
+  end.setUint32(12, cdSize, true); end.setUint32(16, offset, true);
+  return new Blob([...parts, ...central, end], {type: 'application/zip'});
+}
+// A "Download all" link: the files as one .zip named <zipName>.
+function downloadAllLink(files, zipName) {
+  const link = document.createElement('a');
+  link.className = 'download downloadAll';
+  link.textContent = `Download all (${files.length} files, .zip)`;
+  link.download = zipName;
+  link.href = URL.createObjectURL(makeZip(files.map(f => ({name: f.name, bytes: new Uint8Array(f.bytes),
+    exec: !!f.primary || /\.(com|elf|exe|sh|command)$|^[^.]+$/i.test(f.name)}))));
+  return link;
+}
+
 // Fills the Build panel with the files of a successful build (the Build button, and make when the Makefile compiles).
 function showBuildResult(result, target) {
   $('buildStatus').className = 'ok';
@@ -3190,6 +3230,9 @@ function showBuildResult(result, target) {
   $('buildStatus').textContent = `Built for ${target.label}: ${result.files.length} file${result.files.length === 1 ? '' : 's'}. Download them below.`;
   const tbody = $('filesBody');
   tbody.textContent = '';
+  const primary = result.files.find(f => f.primary) || result.files[result.files.length - 1];
+  $('filesAll').textContent = '';
+  if (result.files.length > 1) $('filesAll').append(downloadAllLink(result.files, `${primary.name.replace(/\.[^.]*$/, '') || 'program'}-${target.id}.zip`));
   for (const file of result.files) {
     const bytes = new Uint8Array(file.bytes);
     const row = tbody.insertRow();
@@ -3393,6 +3436,7 @@ async function runMake() {
     link.href = URL.createObjectURL(new Blob([f.bytes], {type: 'application/octet-stream'}));
     $('makeFiles').append(link);
   }
+  if (makeProducts.length > 1) $('makeFiles').append(downloadAllLink(makeProducts, 'make-output.zip'));
   setStatus(status === 0 ? 'make finished.' : 'make failed.');
 }
 $('makeRun').addEventListener('click', runMake);

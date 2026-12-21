@@ -69,9 +69,14 @@ download the result.
   One branch of `kcpuids.o` is also patched: Cosmopolitan left the AVX2 flag set when CPUID leaf 1 reports no AVX, which a
   virtual machine can do (macOS 10.14 in a VM on a Core Ultra 9 275HX did), and `strstr()` then died with an illegal instruction. With the fix, the fat C self-test passes there (186 checks,
   sockets included).
-  x86-64 and fat builds also give `program.elf`: the same x86-64 program as a plain ELF file with the BSD notes (`apelink -V elf`). It starts
-  by name on Linux, FreeBSD and NetBSD (tested), where NetBSD's shell refuses the `.com` (its first line holds NUL bytes). It carries the
-  OpenBSD note too, but was not run on OpenBSD.
+  **The `.com` starts by name on the BSDs too.** apelink's `.com` has NUL bytes on its first line (DOS header fields inside the
+  opening `MZqFpD='` string), and NetBSD's `/bin/sh` and ksh refuse a line with a NUL. The build rewrites those 52 bytes, which only
+  DOS reads, into one shell command that takes the `.com`'s own script out of the file and runs it with `eval`
+  (`apeShellFirstLine` in `targets_worker.js`), so every shell reads only text. Tested: NetBSD 11.1 and FreeBSD 15.2 (C self-test
+  186/186 for x86-64 and fat, by `./name`, through `sh` and `ksh`, found on `PATH`, a path with a space), Linux bash, dash, zsh and
+  busybox sh, the APE loader and `--assimilate`. Not tested on a real Mac or on Windows (the fields changed are ones they do not read;
+  Wine and Darling here fail on the original `.com` as well). The fat + DOS build keeps those fields for DOS, so it still gives
+  `program.elf` (`apelink -V elf`: the x86-64 program as a plain ELF file with the BSD notes) for NetBSD.
 - **DOS 32-bit, DJGPP style** (`dos-i386`): C programs for 32-bit protected-mode DOS. clang compiles (as for `i386-pc-windows-gnu`),
   `cofffix.js` turns the object into what DJGPP's COFF linker expects, and DJGPP's own GNU ld (binutils 2.30, built to WebAssembly
   as `djld.xz`; `build/make_djgpp_ld.sh` rebuilds it from the vanilla binutils 2.30 source, see docs/DOS_IN_APE.md) links it with DJGPP's libc into a DOS `.exe` (go32 stub + COFF). `CWSDPMI.EXE`, the DPMI host, is offered
