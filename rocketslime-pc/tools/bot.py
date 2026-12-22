@@ -149,7 +149,7 @@ def find_path(sc, goal, cell=4, radius=6.0, extra_block=(), limit=150000, goal_l
 
 def walk(sc, goal, radius=6.0, timeout=2400, until=None, cell=4, layer=None):
     """Policy: walk to `goal` (x, y) with the arrow keys, planning round the walls; re-plans when Rocket stops moving. Ends when there (or `until()` is true, or the scene is over)."""
-    t, path, extra, last, still = 0, None, set(), pos(sc), 0
+    t, path, extra, last, still, axis_left, axis_n = 0, None, set(), pos(sc), 0, 0, 0
     while t < timeout and not sc.done:
         if until is not None and until():
             return True
@@ -175,6 +175,13 @@ def walk(sc, goal, radius=6.0, timeout=2400, until=None, cell=4, layer=None):
         moved = math.hypot(x - last[0], y - last[1])
         last = (x, y)
         still = still + 1 if moved < 0.2 else 0
+        horiz, vert = held & {LEFT, RIGHT}, held & {UP, DOWN}
+        if still == 10 and horiz and vert:
+            axis_left, axis_n = 16, axis_n + 1                    # the real game cancels a diagonal step that meets a wall corner: press one axis only for a while (x, y, x ...)
+        if axis_left > 0:
+            axis_left -= 1
+            held = horiz if axis_n % 2 else vert
+            still = max(still, 10) if axis_left else 0
         t += 1
         yield held
     return False

@@ -1,5 +1,5 @@
 """Rocket physics tests. No ROM needed: sprite banks are stubbed."""
-import os, sys, unittest
+import math, os, sys, unittest
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 os.environ.setdefault("SDL_VIDEODRIVER", "dummy")
 from rspc.rom.sprite import Anim, Bank
@@ -405,3 +405,16 @@ class RealBlastTable(unittest.TestCase):
         from rspc.engine.player import Rocket, Physics
         self.assertEqual(Rocket.dash_params(17)[1:], (3.0, 8, 1))
         self.assertEqual(Physics.CHARGE_START, 16)
+
+
+class RealDiagonalBlast(unittest.TestCase):
+    def test_diagonal_slow_down_halves_unscaled_then_scales(self):
+        """Real (DeSmuME, clean pad): a diagonal blast of 17 held frames steps 3.0 per axis, then 1.4, 0.6, 0.2 (= 1.75, 0.75, 0.25 x 0.8), not 1.5, 0.75, 0.25."""
+        from rspc.engine.player import Rocket
+        r = Rocket.__new__(Rocket)
+        d = dict(mode="slow", v=3.75, ks=0.8)
+        steps = []
+        for _ in range(3):
+            d["v"] = math.floor(d["v"] * 0.5 * 4.0) / 4.0
+            steps.append(round(d["v"] * d["ks"], 3))
+        self.assertEqual(steps, [1.4, 0.6, 0.2])

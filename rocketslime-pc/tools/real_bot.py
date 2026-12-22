@@ -29,9 +29,17 @@ KEYMAP = {pygame.K_z: "KEY_A", pygame.K_x: "KEY_B", pygame.K_RETURN: "KEY_START"
 class Real:
     def __init__(self, rom, state=None):
         self.emu = DeSmuME(); self.emu.open(rom)
-        if state:
-            self.emu.savestate.load_file(state)
         self.f = 0
+        self.down = {}
+        if state:
+            self.load(state)
+        for k in KEYMAP.values():
+            self._key(k, False)
+
+    def load(self, state):
+        """Load a save state and clear the pad: a state keeps the keys that were held when it was saved (stale bits made blasts drift sideways in early measurements)."""
+        self.emu.savestate.load_file(state)
+        self.emu.input.keypad_update(0)
         self.down = {}
         for k in KEYMAP.values():
             self._key(k, False)
@@ -225,17 +233,19 @@ def wait_for_control(run, near, still=40, limit=12000):
 
 
 def phase_garden_free(run):
-    """After the leaf challenge's cards and the garden scene: walk out of the garden by the south exit (the port bot's path search over the garden's terrain)."""
+    """After the leaf challenge's cards and the garden scene: walk out of the garden by the south exit (the port bot's path search over the garden's terrain, on the real position). The walk ends
+    when Rocket enters the exit zone (x 224..352, y 368..416: the game starts the town scene there), then A through the scene."""
     view = run.view("garden_free")
     if not wait_for_control(run, view.sc.REF_POS):
         run.say("never regained control in the garden; pos", run.real.pos())
         return False
     run.say("control in the garden at", run.real.pos())
-    before = run.real.pos()
-    ok = drive(run.real, view, B.walk(view, (289.0, 392.0), radius=3.0, timeout=2400), 2400)
-    run.say("walk ended at", run.real.pos(), "from", before)
-    mash(run.real, 120)
-    return ok
+    x0, x1, y0, y1 = view.sc.ZONE_TOWN
+    inside = lambda: x0 <= run.real.pos()[0] < x1 and y0 <= run.real.pos()[1] < y1
+    ok = drive(run.real, view, B.walk(view, (289.0, 392.0), radius=3.0, timeout=2400, until=inside), 2400, done=inside)
+    run.say("walk ended at", run.real.pos(), "in the exit zone:", inside())
+    mash(run.real, 300)
+    return inside()
 
 
 PHASES = [("boot", phase_boot), ("leaf", phase_leaf), ("garden_free", phase_garden_free)]

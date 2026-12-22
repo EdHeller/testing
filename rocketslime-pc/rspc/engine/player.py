@@ -349,7 +349,7 @@ class Rocket:
             v += d["speed"] * d["ks"]
             d["left"] -= 1
             if d["left"] <= 0:
-                d["mode"], d["v"] = "slow", d["speed"] * d["ks"]
+                d["mode"], d["v"] = "slow", d["speed"]
                 d["fly_end"] = self.timer                  # the last fly step: when it is blocked the dash still bounces (measured)
         elif mode == "slow":
             d["v"] = math.floor(d["v"] * 0.5 * 4.0) / 4.0       # the speed halves and drops to a multiple of 1/4 px (measured: 3.75, 1.75, 0.75, 0.25)
@@ -363,11 +363,13 @@ class Rocket:
             if d["pause"] <= 0:
                 d["mode"] = "fly" if d["left"] > 0 else "slow"
                 if d["mode"] == "slow":
-                    d["v"] = d["speed"] * d["ks"]
+                    d["v"] = d["speed"]
             self.state = "bounce" if d["pause"] > 0 else "launch"
             self.vx = self.vy = 0.0
             self._dash_anim()
             return
+        if mode == "slow":
+            v *= d["ks"]                                  # the speed halves unscaled (3.75, 1.75, 0.75, 0.25) and the diagonal factor 0.8 is applied to each step (real: 1.4, 0.6, 0.2)
         self.vx, self.vy = d["dx"] * v, d["dy"] * v
         self._dash_anim()
 
@@ -547,7 +549,10 @@ class Rocket:
         Rocket.carry_dir = self.dir
         self._solid = solid
         near = False
+        px0, py0 = self.x, self.y
         hx, hy = self._move(solid)
+        if (hx or hy) and self.state == "launch" and self.dash and self.dash["dx"] and self.dash["dy"] and self.dash["mode"] in ("fly", "burst"):
+            self.x, self.y = px0, py0                       # a diagonal step that meets a wall is cancelled whole (real: no sliding along the wall before the bounce)
         d = self.dash
         if (solid and self.state == "launch" and d and d["mode"] == "burst" and not (hx or hy) and (self.vx or self.vy) and not (d["dx"] and d["dy"])
                 and self._free_run(d["dx"], d["dy"], solid, self.BOUNCE_NEAR) < self.BOUNCE_NEAR):
