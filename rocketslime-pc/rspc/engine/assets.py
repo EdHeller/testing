@@ -117,6 +117,10 @@ class Collision:
             return True
         return self.plane[int(y) // self.cell_h * self.w + int(x) // 8] in self.SOLID
 
+    def probe(self, x, y):
+        """One terrain probe on the ground layer (what the game's actor move calls for each edge probe)."""
+        return self.blocked(x, y, 0, False)
+
     def blocked(self, x, y, layer=0, airborne=False):
         """The actor mover's tile test (ARM9 0x02032704..0x02033b30, one probe per corner): bit 3 blocks; the low three bits are the tile's height level h and, for h < 3, a tile above the actor's
         terrain layer blocks (h > layer on the ground, h > layer + 1 while the actor is 8 px or more in the air); h >= 3 is never compared."""

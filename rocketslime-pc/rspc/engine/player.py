@@ -13,6 +13,8 @@ from rspc.rom.sprite import Animator
 from rspc.engine import stretch as st
 from rspc.engine import actor_move
 
+DASH_THROUGH_MOVE = False           # dashes use rspc.engine.actor_move too (tools/blast_lockstep.py measures it against the real game)
+
 FPS = 60.0
 
 # 8 facing directions in the order the sprite banks use: 0=up, then clockwise.
@@ -218,6 +220,20 @@ class Rocket:
                             self.x = nx0
                             return False, False
         probe = getattr(getattr(solid, "__self__", None), "probe", None) if solid else None
+        if probe is not None and self.state in ("launch", "bounce") and self.dash is not None and self.vx is not None and (self.vx or self.vy) and DASH_THROUGH_MOVE:
+            # a dash is the same actor move with a bigger step (the game's routine takes any speed; verified against the lifted routine at 3 / 3.75 / 6 px)
+            x0, y0 = self.x, self.y
+            self.x, self.y = actor_move.move_by(x0, y0, self.vx, self.vy, probe, Physics.DASH_BOX)
+            hx = bool(self.vx) and abs(self.x - x0) < abs(self.vx) - 1e-6
+            hy = bool(self.vy) and abs(self.y - y0) < abs(self.vy) - 1e-6
+            if self.vx and self.vy and (self.x, self.y) == (x0, y0):          # a diagonal step cancelled whole: which edge met the wall
+                l, r, t, b = Physics.DASH_BOX
+                nx, ny = x0 + self.vx, y0 + self.vy
+                hx = any(probe(nx + (r if self.vx > 0 else l), ny + c) for c in (t, b))
+                hy = any(probe(nx + a, ny + (b if self.vy > 0 else t)) for a in (l, r))
+                if not (hx or hy):
+                    hx = hy = True
+            return hx, hy
         if probe is not None and self.state == "walk":
             # walking: the game's own actor move (rspc/engine/actor_move.py: leading-edge probes, corner slip, diagonals cancelled whole)
             self.x, self.y = actor_move.move_by(self.x, self.y, self.vx, self.vy, probe, getattr(solid.__self__, "WALK_BOX", actor_move.BOX))
@@ -318,6 +334,9 @@ class Rocket:
         diag = bool(dx and dy)
         pwr = math.floor(self.pwr / 256.0) * 256.0         # the stored power runs in steps of 128 but a blast uses it in whole 256s (measured: charge 27 and 26 blast alike)
         solid = getattr(self, "_solid", None)
+        if solid and not diag and self._free_run(dx, dy, solid, 0.25) < 0.25:
+            self.state = "idle"                              # blasting straight into a wall that is already touched: the real game does not move at all (blast_lockstep.py)
+            return
         if solid and not diag:
             # the burst's first step (power / 2) is cut to half the free run: the whole burst (v + v/2 + ...) must fit before the wall (real: 11 px of 22.5 left, 10 of 20.5)
             run = math.floor(self._free_run(dx, dy, solid, 8192.0 / 256) / 2.0)
