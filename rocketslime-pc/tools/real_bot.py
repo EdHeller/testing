@@ -620,14 +620,23 @@ def phase_day2_trip(run):
 def phase_trip2(run):
     """The second forest trip: rooms 1-3 are open already (port policies walk_to(700,8), (650,800), (948,0)); the real game's first room-1 box scene etc. do not repeat."""
     r = run.real
-    for name, goal, rad, push, want in (("room1", (699.5, 20.0), 6.0, pygame.K_UP, (144, 32)), ("room2", (650.0, 800.0), 8.0, pygame.K_UP, (80, 136)), ("room3", (948.0, 8.0), 8.0, pygame.K_UP, None)):
+    for name, goal, rad, push, want in (("room1", (699.5, 20.0), 6.0, pygame.K_UP, (144, 32)), ("room2", (650.0, 800.0), 8.0, pygame.K_UP, (80, 136)), ("room3", (948.0, 8.0), 8.0, pygame.K_UP, (136, 86))):
+        for _ in range(150):                                # no pad probes here: on arrival he stands on the exit back (a DOWN probe walks out again)
+            r.frame(())
         sig = mapsig(r)
         if want is not None and sig != want:
             continue
-        story_control(run, "trip2 " + name + " start", limit=3000, skip=0, every=240)
         run.layer, run.layer_sig = None, None
         for k in range(5):
-            ok = advance(run, goal, radius=rad, timeout=3000, label="trip2 " + name, seg=100, until=lambda: mapsig(r) != sig, avoid=(0x33, 0x34) if name == "room3" else ())
+            ok = False
+            for _ in range(80):                             # short walks: a single long walk_real got stuck behind a cut scene it could not see
+                if walk_real(run, goal, radius=rad, timeout=100, seg=100, avoid=(0x33, 0x34) if name == "room3" else ()):
+                    ok = True
+                    break
+                if mapsig(r) != sig:
+                    break
+                if not has_control(r):
+                    story_control(run, "trip2 %s story" % name, limit=16000, skip=200)
             run.say("trip2", name, "try", k, "ok" if ok else "no", r.pos(), mapsig(r), "frame", r.f)
             if mapsig(r) != sig:
                 break
@@ -717,6 +726,89 @@ def phase_back(run):
         run.checkpoint("back_" + name)
     story_control(run, "back home", limit=9000, skip=0, every=240)
     run.say("back: end", r.pos(), mapsig(r))
+    return True
+
+
+def phase_day3(run):
+    """Day 3 (port: day3_house, day3_town walk_to(820,436)): he is on the ground floor already; out of the door (exit tile x 112..136, y 432..440), then east through the town toward the bridge."""
+    r = run.real
+    story_control(run, "day3 start", limit=4000, skip=0, every=240)
+    sig0 = mapsig(r)
+    if r.pos()[1] < 260.0:                                  # upstairs (the stair column x 207..215 leads down to the ground floor)
+        run.layer, run.layer_sig = 1, sig0
+        walk_real(run, (211.0, 150.0), radius=4.0, timeout=3000, seg=100)
+        for _ in range(500):
+            if r.pos()[1] > 360.0:
+                break
+            r.frame({pygame.K_DOWN})
+    run.layer, run.layer_sig = 0, sig0
+    walk_real(run, (124.0, 436.0), radius=4.0, timeout=3000, seg=100)
+    for _ in range(120):
+        if mapsig(r) != sig0:
+            break
+        r.frame({pygame.K_DOWN})
+    run.say("day3: out of the house", r.pos(), mapsig(r), "frame", r.f)
+    story_control(run, "day3 town", limit=6000, skip=0, every=240)
+    run.checkpoint("day3_town")
+    town = mapsig(r)
+    for step in range(10):
+        ok = walk_real(run, (820.0, 436.0), radius=10.0, timeout=3000, seg=100, until=lambda: mapsig(r) != town)
+        run.say("day3 walk", step, "ok" if ok else "no", r.pos(), mapsig(r), "frame", r.f)
+        if mapsig(r) != town or ok:
+            break
+        story_control(run, "day3 story %d" % step, limit=16000, skip=200, every=240)
+    run.checkpoint("day3_east")
+    return True
+
+
+def island_map_to_forest(run, label):
+    """On the island map: cursor LEFT to the stop, RIGHT onto the Forewood icon, A; story_control until the forest answers the pad."""
+    r = run.real
+    for _ in range(120):
+        r.frame(())
+    for _ in range(150):
+        r.frame({pygame.K_LEFT})
+    for _ in range(55):
+        r.frame({pygame.K_RIGHT})
+    for _ in range(10):
+        r.frame(())
+    for _ in range(4):
+        r.frame({pygame.K_z})
+    story_control(run, label, limit=3000, skip=200, every=240)
+    run.say(label, "pos", r.pos(), "map", mapsig(r), "frame", r.f)
+    run.checkpoint(label.replace(" ", "_"))
+
+
+def phase_trip3(run):
+    """Third forest trip (day 3, 13 slimes to go): the island map, then the forest; walk on to the rooms' exits as on trip 2 and log what is new."""
+    r = run.real
+    island_map_to_forest(run, "trip3 map")
+    for _ in range(4):                                      # rooms 1..3 to the top-right exit
+        if mapsig(r) == (64, 48):
+            break
+        phase_trip2(run)
+    for _ in range(150):
+        r.frame(())
+    run.say("trip3 room4", r.pos(), mapsig(r), "frame", r.f)
+    run.checkpoint("trip3_room4")
+    sig = mapsig(r)
+    run.layer, run.layer_sig = None, None
+    for k in range(6):                                      # room 4's east edge (plane-1 cells at x >= 496, y 256..350)
+        for _ in range(40):
+            if walk_real(run, (490.0, 300.0), radius=6.0, timeout=100, seg=100) or mapsig(r) != sig:
+                break
+            if not has_control(r):
+                story_control(run, "trip3 r4 story", limit=16000, skip=200)
+        for _ in range(90):
+            if mapsig(r) != sig:
+                break
+            r.frame({pygame.K_RIGHT})
+        if mapsig(r) != sig:
+            break
+    run.say("trip3 room4 exit ->", mapsig(r), r.pos(), "frame", r.f)
+    story_control(run, "trip3 room5", limit=9000, skip=0, every=240)
+    run.say("trip3 room5", r.pos(), mapsig(r), "frame", r.f)
+    run.checkpoint("trip3_room5")
     return True
 
 
@@ -928,7 +1020,7 @@ def phase_story_chain(run):
     return True
 
 
-PHASES = [("boot", phase_boot), ("leaf", phase_leaf), ("garden_free", phase_garden_free), ("garden_town", phase_garden_town), ("town_to_forest", phase_town_to_forest), ("forest_play", phase_forest_play), ("forest_puzzles1", phase_forest_puzzles1), ("forest_puzzles2", phase_forest_puzzles2), ("forest_puzzles3", phase_forest_puzzles3), ("day2", phase_day2), ("day2_trip", phase_day2_trip), ("trip2", phase_trip2), ("room4", phase_room4), ("back", phase_back), ("forest_chain", phase_forest_chain), ("forest_nav", phase_forest_nav), ("explore", phase_explore), ("story_chain", phase_story_chain)]
+PHASES = [("boot", phase_boot), ("leaf", phase_leaf), ("garden_free", phase_garden_free), ("garden_town", phase_garden_town), ("town_to_forest", phase_town_to_forest), ("forest_play", phase_forest_play), ("forest_puzzles1", phase_forest_puzzles1), ("forest_puzzles2", phase_forest_puzzles2), ("forest_puzzles3", phase_forest_puzzles3), ("day2", phase_day2), ("day2_trip", phase_day2_trip), ("trip2", phase_trip2), ("room4", phase_room4), ("back", phase_back), ("day3", phase_day3), ("trip3", phase_trip3), ("forest_chain", phase_forest_chain), ("forest_nav", phase_forest_nav), ("explore", phase_explore), ("story_chain", phase_story_chain)]
 
 
 def main():
