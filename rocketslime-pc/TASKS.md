@@ -585,3 +585,10 @@ Verified on the real game, closed loop, positions from RAM only (real_actors for
 - The prisoner box (240, 432) sits on a raised platform: plane 0 h=1 cells (low nibble 1) x 216.., fenced by h=2 cells at x 200..215, entered from the east over the 0x23 ramp cells (x 320..408, y 248..560). Standing on the
   GROUND at x 182 and dashing at it only bounces off the fence; the blast must start ON the platform at (224, 430) (layer 1, path search goal_layer): then Mother Glooperior's scene starts (~4,100 frames of story), then the
   Results board and the morning of day 2 in Rocket's house (map 32x56).
+
+## Real-game findings, day 2 (driver phases `day2`, `day2_trip`; numbers only)
+- Day 2 morning: control at once after 529 frames in the bed (206.8,104.2); the stair column x 207..215 is walkable straight down (y 112..290), the room's plane-0 start cell is in furniture so planning needs a shrunken box; layer: upstairs 1, ground floor 0 (run.layer is carried by the driver, since RAM does not give it).
+- Door tile (x 112..136, y 432..440) reached 862 frames after control; town (map 120x76) control 529 frames later.
+- Walking east in the town to (313,275): no iron-ball scene happened in the real game on this route (port zone x>=296 is wrong or needs another trigger) - check.
+- East exit (x >= 792): the island map, Swotsy's hint; the cursor is FREE (D-pad, ~1.4 px/frame, starts at the house), A on the Forewood icon (cursor x ~120) starts the trip: control in the forest room 1 at (198.5,141.0), map (144,32), "14 slimes to go", about 1,860 frames after reaching the exit. A on the town icon cancels back to town.
+- Driver note: DeSmuME's savestate loader leaks an SDL init (abort after ~255 loads), so has_control now probes on the live game instead of loading states.

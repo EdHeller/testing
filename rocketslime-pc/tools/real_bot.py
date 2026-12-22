@@ -249,26 +249,18 @@ def phase_garden_free(run):
     return inside()
 
 
-def has_control(real, probe=12):
-    """Does Rocket answer the pad right now? Run `probe` frames with no keys and with RIGHT / DOWN / LEFT / UP from the same state (restored afterwards): a cut scene moves him the same way whatever
-    is pressed, a free Rocket moves differently when the pad is held."""
-    import tempfile
-    fn = os.path.join(tempfile.gettempdir(), "rs_probe.dst")
-    real.save(fn)
-
-    def run(keys):
-        real.load(fn)
-        for _ in range(probe):
-            real.frame(set(keys))
-        return real.pos()
-    base = run(())
+def has_control(real, probe=6):
+    """Does Rocket answer the pad right now? Hold RIGHT, DOWN, LEFT, UP for `probe` frames each on the live game (no save-state loads: DeSmuME's loader leaks an SDL init and aborts after 255 of them):
+    a cut scene ignores the pad, a free Rocket moves and ends up where he started (the 4 holds cancel out unless a wall is in the way)."""
+    p0 = real.pos()
     moved = False
     for k in (pygame.K_RIGHT, pygame.K_DOWN, pygame.K_LEFT, pygame.K_UP):
-        q = run({k})
-        if abs(q[0] - base[0]) + abs(q[1] - base[1]) > 3.0:
+        a = real.pos()
+        for _ in range(probe):
+            real.frame({k})
+        b = real.pos()
+        if abs(b[0] - a[0]) + abs(b[1] - a[1]) > 1.5:
             moved = True
-            break
-    real.load(fn)
     return moved
 
 
@@ -377,7 +369,19 @@ def walk_real(run, goal, radius=3.0, timeout=900, layer=None, seg=40, until=None
     """Walk to `goal` with the path search on the real game's loaded terrain (planes + layers). Re-plans every `seg` frames from scratch (no remembered detours); when Rocket did not move during a segment
     (a rail cart or a story in the way) he waits 60 frames instead of wiggling. -> True when within radius (+2)."""
     import bot as B
-    sc = RealScene(run.real)
+    sig = mapsig(run.real)
+    if getattr(run, "layer_sig", None) != sig:
+        run.layer, run.layer_sig = None, sig                # a new room: the layer is guessed again
+    sc = RealScene(run.real, getattr(run, "layer", None))
+    x0, y0 = run.real.pos()
+    if sc.solid(x0, y0):                                    # standing in furniture (the bed on waking up): step out first, the game lets him leave
+        for key in (pygame.K_DOWN, pygame.K_LEFT, pygame.K_RIGHT, pygame.K_UP):
+            for _ in range(24):
+                run.real.frame({key})
+            x0, y0 = run.real.pos()
+            if not sc.solid(x0, y0):
+                break
+        sc = RealScene(run.real, getattr(run, "layer", None))
     t = 0
     while t < timeout:
         x, y = run.real.pos()
@@ -387,6 +391,7 @@ def walk_real(run, goal, radius=3.0, timeout=900, layer=None, seg=40, until=None
         for h in B.walk(sc, goal, radius=radius, timeout=seg, layer=layer):
             run.real.frame(h)
             sc.sync()
+            run.layer = sc.rocket.layer
             t += 1
         x2, y2 = run.real.pos()
         if os.environ.get("RS_DEBUG"):
@@ -404,7 +409,7 @@ def advance(run, goal, radius=10.0, layer=None, tries=6, timeout=2500, label="ad
     for t in range(tries):
         if walk_real(run, goal, radius=radius, timeout=timeout, layer=layer, until=until, seg=seg):
             return True
-        story_control(run, "%s story %d" % (label, t), limit=7000, skip=200)
+        story_control(run, "%s story %d" % (label, t), limit=16000, skip=200)
     return False
 
 
@@ -557,6 +562,59 @@ def phase_forest_puzzles3(run):
     return True
 
 
+def phase_day2(run):
+    """Day 2 (port: day2_house, day2_town, day2_balls, day2_town2, day2_trip): the morning card, down the stairs and out of the door (exit tile x 112..136, y 432..440), out in the town walk east past x 296 (the iron
+    ball scene, ~7,600 frames of story), then east to (820, 436) (the trip to the forest)."""
+    r = run.real
+    story_control(run, "day2 morning", limit=4000, skip=0, every=240)
+    for _ in range(500):                                   # he wakes in the bed at (207, 104): straight down the stair column (x 207..215, y 112..290) to the ground floor (y > 360)
+        if r.pos()[1] > 360.0:
+            break
+        r.frame({pygame.K_DOWN})
+    run.layer, run.layer_sig = 0, mapsig(r)
+    sig0 = mapsig(r)
+    mapsig_town = None
+    for goal, rad, lay in (((124.0, 436.0), 4.0, None), ((320.0, 275.0), 8.0, None)):
+        ok = advance(run, goal, radius=rad, layer=lay, timeout=3000, label="day2 %s" % (goal,), seg=3000)
+        if goal[1] == 436.0:                               # onto the door tile (exit y 432..440) and out: the room changes
+            for _ in range(120):
+                if mapsig(r) != sig0:
+                    break
+                r.frame({pygame.K_DOWN})
+        run.say("day2 goal", goal, "reached" if ok else "NOT reached", "at", r.pos(), "map", mapsig(r))
+        story_control(run, "day2 settle", limit=12000, skip=200, every=240)
+    run.checkpoint("day2_town")
+    mapsig_town = mapsig(r)
+    return phase_day2_trip(run)
+
+
+def phase_day2_trip(run):
+    """East out of the town (x >= 792, the bridge), the island map with Swotsy's hint, the cursor onto the Forewood icon and A."""
+    r = run.real
+    mapsig_town = mapsig(r)
+    ok = walk_real(run, (820.0, 436.0), radius=10.0, timeout=3500, seg=100, until=lambda: mapsig(r) != mapsig_town)
+    for _ in range(200):                                    # the exit tile (x >= 792): the island map; the cursor (free, ~2 px a frame) starts on the house
+        if mapsig(r) != mapsig_town:
+            break
+        r.frame({pygame.K_RIGHT})
+    run.say("day2: island map at", r.pos(), "map", mapsig(r))
+    for _ in range(120):
+        r.frame(())
+    for _ in range(150):                                    # LEFT to the stop (the cursor started wherever the walk's RIGHT held left it), then RIGHT onto the Forewood icon (120,136)
+        r.frame({pygame.K_LEFT})
+    for _ in range(55):
+        r.frame({pygame.K_RIGHT})
+    for _ in range(10):
+        r.frame(())
+    run.checkpoint("day2_map")
+    for _ in range(4):
+        r.frame({pygame.K_z})
+    story_control(run, "day2 trip", limit=3000, skip=200, every=240)
+    run.say("day2 trip: pos", r.pos(), "map", mapsig(r))
+    run.checkpoint("forest_trip2")
+    return True
+
+
 CHAIN = [  # (port scene, kind) after forest_play: "play" = the port bot's policy on the real position, "story" = A until the pad answers
     ("forest_room2", "play", 900), ("forest_wise", "story", 0), ("forest_room2b", "play", 700),
 ]
@@ -594,8 +652,9 @@ class RealScene:
     switch the layer; Rocket's layer is tracked from them as the game does), size = the room in pixels."""
     done = False
 
-    def __init__(self, real):
+    def __init__(self, real, layer=None):
         self.real = real
+        self.start_layer = layer
         self.load()
 
     def load(self):
@@ -614,6 +673,24 @@ class RealScene:
         self.rocket.z = 0
         self.rocket.layer = 0
         self.col = self
+        x, y = self.real.pos()
+        self.rocket.x, self.rocket.y = x, y
+        for lay in (0, 1, 2):                              # the layer he stands on is not read from RAM: the lowest one where his box is free (upstairs in a house = 1)
+            self.rocket.layer = lay
+            if not self.solid(x, y):
+                break
+        if self.start_layer is not None:
+            self.rocket.layer = self.start_layer
+        else:
+            for lay in (0, 1, 2):
+                self.rocket.layer = lay
+                if not self.solid(x, y):
+                    break
+        inset = 0.0
+        while inset < 6.0 and self.solid(x, y):             # a start inside a wall (the game only tests the leading edges): plan with a slightly smaller box
+            inset += 1.0
+            l, r_, t, b = actor_move.BOX
+            self.box = (l + inset, r_ - inset, t + inset, b - inset)
         self.sync()
 
     def layer_code(self, x, y):
@@ -747,7 +824,7 @@ def phase_story_chain(run):
     return True
 
 
-PHASES = [("boot", phase_boot), ("leaf", phase_leaf), ("garden_free", phase_garden_free), ("garden_town", phase_garden_town), ("town_to_forest", phase_town_to_forest), ("forest_play", phase_forest_play), ("forest_puzzles1", phase_forest_puzzles1), ("forest_puzzles2", phase_forest_puzzles2), ("forest_puzzles3", phase_forest_puzzles3), ("forest_chain", phase_forest_chain), ("forest_nav", phase_forest_nav), ("explore", phase_explore), ("story_chain", phase_story_chain)]
+PHASES = [("boot", phase_boot), ("leaf", phase_leaf), ("garden_free", phase_garden_free), ("garden_town", phase_garden_town), ("town_to_forest", phase_town_to_forest), ("forest_play", phase_forest_play), ("forest_puzzles1", phase_forest_puzzles1), ("forest_puzzles2", phase_forest_puzzles2), ("forest_puzzles3", phase_forest_puzzles3), ("day2", phase_day2), ("day2_trip", phase_day2_trip), ("forest_chain", phase_forest_chain), ("forest_nav", phase_forest_nav), ("explore", phase_explore), ("story_chain", phase_story_chain)]
 
 
 def main():
