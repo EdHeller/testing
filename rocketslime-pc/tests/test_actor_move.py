@@ -20,7 +20,7 @@ class ActorMove(unittest.TestCase):
     def test_free_steps(self):
         a = grid([[0] * 20 for _ in range(20)])
         self.assertEqual(move(80, 80, 2, a), (81.5, 80))
-        self.assertEqual(move(80, 80, 3, a), (81.2, 81.2))
+        self.assertEqual(move(80, 80, 3, a), (80 + 307 / 256, 80 + 307 / 256))
         self.assertEqual(move(80, 80, 6, a), (78.5, 80))
 
     def test_wall_stops_and_corner_slips(self):

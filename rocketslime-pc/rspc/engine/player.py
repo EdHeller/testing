@@ -107,7 +107,7 @@ class Physics:
     # The game samples terrain at a single point (the actor origin + velocity, see ARM 0x0203056c);
     # Rocket's sprite is centred on that origin (24x24: x -11..+11, y -12..+11).
     HALF_W, FOOT = 0, 0
-    DASH_BOX = (-8, 12, -2, 12)   # left, right, up, down reach of the box a dash is tested with
+    DASH_BOX = (-7.625, 7.625, -2, 12)   # left, right, up, down reach of the box a dash is tested with
 
 
 def read_axes(keys):

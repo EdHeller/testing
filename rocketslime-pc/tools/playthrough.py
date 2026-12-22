@@ -318,6 +318,8 @@ def main():
     top = pygame.Surface((256, 192)); bot = pygame.Surface((256, 192))
     t0 = time.time()
     jitter = random.Random(int(os.environ["BOT_JITTER"])) if os.environ.get("BOT_JITTER") else None
+    rec_path = os.environ.get("BOT_RECORD")                  # write every frame's keys (run-length) and where the scenes change: tools/side_by_side.py replays them on the real game
+    rec, marks = [], []
     gen, cur = None, None
     log = []                                                   # the inputs of the current scene: [held, pressed, frames] runs
     while n < 600000:
@@ -341,6 +343,7 @@ def main():
             if (since % 24) < 3 and not (held & {A}):
                 pressed = set(pressed) | {pygame.K_z}                  # A through the dialogue boxes
             keys.held = set(held)
+            rec.append((tuple(sorted(pygame.key.name(k) for k in held)), tuple(sorted(pygame.key.name(k) for k in pressed))))
             row = [sorted(held), sorted(pressed)]
             if log and log[-1][:2] == row:
                 log[-1][2] += 1
@@ -349,11 +352,13 @@ def main():
             sc.update(pressed)
         else:
             keys.held = set()
+            rec.append(((), ()))
             if g._fade_out is None:
                 sc.update(set())
         if sc.done and g._fade_out is None:
             nxt = sc.done
             print("%-22s %6d frames  -> %s" % (name, since, nxt), flush=True)
+            marks.append((name, len(rec), nxt))
             if nxt in ("quit", "end", "leaf") or name == "day3_town":
                 break
             g.scene = g._make(nxt); name, since = nxt, 0
@@ -362,14 +367,22 @@ def main():
             sc.draw(top, bot)
         except Exception as e:
             print("DRAW ERROR in", name, repr(e)); break
-        if capdir and since % capevery == 0:
+        if capdir and len(rec) % capevery == 0:
             both = pygame.Surface((256, 384)); both.blit(top, (0, 0)); both.blit(bot, (0, 192))
-            pygame.image.save(both, os.path.join(capdir, "%06d_%s_%05d.png" % (n, name, since)))
+            pygame.image.save(both, os.path.join(capdir, "%06d_%s_%05d.png" % (len(rec), name, since)))
         n += 1; since += 1
         if since > per:
             pygame.image.save(bot, os.path.join(outdir, "stuck_%s.png" % name))
             save_state(outdir, name, g, sc, log)
             print("STUCK in %s after %d frames (screenshot in %s)" % (name, since, outdir)); break
+    if rec_path:
+        runs = []
+        for r in rec:
+            if runs and runs[-1][0] == r:
+                runs[-1][1] += 1
+            else:
+                runs.append([r, 1])
+        json.dump(dict(runs=[[list(r[0][0]), list(r[0][1]), r[1]] for r in runs], marks=marks), open(rec_path, "w"))
     print("total frames", n, "seconds", round(time.time() - t0))
 
 
