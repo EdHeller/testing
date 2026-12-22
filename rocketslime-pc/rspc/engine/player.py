@@ -287,9 +287,9 @@ class Rocket:
         if n >= P.GLOW_FRAMES:
             speed, fly = P.DASH_GLOW, P.FLY_GLOW
         else:
-            speed = P.DASH_BASE + power / 8.0 / 256
+            speed = math.floor((P.DASH_BASE + power / 8.0 / 256) * 4.0) / 4.0        # the real speed is a multiple of 1/4 px (measured, charges 18..56)
             fly = int(min(P.FLY_MAX, max(P.FLY_MIN, P.FLY_MIN + math.floor((power - 1536) / 1024 + 0.5))))
-        burst = 1 if power <= 2048 else 3 if power <= 5120 else 4 if power <= 7680 else 5
+        burst = 1 + int(power) // 2048          # measured against the real game for charges of 18..60 frames: 1 below 2048, 2 below 4096, 3 below 6144, 4 below 8192, else 5
         return power, speed, fly, burst
 
     def _free_run(self, dx, dy, solid, limit=64.0):

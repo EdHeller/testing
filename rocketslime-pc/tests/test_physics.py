@@ -374,3 +374,19 @@ class SoundEffectTests(unittest.TestCase):
             self.assertIn(101, got)
         finally:
             audio.CURRENT = old
+
+
+class RealBlastTable(unittest.TestCase):
+    """Burst length and speed of a blast, measured against the real game (tools/real_bot.py + a save state; horizontal blasts after n held frames)."""
+
+    def test_burst_frames(self):
+        from rspc.engine.player import Rocket
+        real = {18: 1, 20: 1, 21: 2, 24: 2, 25: 3, 33: 3, 40: 3, 41: 4, 56: 4, 57: 5, 63: 5}
+        for n, b in real.items():
+            self.assertEqual(Rocket.dash_params(n)[3], b, n)
+
+    def test_speed_is_a_quarter_pixel_multiple(self):
+        from rspc.engine.player import Rocket
+        real = {18: 3.25, 21: 4.0, 24: 4.75, 27: 5.0, 29: 5.25, 33: 5.5, 37: 5.75, 41: 6.0, 45: 6.25, 49: 6.5, 53: 6.75, 57: 7.0}
+        for n, v in real.items():
+            self.assertEqual(Rocket.dash_params(n)[1], v, n)
