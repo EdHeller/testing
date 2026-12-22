@@ -137,7 +137,9 @@ def forest_carry(sc):
     yield from walk(sc, (690.0, 60.0), radius=8.0, timeout=3000)
     while sc.task is not None or sc.talk is not None:
         yield set()
-    yield from walk(sc, (694.0, 6.0), radius=6.0, timeout=1200)
+    yield from walk(sc, (694.0, 4.0), radius=10.0, timeout=1200)
+    while not sc.done:                                         # the exit needs y <= 12: keep pressing up
+        yield {B.UP}
 
 
 def busy(sc):
