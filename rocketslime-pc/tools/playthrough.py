@@ -2,7 +2,7 @@
 """playthrough [START_SCENE] [MAX_FRAMES_PER_SCENE]: the bot plays the port with real inputs only (tools/bot.py): arrow keys, A (Z), B (X), START (Enter). It never moves Rocket or sets a flag.
 Story / cinematic scenes are driven by pressing A every few frames; live rooms by a policy per scene (POLICIES below: a generator that yields the keys held on each frame - walking uses a
 path search over the room's own terrain test). A scene that neither ends nor has a policy that finishes it is reported STUCK with a screenshot in $RSPC_WORK/playthrough/. Needs RSPC_ROM; no emulator.
-BOT_CAPTURE=DIR keeps the two screens of every scene (every 300th frame) for side-by-side checks."""
+BOT_CAPTURE=DIR keeps both screens (one 256x384 picture, upper on top) every BOT_CAPTURE_EVERY frames (300) as NNNNNN_scene_frame.png for side-by-side checks (tools/shot_diff.py); keep them outside the project."""
 import json, math, os, random, sys, time
 os.environ.setdefault("SDL_VIDEODRIVER", "dummy"); os.environ.setdefault("SDL_AUDIODRIVER", "dummy")
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
@@ -290,6 +290,7 @@ def main():
     g = game.Game(Assets(rom), rom, start=start)
     outdir = os.path.join(os.environ.get("RSPC_WORK", "."), "playthrough"); os.makedirs(outdir, exist_ok=True)
     capdir = os.environ.get("BOT_CAPTURE")
+    capevery = int(os.environ.get("BOT_CAPTURE_EVERY", "300"))
     if capdir:
         os.makedirs(capdir, exist_ok=True)
     n, since, name = 0, 0, start
@@ -340,9 +341,9 @@ def main():
             sc.draw(top, bot)
         except Exception as e:
             print("DRAW ERROR in", name, repr(e)); break
-        if capdir and since % 300 == 0:
-            pygame.image.save(top, os.path.join(capdir, "%s_%05d_top.png" % (name, since)))
-            pygame.image.save(bot, os.path.join(capdir, "%s_%05d_bot.png" % (name, since)))
+        if capdir and since % capevery == 0:
+            both = pygame.Surface((256, 384)); both.blit(top, (0, 0)); both.blit(bot, (0, 192))
+            pygame.image.save(both, os.path.join(capdir, "%06d_%s_%05d.png" % (n, name, since)))
         n += 1; since += 1
         if since > per:
             pygame.image.save(bot, os.path.join(outdir, "stuck_%s.png" % name))
