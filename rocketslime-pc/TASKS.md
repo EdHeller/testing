@@ -538,3 +538,16 @@ Found: the recorded camera pointer is wrong in the forest scenes (8-16 px off, s
 - [ ] T6 scenes after day 3 (not started; needs the closed-loop real driver to record them).
 - [x] Blast into a wall that is already touched: the real game does not move at all (the port bounced away); fixed (player._start_dash). tools/blast_lockstep.py after it: free flight, left/right walls, vertical walls: exact on 10 of 10 vertical samples except blasts started from the bottom wall; walking into the arena's bottom wall stops 1.5 px earlier in the real game than the port (box bottom 12 fits the garden; the arena probably differs, to be measured with the oracle on an arena RAM image).
 - [x] Dashes through actor_move.move_by (player.DASH_THROUGH_MOVE) were tried and are OFF: diagonal wall blasts got much worse (the game's dash tests the leading edges only, the walk tests four corners), so the dash keeps its leading-edge test with the new +-7.625 box.
+
+## Real-driver phases after the garden (tools/real_bot.py, all closed-loop, A-mash plus probes of "does Rocket answer the pad")
+Run from a state: `real_bot.py OUT garden_town town_to_forest --state STATE` (states and pictures stay outside the project).
+- [x] garden_town: A through script 0xb03, then walk south past y 391 (real: control at 1,680 frames, room change ~2,300).
+- [x] town_to_forest: 240 frames south starts Big Daddy's stand; A through attack, tank, Platypunk boss, "thrown all the way to Forewood Forest", map: control in forest after ~9,060 real frames (port scenes town_attack..forest_intro to be compared by frame count: T4).
+- [x] forest_play: first forest room, the port bot's route on the real position; the room changes at x ~497 (a cut scene then returns to the forest, control after 1,357 frames).
+- [ ] next: forest rooms 2.. (each: route via the port policy, map-size change = room change, story_control after), then the first battle / boss, day 4 and on; every new scene is recorded (positions, flags, map changes, frame counts) and ported with lifter drafts (T6).
+
+## Plan for what comes next
+1. T5 (closed loop): add one phase per room/scene; each ends with a checkpoint state (outside the project) so any later phase can be started alone. Per phase log: real frames, the port's frames for the same span, map signature, position error at the end.
+2. T4: from those logs make `tests/test_scene_timing.py` (reference frame counts in numbers only): story scenes (town_attack ... forest_intro), leaf countdown, narration; fix the port's delays until equal.
+3. T3 leftovers: bottom-wall walk in the leaf arena (1.5 px), diagonal wall blasts (leading-edge rule from the dash routine; trace its ARM9 routine with the lifter oracle as for walking), glow dash, actor hits.
+4. T6: for each new scene after the town: trace script and map changes from the real run, write the scene JSON from numbers only, port behaviour with the lifter, compare side by side (shot_diff) and with lockstep position traces.

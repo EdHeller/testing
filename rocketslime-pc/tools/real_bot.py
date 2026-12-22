@@ -248,7 +248,185 @@ def phase_garden_free(run):
     return inside()
 
 
-PHASES = [("boot", phase_boot), ("leaf", phase_leaf), ("garden_free", phase_garden_free)]
+def has_control(real, probe=12):
+    """Does Rocket answer the pad right now? Run `probe` frames with no keys and with RIGHT / DOWN / LEFT / UP from the same state (restored afterwards): a cut scene moves him the same way whatever
+    is pressed, a free Rocket moves differently when the pad is held."""
+    import tempfile
+    fn = os.path.join(tempfile.gettempdir(), "rs_probe.dst")
+    real.save(fn)
+
+    def run(keys):
+        real.load(fn)
+        for _ in range(probe):
+            real.frame(set(keys))
+        return real.pos()
+    base = run(())
+    moved = False
+    for k in (pygame.K_RIGHT, pygame.K_DOWN):
+        q = run({k})
+        if abs(q[0] - base[0]) + abs(q[1] - base[1]) > 3.0:
+            moved = True
+            break
+    real.load(fn)
+    return moved
+
+
+def story(run, label, limit=9000, every=120, settle=2):
+    """A through cut scenes (3 frames of A every 24) until Rocket answers the pad for `settle` probes in a row (checked every `every` frames) -> True; False after `limit` frames."""
+    r = run.real
+    ok = 0
+    for i in range(limit):
+        r.frame({pygame.K_z} if (r.f % 24) < 3 else set())
+        if i % every == every - 1:
+            ok = ok + 1 if has_control(r) else 0
+            if ok >= settle:
+                run.say(label, "control at", r.pos(), "after", i + 1, "frames")
+                return True
+    run.say(label, "no control after", limit, "frames; pos", r.pos())
+    return False
+
+
+def walk_keys(run, keys, until, limit=900):
+    """Hold `keys` until until() is true."""
+    for _ in range(limit):
+        if until():
+            return True
+        run.real.frame(set(keys))
+    return until()
+
+
+def phase_garden_town(run):
+    """The courtyard after the garden: the four talk and leave (script 0xb03), then Rocket follows the road south; the town scene starts ~30 frames after he passes y 391."""
+    if not story(run, "garden_town", 4000):
+        return False
+    if not walk_keys(run, {pygame.K_DOWN}, lambda: run.real.pos()[1] > 391):
+        return False
+    for _ in range(90):                                  # keep walking: the room change comes ~30 frames after he passes y 391
+        run.real.frame({pygame.K_DOWN})
+    mash(run.real, 60)
+    return True
+
+
+def phase_town_to_forest(run):
+    """Boingburg under attack to the first forest room, A only: walk Rocket 240 frames south (that starts Big Daddy's stand against the Platypunks; the scene needs him to reach the group), then A through the
+    attack, the tank, the Platypunk boss, 'thrown all the way to Forewood Forest' and the map until Rocket answers the pad in the forest (probe every 240 frames after frame 4000). ~6,700 real frames."""
+    for _ in range(240):
+        run.real.frame({pygame.K_DOWN})
+    r = run.real
+    f0 = r.f
+    ok = 0
+    for i in range(30000):
+        r.frame({pygame.K_z} if (r.f % 24) < 3 else set())
+        if i > 4000 and i % 240 == 0:
+            ok = ok + 1 if has_control(r) else 0
+            if ok >= 2:
+                run.say("town_to_forest: control in the forest at", r.pos(), "after", r.f - f0, "real frames")
+                return True
+    return False
+
+
+def mapsig(real):
+    """(width, height) of the room's terrain map the game has loaded: changes when the room changes (None while no map is loaded)."""
+    m = real.emu.memory.unsigned
+    t = m.read_long(0x213B01C)
+    if not (0x02000000 <= t < 0x02400000):
+        return None
+    h = m.read_long(t)
+    if not (0x02000000 <= h < 0x02400000):
+        return None
+    return (m.read_short(h), m.read_short(h + 2))
+
+
+def phase_forest_play(run):
+    """The first forest room (Forewood): the port bot's route (policy forest_play: walk to (520, 144)) on the real position, until the real game changes room (map size changes) or the route ends;
+    then A through the next cut scene until Rocket answers the pad again."""
+    import playthrough as PT
+    view = run.view("forest_play")
+    sig0 = mapsig(run.real)
+    gen = PT.POLICIES["forest_play"](view.sc)
+    changed = lambda: mapsig(run.real) != sig0
+    drive(run.real, view, gen, 1800, done=changed)
+    run.say("forest_play: pos", run.real.pos(), "room change:", changed(), "map", sig0, "->", mapsig(run.real))
+    return story_control(run, "forest_play")
+
+
+def story_control(run, label, limit=9000, every=240, settle=2, skip=0):
+    """A until Rocket answers the pad (probe every `every` frames after `skip`)."""
+    r = run.real
+    f0, ok = r.f, 0
+    for i in range(limit):
+        r.frame({pygame.K_z} if (r.f % 24) < 3 else set())
+        if i > skip and i % every == 0:
+            ok = ok + 1 if has_control(r) else 0
+            if ok >= settle:
+                run.say(label, "-> control at", r.pos(), "map", mapsig(r), "after", r.f - f0, "real frames")
+                return True
+    run.say(label, "-> no control after", limit)
+    return False
+
+
+def phase_explore(run, count=6):
+    """Find where the real game gives control back after the garden (log + checkpoint each time); the next phases are written from this list."""
+    for n in range(count):
+        if not story(run, "explore%d" % n, 9000):
+            return False
+        run.checkpoint("control%d" % n)
+        walk_keys(run, {pygame.K_DOWN}, lambda: False, 30)
+        mash(run.real, 30)
+    return True
+
+
+def _small(img):
+    import numpy as np
+    from PIL import Image
+    return np.asarray(img.convert("L").resize((16, 24), Image.BILINEAR), dtype="float32")
+
+
+def wait_for_picture(run, ref_png, thresh=22.0, limit=6000, every=20):
+    """A through the scene until the real game's two screens look like `ref_png` (a 256x384 picture of the target scene, kept outside the project; 4x4 grey distance below `thresh`)
+    -> frames it took, or None."""
+    import numpy as np
+    from PIL import Image
+    ref = _small(Image.open(ref_png))
+    r = run.real
+    f0 = r.f
+    for i in range(limit):
+        r.frame({pygame.K_z} if (r.f % 24) < 3 else set())
+        if i % every == 0:
+            fn = os.path.join(run.out, "_probe.png")
+            r.shot(fn)
+            if float(np.abs(_small(Image.open(fn)) - ref).mean()) < thresh:
+                return r.f - f0
+    return None
+
+
+STORY_CHAIN = ["town_attack", "town_tank", "town_attack2", "town_script2", "chapter_card", "world_map", "forest_intro", "forest_play"]
+
+
+def phase_story_chain(run):
+    """Cut scenes from the garden exit to the first forest room: for each scene of the port's chain, A until the real picture matches the port's first picture of that scene (REF_DIR = the port's BOT_CAPTURE
+    pictures, kept outside the project, names NNNNNN_scene_NNNNN.png). Logs how many real frames each scene took: the timing table against the port's (the port bot's own counts are in playthrough output)."""
+    import glob, re
+    ref_dir = os.environ["REF_DIR"]
+    first = {}
+    for fn in sorted(glob.glob(os.path.join(ref_dir, "*.png"))):
+        m = re.match(r"(\d+)_(.+)_(\d+)\.png", os.path.basename(fn))
+        first.setdefault(m.group(2), fn)
+    table = {}
+    for name in STORY_CHAIN:
+        if name not in first:
+            run.say("no reference picture for", name)
+            continue
+        n = wait_for_picture(run, first[name])
+        run.say("scene", name, "reached after", n, "real frames")
+        table[name] = n
+        if n is None:
+            return False
+        run.checkpoint("scene_" + name)
+    return True
+
+
+PHASES = [("boot", phase_boot), ("leaf", phase_leaf), ("garden_free", phase_garden_free), ("garden_town", phase_garden_town), ("town_to_forest", phase_town_to_forest), ("forest_play", phase_forest_play), ("explore", phase_explore), ("story_chain", phase_story_chain)]
 
 
 def main():
