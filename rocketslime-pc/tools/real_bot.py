@@ -483,7 +483,9 @@ def phase_forest_puzzles3(run):
     Mother Glooperior climbs out and the rail cart takes them away (the rail ride ends at about (723, 225..400) -> (760, 611))."""
     r = run.real
     story_control(run, "cart", limit=4000, skip=0, every=240)
-    for goal, rad, lay in (((650.0, 800.0), 10.0, None), ((190.0, 460.0), 10.0, None), ((600.0, 100.0), 10.0, None), ((182.0, 432.0), 6.0, 1)):
+    walk_real(run, (650.0, 800.0), radius=10.0, timeout=2000)           # the way on from the cart's end: the walk carries Rocket into room 3 (239, 635), a room change stops it
+    story_control(run, "into room 3", limit=4000, skip=200, every=240)
+    for goal, rad, lay in (((190.0, 460.0), 10.0, None), ((600.0, 100.0), 10.0, None), ((182.0, 432.0), 6.0, 1)):
         ok = advance(run, goal, radius=rad, layer=lay, timeout=2500, label="room3 %s" % (goal,))
         run.say("room3 goal", goal, "reached" if ok else "NOT reached", "at", r.pos())
         if not ok:

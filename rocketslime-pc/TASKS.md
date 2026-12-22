@@ -572,3 +572,7 @@ Verified on the real game, closed loop, positions from RAM only (real_actors for
   the box at (240, 432): Mother Glooperior and the rail ride.
 - Real frame counts for the timing tests (T4): room1 box story ~900 + Swotsy story ~1,700; room 2 entry 529, Wise One 2,737, Stony story ~1,630 + 750, cart 800; room 3 look story 553-577, gate 529+, the ride 529 per stop.
 - Actor kinds seen (+0x18): 0x28 Rocket, 0x14 Swotsy's box (room 1), 0x1c Stony's box, 0x20 rail cart / platform, 0x16 chest/sign, 0x10 NPC/plant.
+- phase_forest_puzzles3 end-to-end run: NOT yet reliable. The walk to (190,460) / (600,100) works (stories at y 542 and at the gate zone), but the loop of "walk -> story -> walk" through the raised-floor ramp
+  re-enters the look zone (x 176..208, y 384..544) and the stories send Rocket back to (240, 635) several times (4 passes, ~19,000 frames, no blast). The manual run (look story, gate story, then the
+  layer-1 path to (182, 432), dash right) did reach Mother Glooperior and the rail ride; to be turned into a robust phase by reading the story flags (0x125 gate, 0x126 look) from the real RAM (Real.flag) and
+  only walking to a zone while its flag is clear.
