@@ -27,7 +27,9 @@ with zipfile.ZipFile(out, 'w', compresslevel=6) as z:
     add(z, 'README.txt', readme)
     n = 0
     for root, dirs, files in os.walk(site):
-        dirs[:] = sorted(d for d in dirs if d not in ('tests', '.git', 'node_modules', '.cache'))
+        # the site's own top-level folders that the page does not use (build scripts, docs, native app sources, the embedding kit, ...)
+        dirs[:] = sorted(d for d in dirs if d not in ('tests', '.git', 'node_modules', '.cache')
+                         and not (root == site and d in ('build', 'docs', 'native', 'embed', 'memfs_src', 'examples')))
         for f in sorted(files):
             p = os.path.join(root, f); rel = os.path.relpath(p, site)
             add(z, 'site/' + rel, open(p, 'rb').read(), 0o644, not f.endswith(('.xz', '.gz', '.png', '.zip', '.woff2')))

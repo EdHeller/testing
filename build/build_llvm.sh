@@ -45,6 +45,18 @@ fi
 EMU="-D_WASI_EMULATED_MMAN -D_WASI_EMULATED_SIGNAL -D_WASI_EMULATED_PROCESS_CLOCKS -D_WASI_EMULATED_GETPID"
 LIBS="-lwasi-emulated-mman -lwasi-emulated-signal -lwasi-emulated-process-clocks -lwasi-emulated-getpid"
 
+# clang, lld and clang-tidy as ONE program (LLVM's multicall "llvm-driver" build): each alone carries a whole copy of LLVM (lld has the
+# code generators for LTO) and clang-tidy a whole clang, so together they are 23.7 MB as xz instead of 21.6 + 16.3 + 10.2 MB. The program
+# name (argv[0]: clang, ld.lld, ld64.lld, wasm-ld, lld-link, clang-tidy) picks the tool; the site ships it as clang.xz and shared.js loads
+# it for lld and clang-tidy too. clang-tidy does not support the multicall build upstream; build/clang-tidy-multicall.patch adds it:
+#   git -C <llvm-project> apply build/clang-tidy-multicall.patch
+# Every other LLVM tool that could join is switched off, so it holds only these three (clang-format, under 1 MB, stays separate).
+DRIVER_OFF=(-DCLANG_TOOL_CLANG_INSTALLAPI_BUILD=OFF -DCLANG_TOOL_CLANG_SCAN_DEPS_BUILD=OFF)
+for t in dsymutil llvm_ar llvm_cgdata llvm_cxxfilt llvm_debuginfod llvm_debuginfod_find llvm_dwp llvm_gsymutil llvm_ifs llvm_libtool_darwin \
+         llvm_lipo llvm_ml llvm_nm llvm_objcopy llvm_objdump llvm_rc llvm_readobj llvm_readtapi llvm_size llvm_symbolizer sancov; do
+  DRIVER_OFF+=("-DLLVM_TOOL_${t^^}_BUILD=OFF")
+done
+
 cmake -G Ninja -S "$SRC/llvm" -B "$WORK/wasm" \
   -DCMAKE_TOOLCHAIN_FILE="$SDK/share/cmake/wasi-sdk-p1.cmake" \
   -DWASI_SDK_PREFIX="$SDK" \
@@ -64,7 +76,8 @@ cmake -G Ninja -S "$SRC/llvm" -B "$WORK/wasm" \
   -DLLVM_INCLUDE_UTILS=OFF -DLLVM_INCLUDE_DOCS=OFF -DLLVM_BUILD_TOOLS=OFF \
   -DCLANG_ENABLE_STATIC_ANALYZER=ON -DCLANG_ENABLE_ARCMT=OFF -DCLANG_ENABLE_OBJC_REWRITER=OFF \
   -DCLANG_PLUGIN_SUPPORT=OFF -DCLANG_INCLUDE_TESTS=OFF -DCLANG_INCLUDE_DOCS=OFF \
-  -DLLD_BUILD_TOOLS=ON -DLLD_WASM_ONLY=$([ -n "${LLD_WASM_ONLY:-}" ] && echo ON || echo OFF)
+  -DLLD_BUILD_TOOLS=ON -DLLD_WASM_ONLY=$([ -n "${LLD_WASM_ONLY:-}" ] && echo ON || echo OFF) \
+  -DLLVM_TOOL_LLVM_DRIVER_BUILD=ON "${DRIVER_OFF[@]}"
 
-ninja -C "$WORK/wasm" -j"$JOBS" clang lld clang-format ${EXTRA_TARGETS:-}
-echo "clang: $WORK/wasm/bin/clang   lld: $WORK/wasm/bin/lld   clang-format: $WORK/wasm/bin/clang-format   (wasm files; the site ships them xz -9e -T0 --check=crc32 as clang.xz, lld.xz, ...)"
+ninja -C "$WORK/wasm" -j"$JOBS" llvm-driver clang-format ${EXTRA_TARGETS:-}
+echo "clang, lld and clang-tidy: $WORK/wasm/bin/llvm   clang-format: $WORK/wasm/bin/clang-format   (wasm files; the site ships them xz -9e -T0 --check=crc32 as clang.xz (the llvm program) and clang-format.xz)"

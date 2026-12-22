@@ -2,14 +2,14 @@
 # Packs the site into one .tar.xz: the web files, xz-compressed clang, lld and
 # sysroot (the workers fetch <name>.xz), and the sources needed to rebuild.
 #
-# Usage: build/package_site.sh <clang.wasm> <lld.wasm> <sysroots dir> <output.tar.xz>
+# Usage: build/package_site.sh <llvm.wasm> <sysroots dir> <output.tar.xz>
+#   <llvm.wasm>: clang, lld and clang-tidy in one program (build/build_llvm.sh makes it as bin/llvm); it is shipped as clang.xz.
 #   <sysroots dir> holds the sysroot-*.tar files made by the make_*_sysroots scripts.
 set -euo pipefail
 
 CLANG=$(realpath "$1")
-LLD=$(realpath "$2")
-SYSROOTS=$(realpath "$3")
-OUT=$(realpath -m "$4")
+SYSROOTS=$(realpath "$2")
+OUT=$(realpath -m "$3")
 REPO=$(cd "$(dirname "$0")/.." && pwd)
 
 STAGE=$(mktemp -d)
@@ -24,14 +24,9 @@ cp -r *.html *.css *.js memfs vasm6502_oldstyle include lib build memfs_src test
 cp tests/wasi/toolchain.js tests/wasi/wasi_host.js tests/wasi/xzcat.js "$SITE/local/"
 
 xz -9e -T0 -c --check=crc32 "$CLANG" > "$SITE/clang.xz"
-xz -9e -T0 -c --check=crc32 "$LLD" > "$SITE/lld.xz"
 # Optional: set CLANG_FORMAT=<clang-format.wasm> to include the code formatter (Format Document).
 if [ -n "${CLANG_FORMAT:-}" ]; then
   xz -9e -T0 -c --check=crc32 "$(realpath "$CLANG_FORMAT")" > "$SITE/clang-format.xz"
-fi
-# Optional: set CLANG_TIDY=<clang-tidy.wasm> to include clang-tidy (the Tidy button; fetched when first used).
-if [ -n "${CLANG_TIDY:-}" ]; then
-  xz -9e -T0 -c --check=crc32 "$(realpath "$CLANG_TIDY")" > "$SITE/clang-tidy.xz"
 fi
 # Optional: set LIBRESPRITE=<dir with libresprite.xz and libresprite-data.tar.xz> (build/make_libresprite_wasi.sh) to
 # open PNG, ICO, GIF and Aseprite files in the LibreSprite pixel editor.

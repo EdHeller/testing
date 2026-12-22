@@ -101,7 +101,7 @@
             <div class="rsec-body">
           <label id="warnLabel" title="Show compiler warnings (-Wall -Wextra) in the Problems panel and as squiggles">
             <input type="checkbox" id="warnings" checked> Warnings (-Wall -Wextra)</label>
-          <label id="lifetimeLabel" title="clang's lifetime safety analysis (-Wlifetime-safety, C++): follows pointers, references and views such as std::string_view through each function and warns when one is used after what it points to is gone (a local that went out of scope, a temporary, a std::vector that push_back may have moved). Used by Run, Build, Check Code and the checks while typing. Clang marks it experimental: it can miss cases and, rarely, warn about correct code.">
+          <label id="lifetimeLabel" title="clang's lifetime safety analysis (-Wlifetime-safety, C and C++): follows pointers, references and views such as std::string_view through each function and warns when one is used after what it points to is gone (a local that went out of scope, a temporary, a std::vector that push_back may have moved; in C, a pointer to a local used after its block ends or returned from a function). Used by Run, Build, Check Code and the checks while typing. Clang marks it experimental: it can miss cases and, rarely, warn about correct code.">
             <input type="checkbox" id="lifetime" checked> Lifetime checks (-Wlifetime-safety)</label>
           <label id="liveLabel" title="A moment after you stop typing, check the code in the background and underline problems in the editor: red for errors, yellow for warnings (Check Code does the same on request, with more warnings).">
             <input type="checkbox" id="liveCheck" checked> Underline problems as you type</label>
@@ -273,8 +273,8 @@
     <span class="grow"></span>
     <span id="sbPos" class="sb-text" title="Line and column">Ln 1, Col 1</span>
     <span id="sbIndent" class="sb-text" title="Indentation used by the editor; it follows the code style chosen under Run and Build (or a .clang-format file)">Spaces: 2</span>
-    <span class="sb-text">UTF-8</span>
-    <span class="sb-text">LF</span>
+    <span class="sb-text sb-enc">UTF-8</span>
+    <span class="sb-text sb-enc">LF</span>
     <button id="sbLang" class="sb" title="Language of this file">Plain Text</button>
     <button id="sbTarget" class="sb" title="The system Build produces programs for (click to change)">wasm32-wasi</button>
     <span id="sbWasm" class="sb-text" title="WebAssembly features used by Run"></span>

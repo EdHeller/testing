@@ -1,6 +1,6 @@
 #!/bin/bash
 # Builds the stand-alone wasmcc packages: one per operating system, each with its own Node binary, so nothing has to be installed.
-#   build/package_local.sh <site folder (with clang.xz, lld.xz, sysroot*.tar.xz, memfs, shared.js)> <output dir> [node version, default latest v24]
+#   build/package_local.sh <site folder (with clang.xz (clang and lld in one program), sysroot*.tar.xz, memfs, shared.js)> <output dir> [node version, default latest v24]
 # Downloads Node from nodejs.org (checked against its SHASUMS256.txt). Windows packages are .zip, the others .tar.gz.
 set -euo pipefail
 SITE=$(realpath "$1"); OUT=$(realpath -m "$2"); mkdir -p "$OUT"
@@ -17,7 +17,7 @@ for plat in win-x64 win-arm64 darwin-arm64 darwin-x64 linux-x64 linux-arm64; do
   (cd "$WORK" && grep " $file\$" SUMS | sha256sum -c - >/dev/null) || { echo "checksum of $file does not match"; exit 1; }
   name=wasmcc-$plat; D=$WORK/$name; rm -rf "$D"; mkdir -p "$D/site/local" "$D/bin"
   # the compiler: the site's toolchain files and the node side of it
-  for f in clang.xz lld.xz sysroot.tar.xz sysroot-wasi-eh.tar.xz memfs shared.js xz-decompress.min.js LICENSE LICENSE.llvm; do cp "$SITE/$f" "$D/site/"; done
+  for f in clang.xz sysroot.tar.xz sysroot-wasi-eh.tar.xz memfs shared.js xz-decompress.min.js LICENSE LICENSE.llvm; do cp "$SITE/$f" "$D/site/"; done
   cp "$SITE"/local/{wasmcc.js,toolchain.js,wasi_host.js,xzcat.js,README.md} "$D/site/local/"
   case $plat in
     win-*) unzip -q -j "$WORK/$file" "node-v$VER-$plat/node.exe" -d "$D/bin"

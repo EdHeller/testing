@@ -9,7 +9,7 @@
 const fs = require('fs'), path = require('path'), zlib = require('zlib'), cp = require('child_process');
 const {API, ROOT, runProgram} = require('./wasi_host.js');
 
-// The site ships clang.xz / lld.xz / sysroot.tar.xz; a checkout also has them unpacked. Decompress to a cache when only .xz exists.
+// The site ships clang.xz (clang and lld in one program) / sysroot.tar.xz; a checkout also has them unpacked. Decompress to a cache when only .xz exists.
 function resolveAsset(name) {
   const dirs = [ROOT, process.env.WASI_KIT_SITE].filter(Boolean);
   for (const d of dirs) if (fs.existsSync(path.join(d, name))) return path.join(d, name);
@@ -33,10 +33,12 @@ function resolveAsset(name) {
 // The files a toolchain needs, loaded once and shareable with worker threads (compiled modules and shared byte buffers).
 function loadAssets() {
   const shared = file => { const b = fs.readFileSync(file); const s = new SharedArrayBuffer(b.length); new Uint8Array(s).set(b); return s; };
+  const clangModule = new WebAssembly.Module(fs.readFileSync(resolveAsset('clang')));
   const ehPath = (() => { try { return resolveAsset('sysroot-wasi-eh.tar'); } catch (e) { return null; } })();
   return {
-    clang: new WebAssembly.Module(fs.readFileSync(resolveAsset('clang'))),
-    lld: new WebAssembly.Module(fs.readFileSync(resolveAsset('lld'))),
+    // clang.xz holds lld too (one multicall program, see shared.js getModule): the same compiled module serves both.
+    clang: clangModule,
+    lld: clangModule,
     memfs: new WebAssembly.Module(fs.readFileSync(path.join(ROOT, 'memfs'))),
     sysroot: shared(resolveAsset('sysroot.tar')),
     eh: ehPath ? shared(ehPath) : null,

@@ -980,7 +980,7 @@ monacoReady.then(m => {
   registerMakefileLanguage(m);
   applyIndent();
   monacoEditor = m.editor.create($('editor'), {
-    automaticLayout: true, minimap: {enabled: !phoneLayout(), renderCharacters: false}, fontSize: fontSize('editor'), tabSize: 2,
+    automaticLayout: true, minimap: {enabled: !phoneLayout(), renderCharacters: false}, wordWrap: phoneLayout() ? 'on' : 'off', fontSize: fontSize('editor'), tabSize: 2,
     fontFamily: editorFont.family, fontLigatures: editorFont.ligatures, lineNumbersMinChars: 3,
     scrollBeyondLastLine: false, renderWhitespace: 'selection', theme: theme === 'light' ? 'vs' : 'vs-dark',
     model: null, fixedOverflowWidgets: true, smoothScrolling: true, cursorSmoothCaretAnimation: 'on',
@@ -3462,6 +3462,7 @@ function showMenu(x, y, items) {
   menu.textContent = '';
   for (const item of items) {
     if (item === '-') { const sep = document.createElement('div'); sep.className = 'mi-sep'; menu.append(sep); continue; }
+    if (item.heading) { const h = document.createElement('div'); h.className = 'mi-heading'; h.textContent = item.label; menu.append(h); continue; }
     const row = document.createElement('div');
     row.className = 'mi' + (item.disabled ? ' disabled' : '');
     row.setAttribute('role', 'menuitem');
@@ -4079,6 +4080,23 @@ for (const name of Object.keys(MENUS)) {
   button.addEventListener('pointerenter', () => { if (document.querySelector('#menubar button.open') && !button.classList.contains('open')) open(); });
   $('menubar').append(button);
 }
+// On a phone the menu bar has no room: one ☰ button opens every menu in one list (headings File, View, Run, ...), the way phone apps do.
+{
+  const button = document.createElement('button');
+  button.id = 'menuPhone';
+  button.textContent = '\u2630';
+  button.title = 'Menu';
+  button.setAttribute('aria-label', 'Menu');
+  button.addEventListener('click', () => {
+    if (button.classList.contains('open')) { hideMenu(); return; }
+    hideMenu();
+    const items = Object.entries(MENUS).flatMap(([name, list], i) => [...(i ? ['-'] : []), {label: name, heading: true}, ...list()]);
+    const r = button.getBoundingClientRect();
+    button.classList.add('open');
+    showMenu(r.left, r.bottom, items);
+  });
+  $('menubar').prepend(button);
+}
 
 // ---- Keyboard shortcuts (work wherever the focus is, including inside the editor) -----------------------------
 
@@ -4144,7 +4162,7 @@ function runHint(target, exe) {
 // ---- Warnings, linting and formatting (clang and clang-format, both running in this page) ----------
 
 const STRICTNESS = {errors: [], normal: ['-Wall', '-Wextra'], strict: ['-Wall', '-Wextra', '-Wpedantic', '-Wshadow', '-Wconversion', '-Wformat=2', '-Wnull-dereference', '-Wcast-qual', '-Wold-style-cast', '-Woverloaded-virtual']};
-// Lifetime checks: clang's lifetime safety analysis (C++; a no-op for C), on by default, in every build and check while ticked.
+// Lifetime checks: clang's lifetime safety analysis (C++, and C with -fexperimental-lifetime-safety-c, added by the compile steps), on by default, in every build and check while ticked.
 const lifetimeFlags = () => $('lifetime').checked ? ['-Wlifetime-safety'] : [];
 const warnFlags = () => [...($('warnings').checked ? ['-Wall', '-Wextra'] : []), ...lifetimeFlags()];
 const liveWarnFlags = () => { const s = $('liveStrict').value; return s === 'normal' ? warnFlags() : s === 'errors' ? [] : [...(STRICTNESS[s] || []), ...lifetimeFlags()]; };
@@ -4220,7 +4238,7 @@ async function analyze() {
 $('analyze').addEventListener('click', analyze);
 try { $('hardening').value = localStorage.getItem('playground-hardening') || 'debug'; } catch (e) {}
 $('hardening').addEventListener('change', () => { try { localStorage.setItem('playground-hardening', $('hardening').value); } catch (e) {} });
-// clang-tidy: style, bug-prone code, modernization, performance (clang-tidy.wasm, fetched when first used). A .clang-tidy file in the project
+// clang-tidy: style, bug-prone code, modernization, performance (inside clang.xz with clang and lld: nothing more to fetch). A .clang-tidy file in the project
 // chooses the checks instead of the text field. The fixes it can make are kept, not applied: "Apply tidy fixes" does it as one step to undo.
 const DEFAULT_TIDY = '-*,bugprone-*,-bugprone-exception-escape,-bugprone-easily-swappable-parameters,clang-analyzer-*,performance-*,modernize-*,-modernize-use-trailing-return-type,-modernize-use-nodiscard,-modernize-avoid-c-arrays,readability-*,-readability-identifier-length,-readability-magic-numbers,-readability-braces-around-statements,-readability-uppercase-literal-suffix,-readability-isolate-declaration,-readability-function-cognitive-complexity,cppcoreguidelines-init-variables,cppcoreguidelines-slicing,misc-*,-misc-no-recursion,-misc-non-private-member-variables-in-classes,-misc-include-cleaner,-misc-use-internal-linkage,-misc-const-correctness,-modernize-use-std-print,-modernize-use-std-format';
 let tidyFixes = [];   // [{path, bytes}] what the last run would change
@@ -4230,7 +4248,7 @@ function updateTidyApply() {
 }
 async function tidy() {
   if ($('tidy').disabled) return;
-  setBusy(true, 'Running clang-tidy (the first time it is fetched: about 20 MB)…');
+  setBusy(true, 'Running clang-tidy…');
   tidyFixes = []; updateTidyApply();
   let result;
   try {

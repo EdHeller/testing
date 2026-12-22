@@ -51,7 +51,8 @@ req('PUT', '/_native/fs?path=%2Fwork%2Ft.c', b'int twice(int x) { return x * 2; 
 r = run('clang', ['clang', '-cc1', '-triple', 'wasm32-wasi', '-emit-obj', '-O2', '-o', '/work/t.o', '/work/t.c'])
 s, obj = req('GET', '/_native/fs?path=%2Fwork%2Ft.o')
 check('clang -cc1 compiles C to a wasm object', r['exit'] == 0 and s == 200 and obj[:4] == b'\0asm', r)
-r = run('lld', ['wasm-ld', '--no-entry', '--export=twice', '-o', '/work/t.wasm', '/work/t.o'])
+# clang.xz holds lld too (one multicall program): the program name wasm-ld picks lld
+r = run('clang', ['wasm-ld', '--no-entry', '--export=twice', '-o', '/work/t.wasm', '/work/t.o'])
 s, wasm = req('GET', '/_native/fs?path=%2Fwork%2Ft.wasm')
 check('wasm-ld links it', r['exit'] == 0 and s == 200 and wasm[:4] == b'\0asm' and b'twice' in wasm, r)
 r = run('clang', ['clang', '-cc1', '-triple', 'wasm32-wasi', '-emit-obj', '-o', '/work/bad.o', '/work/missing.c'])

@@ -2,13 +2,14 @@
 # Packs the minimal "runnable code blocks" build for web pages and mdBook books:
 # one wasm-clang/ folder of static files (no server code, no node) plus a demo page.
 #
-# Usage: build/package_embed.sh <c|cpp> <clang.wasm> <lld.wasm> <sysroots dir> <output.tar.xz>
+# Usage: build/package_embed.sh <c|cpp> <llvm.wasm> <sysroots dir> <output.tar.xz>
+#   llvm.wasm: the multicall program from build/build_llvm.sh (clang, lld and clang-tidy in one), packed as clang.xz.
 #   c:   C only. A much smaller C library bundle (no libc++).
 #   cpp: C and C++ (with an optional C++ exceptions bundle, fetched only when a block asks).
 set -euo pipefail
 
 FLAVOR=$1
-CLANG=$(realpath "$2"); LLD=$(realpath "$3"); SYSROOTS=$(realpath "$4"); OUT=$(realpath -m "$5")
+CLANG=$(realpath "$2"); SYSROOTS=$(realpath "$3"); OUT=$(realpath -m "$4")
 case "$FLAVOR" in c|cpp) ;; *) echo "flavor must be c or cpp" >&2; exit 1 ;; esac
 REPO=$(cd "$(dirname "$0")/.." && pwd)
 
@@ -23,7 +24,6 @@ cp "$REPO"/tests/wasi/toolchain.js "$REPO"/tests/wasi/wasi_host.js "$A/"
 cp "$REPO"/shared.js "$REPO"/loader.js "$REPO"/wasmfeatures.js "$REPO"/xz-decompress.min.js "$REPO"/memfs "$A/"
 cp "$REPO"/LICENSE "$REPO"/LICENSE.llvm "$REPO"/LICENSE.xz-decompress "$A/"
 xz -9e -T0 -c --check=crc32 "$CLANG" > "$A/clang.xz"
-xz -9e -T0 -c --check=crc32 "$LLD" > "$A/lld.xz"
 
 if [ "$FLAVOR" = c ]; then
   # Keep the C library and compiler headers; drop libc++, libc++abi, libunwind and their headers.

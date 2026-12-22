@@ -24,7 +24,7 @@
  * Fences and classes as in mdBook: ignore, no_run (no Run button, but the book test builds it), should_panic (the book test wants a
  * non-zero exit code or a trap), compile_fail (it wants an error from the compiler), editable.
  *
- * The files next to this script (clang.xz, lld.xz, the worker, ...) are loaded on the
+ * The files next to this script (clang.xz, which holds clang and lld, the worker, ...) are loaded on the
  * first Run. Set data-base on the script tag to load them from somewhere else.
  */
 (function () {

@@ -1,0 +1,43 @@
+--- a/clang-tools-extra/clang-tidy/tool/CMakeLists.txt
++++ b/clang-tools-extra/clang-tidy/tool/CMakeLists.txt
+@@ -39,6 +39,7 @@
+ add_clang_tool(clang-tidy
+   ClangTidyToolMain.cpp
+ 
++  GENERATE_DRIVER
+   DEPENDS
+   clang-resource-headers
+   ${support_plugins}
+@@ -51,7 +52,7 @@
+   clangTooling
+   clangToolingCore
+   )
+-target_link_libraries(clang-tidy
++clang_target_link_libraries(clang-tidy
+   PRIVATE
+   clangTidy
+   clangTidyMain
+--- a/clang-tools-extra/clang-tidy/tool/ClangTidyMain.cpp
++++ b/clang-tools-extra/clang-tidy/tool/ClangTidyMain.cpp
+@@ -22,7 +22,7 @@
+ #include "llvm/ADT/StringSet.h"
+ #include "llvm/Support/CommandLine.h"
+ #include "llvm/Support/InitLLVM.h"
+-#include "llvm/Support/PluginLoader.h" // IWYU pragma: keep
++// (no llvm/Support/PluginLoader.h: in the multicall program lld.cpp already defines its -load option, and a second one aborts at startup)
+ #include "llvm/Support/Process.h"
+ #include "llvm/Support/Signals.h"
+ #include "llvm/Support/TargetSelect.h"
+--- a/clang-tools-extra/clang-tidy/tool/ClangTidyToolMain.cpp
++++ b/clang-tools-extra/clang-tidy/tool/ClangTidyToolMain.cpp
+@@ -15,7 +15,8 @@
+ //===----------------------------------------------------------------------===//
+ 
+ #include "ClangTidyMain.h"
++#include "llvm/Support/LLVMDriver.h"
+ 
+-int main(int argc, const char **argv) {
+-  return clang::tidy::clangTidyMain(argc, argv);
++int clang_tidy_main(int argc, char **argv, const llvm::ToolContext &) {
++  return clang::tidy::clangTidyMain(argc, const_cast<const char **>(argv));
+ }

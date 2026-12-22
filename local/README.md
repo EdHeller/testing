@@ -2,7 +2,7 @@
 
 Compiles and links C and C++ to WebAssembly (WASI) with the same clang, lld, libc, libc++ and WASI layer as the page, from a terminal.
 Needs **Node 24 or newer** (Windows, macOS or Linux) and nothing else: no xz, no compiler, no network. It is a folder inside the site
-(`local/` next to `index.html`), so it uses the site's `clang.xz`, `lld.xz` and `sysroot*.tar.xz`; the first run unpacks clang and lld
+(`local/` next to `index.html`), so it uses the site's `clang.xz` (clang and lld in one program) and `sysroot*.tar.xz`; the first run unpacks it
 into `local/.cache/` (a few seconds), later runs start in about a second.
 
 ```bash

@@ -12,7 +12,10 @@ cp "$RB" "$OUT"; chmod +x "$OUT"
 zip -q -d "$OUT" .init.lua favicon.ico help.txt redbean.png || true   # redbean's own page files
 mkdir "$W/s"; cp "$HERE/redbean/init.lua" "$W/s/.init.lua"; (cd "$W/s" && zip -q -9 "$OUT" .init.lua)
 cd "$SITE"
-find . -type f ! -path './tests/*' ! -path './.git*' | sed 's|^\./||' | sort > "$W/all"
+# Only what the page uses: not the build scripts, docs, tests, native app sources, the embedding kit, the Node command-line compiler (local/)
+# or the in-memory file system's sources (about 4 MB together).
+find . -type f ! -path './tests/*' ! -path './.git*' ! -path './build/*' ! -path './docs/*' ! -path './native/*' ! -path './embed/*' \
+     ! -path './local/*' ! -path './memfs_src/*' ! -path './examples/*' | sed 's|^\./||' | sort > "$W/all"
 grep -E '\.(xz|gz|png|zip|woff2)$' "$W/all" | zip -q -0 "$OUT" -@     # compressed already: stored
 grep -vE '\.(xz|gz|png|zip|woff2)$' "$W/all" | zip -q -9 "$OUT" -@
 ls -la "$OUT"

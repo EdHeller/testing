@@ -193,6 +193,9 @@ a.downloadAll { font-weight: 600; }
 /* Menus, context menu and command palette */
 .dropmenu, .ctxmenu { position: fixed; z-index: 60; min-width: 220px; background: var(--menu); color: var(--fg); border: 1px solid var(--border); box-shadow: 0 4px 16px #0008; padding: 4px 0; border-radius: 5px; }
 .dropmenu[hidden], .ctxmenu[hidden] { display: none; }
+.ctxmenu { max-height: calc(100vh - 16px); max-height: calc(100dvh - 16px); overflow-y: auto; }
+.ctxmenu .mi-heading { padding: 6px 12px 2px; font-size: 11px; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); }
+#menuPhone { display: none; }
 .mi { display: flex; align-items: center; gap: 24px; padding: 4px 22px; cursor: pointer; white-space: nowrap; }
 .mi:hover, .mi.hot { background: var(--accent); color: var(--accent-fg); }
 .mi .key { margin-left: auto; opacity: 0.7; font-size: 12px; }
@@ -244,8 +247,16 @@ a.downloadAll { font-weight: 600; }
   #sbTarget { max-width: 45vw; overflow: hidden; text-overflow: ellipsis; }
   #activitybar { width: 44px; }
   .ab { width: 44px; height: 44px; }
-  .brand, #menubar, #sbWasm { display: none; }
-  .command-center { left: 8px; transform: none; width: calc(100% - 16px); }
+  .brand, #statusbar #sbWasm { display: none; }
+  /* The menus: one ☰ button (#menuPhone) instead of the menu bar; no keyboard, so no shortcut hints in them. */
+  #menubar > button { display: none; }
+  #menubar > button#menuPhone { display: block; font-size: 20px; min-height: 34px; padding: 0 12px; }
+  .ctxmenu .mi { min-height: 40px; align-items: center; font-size: 15px; }
+  .ctxmenu .key { display: none; }
+  .command-center { left: 52px !important; width: calc(100% - 60px) !important; }
+  /* The status bar keeps what matters (problems, what is happening, the target): no position, indentation, encoding or language. */
+  #statusbar #sbPos, #statusbar #sbIndent, #statusbar #sbLang, #statusbar .sb-enc { display: none; }
+  .command-center { transform: none; }
   /* The side bar is a drawer over the editor, closed until the file icon is tapped; a tap outside it closes it. */
   #filesPanel { position: fixed; z-index: 40; top: 35px; bottom: 22px; left: 44px; width: min(80vw, 320px) !important; min-width: 0; box-shadow: 4px 0 18px #0008; }
   #splitV { display: none; }
@@ -268,7 +279,7 @@ a.downloadAll { font-weight: 600; }
   #bottom { height: 38vh; }
   .tab { padding: 7px 8px; }
   #statusbar { font-size: 11px; }
-  #statusbar .sb-text#status { flex: 1 1 auto; }
+  #statusbar .sb-text#status { flex: 1 1 auto; min-width: 25vw; }
   .hint { display: none; }
 }
 @media (max-width: 760px) and (max-height: 520px) {   /* a phone on its side: the panel below the editor would leave no editor */

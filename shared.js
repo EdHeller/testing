@@ -1020,6 +1020,10 @@ class API {
   }
 
   async getModule(name) {
+    // lld and clang-tidy are inside clang.xz: one WebAssembly program holds all three (LLVM's multicall build, LLVM_TOOL_LLVM_DRIVER_BUILD), so
+    // they share one copy of LLVM and clang; the program name (argv[0]: clang, ld.lld, ld64.lld, wasm-ld, lld-link, clang-tidy) picks the tool.
+    // See build/build_llvm.sh.
+    if (name === 'lld' || name === 'clang-tidy') name = 'clang';
     // (programs that are driven from JavaScript, the image editor and the decompiler, still run in the page)
     if (this.native && !/^(libresprite|ghidra_decompiler2)$/.test(name)) return {native: name};
     if (this.moduleCache[name]) return this.moduleCache[name];
@@ -1077,7 +1081,8 @@ class API {
     // WebAssembly 3.0 features to use (see wasmfeatures.js), e.g. ['tail-call', 'simd128'].
     const featureArgs = (options.wasm3 || []).flatMap(f => ['-target-feature', `+${f}`]);
     // Extra warning flags (e.g. ['-Wall', '-Wextra']); with lint, only check the code (no object file).
-    const warnArgs = options.warn || [];
+    // -Wlifetime-safety: clang runs its lifetime analysis for C++ by itself; for C it also needs -fexperimental-lifetime-safety-c.
+    const warnArgs = [...(options.warn || []), ...(lang === 'c' && (options.warn || []).some(w => /^-Wlifetime-safety/.test(w)) ? ['-fexperimental-lifetime-safety-c'] : [])];
     // options.analyze: the clang static analyzer instead of the syntax check; a string of -analyzer-checker names (core,unix,...)
     const action = options.analyze ? ['-analyze', `-analyzer-checker=${options.analyze}`, '-analyzer-output=text'] : options.lint ? ['-fsyntax-only'] : ['-emit-obj'];
     // extraArgs (clang -cc1 flags, already translated from what the person typed) come after the defaults so they win.

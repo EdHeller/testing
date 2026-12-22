@@ -255,6 +255,7 @@ async function compileHosted(target, input, obj, lang, includes = [], warn = [],
     return;
   }
   const cxx = lang === 'c++';
+  if (lang === 'c' && warn.some(w => /^-Wlifetime-safety/.test(w))) warn = [...warn, '-fexperimental-lifetime-safety-c'];   // the lifetime analysis for C (see shared.js)
   if (target.os === 'dos' && cxx) throw new Error('C++ is not available for the DOS target yet (it needs a C++ library built for DOS): use C (.c files).');
   const compile = (more = []) => tool('clang', 'clang', '-cc1', '-triple', target.cc1Triple || target.triple, lint ? '-fsyntax-only' : '-emit-obj',
              ...warn, '-disable-free', '-fgnuc-version=4.2.1', '-fdeprecated-macro',

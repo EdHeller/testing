@@ -4,7 +4,7 @@
 // Everything uses relative URLs, so it works from a sub-path (mdBook, GitHub Pages project sites).
 (() => {
   'use strict';
-  const OFFLINE_FILES = ['clang.xz', 'lld.xz', 'sysroot.tar.xz', 'sysroot-wasi-eh.tar.xz', 'sysroot-linux-x86_64.tar.xz', 'memfs', 'xz-decompress.min.js'];
+  const OFFLINE_FILES = ['clang.xz', 'sysroot.tar.xz', 'sysroot-wasi-eh.tar.xz', 'sysroot-linux-x86_64.tar.xz', 'memfs', 'xz-decompress.min.js'];
   const standalone = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
   const store = {
     get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } },
