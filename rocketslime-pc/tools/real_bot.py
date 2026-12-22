@@ -10,6 +10,7 @@ The leaf challenge is played by the port bot's policy on a shadow scene that is 
 and the drift is logged), so the two stay in step as long as the port's physics are right - which makes a drift a finding.
 RAM used (measured, docs/forest_notes.md): Rocket's actor x / y (24.8) at 0x02143b20 / 0x02143b24, chapter flags bitmap at 0x0213b260, gold u32 0x0213b0c0.
 Needs: the py-desmume venv (also pygame, numpy, capstone, pillow), RSPC_ROM, SDL dummy drivers."""
+import math
 import os, sys, struct, time
 os.environ.setdefault("SDL_VIDEODRIVER", "dummy"); os.environ.setdefault("SDL_AUDIODRIVER", "dummy"); os.environ.setdefault("RSPC_AUDIO", "0")
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -262,7 +263,7 @@ def has_control(real, probe=12):
         return real.pos()
     base = run(())
     moved = False
-    for k in (pygame.K_RIGHT, pygame.K_DOWN):
+    for k in (pygame.K_RIGHT, pygame.K_DOWN, pygame.K_LEFT, pygame.K_UP):
         q = run({k})
         if abs(q[0] - base[0]) + abs(q[1] - base[1]) > 3.0:
             moved = True
@@ -365,9 +366,140 @@ def story_control(run, label, limit=9000, every=240, settle=2, skip=0):
     return False
 
 
+def actor(real, slot):
+    for k, kind, x, y in real_actors(real):
+        if k == slot:
+            return kind, x, y
+    return None
+
+
+def walk_real(run, goal, radius=3.0, timeout=900, layer=None):
+    """Walk to `goal` with the path search on the real game's loaded terrain plane (valid whenever the map signature is a real room: any size but 32x32 / None)."""
+    import bot as B
+    sc = RealScene(run.real)
+    for h in B.walk(sc, goal, radius=radius, timeout=timeout, layer=layer):
+        run.real.frame(h)
+        sc.sync()
+    x, y = run.real.pos()
+    return math.hypot(x - goal[0], y - goal[1]) <= radius + 2
+
+
+def advance(run, goal, radius=10.0, layer=None, tries=6, timeout=2500, label="advance"):
+    """Walk to `goal` on the real terrain; a zone that starts a story stops the walk (Rocket no longer answers the pad): A until he answers again, then walk on. -> True once within `radius`."""
+    for t in range(tries):
+        if walk_real(run, goal, radius=radius, timeout=timeout, layer=layer):
+            return True
+        story_control(run, "%s story %d" % (label, t), limit=7000, skip=200)
+    return False
+
+
+def blast_from(run, scene_name, target_x, target_y, dx=-90.0, d=2, charge=24, fly=60, layer=None):
+    """Walk to (target_x + dx, target_y) with the path search on the port scene's terrain at the real position and blast in direction d (2 = right): opens a box (Swotsy's, Stony's)."""
+    import bot as B
+    view = run.view(scene_name)
+    if mapsig(run.real) in (None, (32, 32)):
+        drive(run.real, view, B.walk(view, (target_x + dx, target_y), radius=3.0, timeout=900), 900)
+    else:
+        walk_real(run, (target_x + dx, target_y), layer=layer)
+    drive(run.real, view, B.dash_dir(d, charge=charge, fly=fly), 200)
+    for _ in range(100):
+        run.real.frame(set())
+
+
+def carry_and_throw(run, scene_name, spot, face, limit=1500):
+    """Rocket carries a rescued friend (the game's own 'throw me from here' spot): walk to `spot`, face `face` (a key) for a few frames, B (x key)."""
+    import bot as B
+    view = run.view(scene_name)
+    drive(run.real, view, B.walk(view, spot, radius=4.0, timeout=limit), limit)
+    mash(run.real, 150)                                    # the friend's message
+    for _ in range(10):
+        run.real.frame({face})
+    for _ in range(4):
+        run.real.frame({pygame.K_x})
+    for _ in range(60):
+        run.real.frame(set())
+
+
+def phase_forest_puzzles1(run):
+    """Forewood room 1 -> room 2 (all verified on the real game): blast the yellow box (Swotsy's, 90 px left of it, dash right) -> A through his thanks -> carry him west to x 178 (the game says 'you can throw me from
+    here') -> face left and B -> A through the story -> walk north to the letter (690, 60) and out of the room at (694, 6) -> room 2 (a different map: 'forest_room2' in the port)."""
+    import bot as B
+    for attempt in range(4):                               # walking right starts a story (the box appears); A through it, then walk and blast again
+        blast_from(run, "forest_play2", 608.0, 144.0)
+        a = actor(run.real, 4)
+        if a and abs(a[1] - run.real.pos()[0]) < 6:
+            run.say("box opened on attempt", attempt)
+            break
+        mash(run.real, 900)
+    mash(run.real, 1700)
+    carry_and_throw(run, "forest_carry", (178.0, 144.0), pygame.K_LEFT)
+    mash(run.real, 1300)
+    sc = RealScene(run.real)
+    for goal in ((690.0, 60.0), (694.0, 6.0)):
+        sc.sync()
+        for h in B.walk(sc, goal, radius=8.0, timeout=2500):
+            run.real.frame(h)
+            sc.sync()
+    for _ in range(150):
+        run.real.frame({pygame.K_UP})
+    mash(run.real, 200)
+    return True
+
+
+def phase_forest_puzzles2(run):
+    """Forewood room 2 (map 80x136): A through the entry story, walk on to the Wise One's trigger (300, 900), A through his scene until Rocket answers the pad, blast Stony's box (527, 873) from 65 px left, A until
+    the pad answers, carry Stony north of the cart (528, 868), face down and B when the cart (slot 55) is right below: he rides the cart west ('15 slimes to go')."""
+    r = run.real
+    story_control(run, "room2 entry", limit=3000, skip=200)
+    walk_real(run, (300.0, 900.0), radius=8.0)
+    story_control(run, "wise", limit=6000, skip=200)
+    for attempt in range(4):                               # walking towards the box starts a story first (as in room 1); then the blast opens it
+        blast_from(run, "forest_room2b", 527.0, 873.0, dx=-65.0)
+        story_control(run, "stony box", limit=6000, skip=200)
+        a = actor(r, 4)
+        if a and a[0] == 0x1c and abs(a[1] - r.pos()[0]) < 6 or not a:
+            break
+    a = actor(r, 4)
+    run.say("after the box: slot 4", a, "pos", r.pos())
+    walk_real(run, (528.0, 868.0), radius=3.0)
+    for _ in range(900):                                   # the cart runs on its rails: throw when it is right below (slot 55, kind 0x20: x within 12 px of 528)
+        c = actor(r, 55)
+        if c and abs(c[1] - 528.0) < 12.0 and c[0] == 0x20:
+            break
+        r.frame(set())
+    for _ in range(3):
+        r.frame({pygame.K_DOWN})
+    for _ in range(4):
+        r.frame({pygame.K_x})
+    for _ in range(300):
+        r.frame(set())
+    story_control(run, "cart", limit=6000, skip=200)
+    return True
+
+
+def phase_forest_puzzles3(run):
+    """Forewood room 3 (map 136x86, a fenced mound): from the cart scene walk on towards (650, 800) (the way into the room), to (190, 460) (the 'look' zone x 176..208, y 384..544 stops the walk with a story:
+    A), to (600, 100) (the gate zone x 592..608, y < 256: story), then up the ramp to the raised floor (path search with the terrain layers) and blast the prisoner box (240, 432) from (182, 432) with a dash right:
+    Mother Glooperior climbs out and the rail cart takes them away (the rail ride ends at about (723, 225..400) -> (760, 611))."""
+    r = run.real
+    story_control(run, "cart", limit=4000, skip=0, every=240)
+    for goal, rad, lay in (((650.0, 800.0), 10.0, None), ((190.0, 460.0), 10.0, None), ((600.0, 100.0), 10.0, None), ((182.0, 432.0), 6.0, 1)):
+        ok = advance(run, goal, radius=rad, layer=lay, timeout=2500, label="room3 %s" % (goal,))
+        run.say("room3 goal", goal, "reached" if ok else "NOT reached", "at", r.pos())
+        if not ok:
+            return False
+        story_control(run, "room3 settle", limit=8000, skip=0, every=240)
+    import bot as B
+    view = run.view("forest_room3c")
+    drive(r, view, B.dash_dir(2, charge=24, fly=40), 200)
+    for i in range(10):
+        story_control(run, "mother %d" % i, limit=4000, skip=200, every=240)
+        run.say("after blast: pos", r.pos())
+    return True
+
+
 CHAIN = [  # (port scene, kind) after forest_play: "play" = the port bot's policy on the real position, "story" = A until the pad answers
-    ("forest_play2", "play"), ("forest_carry", "play"), ("forest_room2", "play"),
-    ("forest_room2b", "play"), ("forest_room2c", "play"), ("forest_room2d", "play"), ("forest_room3", "play"), ("forest_room3c", "play"),
+    ("forest_room2", "play", 900), ("forest_wise", "story", 0), ("forest_room2b", "play", 700),
 ]
 
 
@@ -376,14 +508,14 @@ def phase_forest_chain(run, first=0, last=99):
     Logs the real frames per scene and the position at the end of each."""
     import playthrough as PT
     r = run.real
-    for name, kind in CHAIN[first:last]:
+    for name, kind, lim in CHAIN[first:last]:
         t0 = r.f
         view = run.view(name)
         sig0 = mapsig(r)
         pol = PT.POLICIES.get(name)
         if kind == "play" and pol:
             gen = pol(view.sc)
-            drive(r, view, gen, 4000, done=lambda: mapsig(r) != sig0)
+            drive(r, view, gen, lim)
             run.say(name, "policy ended at", r.pos(), "map", sig0, "->", mapsig(r), "after", r.f - t0, "frames")
         ok = story_control(run, name, limit=9000, skip=200)
         run.say("scene", name, "total real frames", r.f - t0, "ok" if ok else "NO CONTROL")
@@ -393,9 +525,14 @@ def phase_forest_chain(run, first=0, last=99):
     return True
 
 
+class _Obj:
+    pass
+
+
 class RealScene:
-    """A scene-like object for the port bot's path search built from the real game's loaded terrain plane (RAM), so the planner works in any room, ported or not: x, y = Rocket, solid() = the game's
-    own box test (actor_move.BOX against the plane's blocked cells), size = the room in pixels."""
+    """A scene-like object for the port bot's path search built from the real game's loaded terrain planes (RAM), so the planner works in any room, ported or not: x, y = Rocket, solid() = the game's
+    own box test (actor_move.BOX) against plane 0 with the terrain-layer rule (bit 3 blocks, a height level h < 3 above Rocket's layer blocks), col.layer_code() = plane 1 (the code 0x23 / 0x24 / 0x36 / 0x37 cells
+    switch the layer; Rocket's layer is tracked from them as the game does), size = the room in pixels."""
     done = False
 
     def __init__(self, real):
@@ -408,25 +545,46 @@ class RealScene:
         t = m.read_long(0x213B01C)
         h = m.read_long(t)
         self.W, self.H = m.read_short(h), m.read_short(h + 2)
-        p8 = m.read_long(t + 8)
-        self.plane = bytes(m.read_byte(p8 + i) for i in range(self.W * self.H))
+        n = self.W * self.H
+        p8, p16 = m.read_long(t + 8), m.read_long(t + 16)
+        self.plane = bytes(m.read_byte(p8 + i) for i in range(n))
+        self.plane1 = bytes(m.read_byte(p16 + i) for i in range(n))
         self.size = (self.W * 8, self.H * 8)
-        self.cb = actor_move.cell_blocks
         self.box = actor_move.BOX
-        self.x, self.y = self.real.pos()
+        self.rocket = _Obj()
+        self.rocket.z = 0
+        self.rocket.layer = 0
+        self.col = self
+        self.sync()
+
+    def layer_code(self, x, y):
+        cx, cy = int(x) >> 3, int(y) >> 3
+        if cx < 0 or cy < 0 or cx >= self.W or cy >= self.H:
+            return 0
+        return self.plane1[cy * self.W + cx]
 
     def sync(self):
-        self.x, self.y = self.real.pos()
+        from rspc.engine import terrain
+        x, y = self.real.pos()
+        self.rocket.x, self.rocket.y = x, y
+        v = terrain.effect(self.layer_code(x, y)).get("layer")
+        if v is not None:
+            self.rocket.layer = v
 
-    def _cell(self, px, py):
+    def _cell(self, px, py, layer):
         cx, cy = int(px) >> 3, int(py) >> 3
         if cx < 0 or cy < 0 or cx >= self.W or cy >= self.H:
             return True
-        return self.cb(self.plane[cy * self.W + cx])
+        v = self.plane[cy * self.W + cx]
+        if v & 8:
+            return True
+        h = v & 7
+        return h < 3 and h > layer
 
     def solid(self, x, y):
         l, r, t, b = self.box
-        return any(self._cell(x + a, y + c) for a in (l, r) for c in (t, b))
+        lay = self.rocket.layer
+        return any(self._cell(x + a, y + c, lay) for a in (l, r) for c in (t, b))
 
 
 def phase_forest_nav(run, goal_x=None, limit=6000):
@@ -464,7 +622,7 @@ def real_actors(real):
     for k in range(0, 64):
         a = 0x2143B20 + k * 0x11C
         x, y = m.read_long(a) / 256.0, m.read_long(a + 4) / 256.0
-        if 0 < x < 1200 and 0 < y < 260:
+        if 0 < x < 2000 and 0 < y < 2000:
             out.append((k, u.read_short(a + 0x18), x, y))
     return out
 
@@ -530,7 +688,7 @@ def phase_story_chain(run):
     return True
 
 
-PHASES = [("boot", phase_boot), ("leaf", phase_leaf), ("garden_free", phase_garden_free), ("garden_town", phase_garden_town), ("town_to_forest", phase_town_to_forest), ("forest_play", phase_forest_play), ("forest_chain", phase_forest_chain), ("forest_nav", phase_forest_nav), ("explore", phase_explore), ("story_chain", phase_story_chain)]
+PHASES = [("boot", phase_boot), ("leaf", phase_leaf), ("garden_free", phase_garden_free), ("garden_town", phase_garden_town), ("town_to_forest", phase_town_to_forest), ("forest_play", phase_forest_play), ("forest_puzzles1", phase_forest_puzzles1), ("forest_puzzles2", phase_forest_puzzles2), ("forest_puzzles3", phase_forest_puzzles3), ("forest_chain", phase_forest_chain), ("forest_nav", phase_forest_nav), ("explore", phase_explore), ("story_chain", phase_story_chain)]
 
 
 def main():

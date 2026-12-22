@@ -561,3 +561,14 @@ Run from a state: `real_bot.py OUT garden_town town_to_forest --state STATE` (st
   Opening it needs the room's puzzles done first (box / Swotsy / carry): not yet reproduced on the real game.
 - Next: (1) drive the real game's puzzles from real_actors() (blast the box that holds Swotsy, catch and carry him, as in forest_play2/forest_carry) instead of the port's actors; (2) or lock-step the port scene with the real one: the port
   plays (its actors known), the same keys go to the real game, resynchronise at scene boundaries by waiting for the real map/actor signature (needs T4's timing fixes first).
+
+## Forest puzzles driven from the real game (tools/real_bot.py: forest_puzzles1 / 2 / 3)
+Verified on the real game, closed loop, positions from RAM only (real_actors for the boxes and the cart):
+- Room 1 (map 144x32): walking right shows the box (slot 4, kind 0x14, at 608,144) and starts a story; A; walk to 90 px left of it and blast right (fly 60) -> Swotsy is freed; A; carry him west to x 178 (his own
+  hint: "you can throw me from here, face town and press B"): face left, B (x key); A; walk north to (690, 60), (694, 6): room 2.
+- Room 2 (map 80x136, the plane of this room loads a few frames after the change): entry story, walk to (300, 900) (Wise One story), walk towards Stony's box (slot 4, kind 0x1c, 552,873): story, blast right from
+  65 px left; A until it opens; carry Stony north of the cart (528, 868) facing down; throw (B) when the cart (slot 55, kind 0x20) is right below: 15 slimes to go.
+- Room 3 (136x86): the path search now models terrain layers (RealScene reads plane 0 and plane 1: t+8, t+16 of the map record; codes 0x23/0x24/0x36/0x37 switch the layer): reached the raised floor (182, 432) and blasted
+  the box at (240, 432): Mother Glooperior and the rail ride.
+- Real frame counts for the timing tests (T4): room1 box story ~900 + Swotsy story ~1,700; room 2 entry 529, Wise One 2,737, Stony story ~1,630 + 750, cart 800; room 3 look story 553-577, gate 529+, the ride 529 per stop.
+- Actor kinds seen (+0x18): 0x28 Rocket, 0x14 Swotsy's box (room 1), 0x1c Stony's box, 0x20 rail cart / platform, 0x16 chest/sign, 0x10 NPC/plant.
