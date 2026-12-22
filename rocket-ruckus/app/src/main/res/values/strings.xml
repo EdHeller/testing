@@ -1,0 +1,26 @@
+<resources>
+    <string name="app_name">Rocket Ruckus</string>
+    <string name="tagline">Pull back, let go, knock it all down.</string>
+    <string name="levels">Levels</string>
+    <string name="restart">Restart</string>
+    <string name="sound_on">Sound on</string>
+    <string name="sound_off">Sound off</string>
+    <string name="next">Next level</string>
+    <string name="retry">Try again</string>
+    <string name="cleared">Cleared</string>
+    <string name="failed">Out of shots</string>
+    <string name="all_done">That was the last level</string>
+    <string name="survivors">Still standing: %1$d</string>
+    <string name="shots_used">Shots used: %1$d\nThree stars: %2$d or fewer</string>
+    <string name="aim_help">Drag back anywhere, then let go to fire</string>
+    <string name="rocket">Rocket</string>
+    <string name="grenade">Grenade</string>
+    <string name="cluster">Cluster</string>
+    <string name="vortex">Vortex</string>
+    <string name="grenade_help">Grenades bounce, then go off after two seconds</string>
+    <string name="cluster_help">Clusters scatter bomblets where they land</string>
+    <string name="vortex_help">A vortex drags everything in before it blows</string>
+    <string name="rope_help">Blast a rope to drop what hangs from it</string>
+    <string name="steel_help">Steel stops blasts. Find a way around it</string>
+    <string name="tnt_help">Red barrels explode too</string>
+</resources>
