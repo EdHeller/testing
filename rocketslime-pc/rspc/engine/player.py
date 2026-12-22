@@ -85,6 +85,7 @@ class Physics:
     GLOW_PALETTE_FRAME = 120 # palette cycling begins (one of 4 palettes every 4 frames)
     POWER_MAX = 8192.0
     DASH_BASE, DASH_GLOW = 768.0 / 256, 2816.0 / 256       # fly speed = 768 + power/8 (24.8), or 2816 when glowing
+    FLY_BY_HELD = {18: 9, 19: 9, 21: 10, 23: 11, 25: 12, 33: 13, 41: 14, 49: 15}                                      # held frames -> frames at fly speed where the real game differs from the power formula (measured)
     FLY_MIN, FLY_MAX, FLY_GLOW = 10, 16, 16                # frames at fly speed (T), see _dash_params
     BOUNCE_PAUSE = 15        # state 6: frozen with the direction mirrored: 15 rows of it, and the dash moves again 16 frames after the hit (measured, leaf arena)
     MAX_BOUNCES = 4
@@ -105,7 +106,7 @@ class Physics:
     # The game samples terrain at a single point (the actor origin + velocity, see ARM 0x0203056c);
     # Rocket's sprite is centred on that origin (24x24: x -11..+11, y -12..+11).
     HALF_W, FOOT = 0, 0
-    DASH_BOX = (-8, 7, -2, 12)   # left, right, up, down reach of the box a dash is tested with
+    DASH_BOX = (-8, 12, -2, 12)   # left, right, up, down reach of the box a dash is tested with
 
 
 def read_axes(keys):
@@ -289,6 +290,7 @@ class Rocket:
         else:
             speed = math.floor((P.DASH_BASE + power / 8.0 / 256) * 4.0) / 4.0        # the real speed is a multiple of 1/4 px (measured, charges 18..56)
             fly = int(min(P.FLY_MAX, max(P.FLY_MIN, P.FLY_MIN + math.floor((power - 1536) / 1024 + 0.5))))
+            fly = P.FLY_BY_HELD.get(n, fly)
         burst = 1 + int(power) // 2048          # measured against the real game for charges of 18..60 frames: 1 below 2048, 2 below 4096, 3 below 6144, 4 below 8192, else 5
         return power, speed, fly, burst
 
@@ -308,15 +310,15 @@ class Rocket:
     def _start_dash(self, n):
         dx, dy = DIRS[self.dir]
         diag = bool(dx and dy)
-        pwr = self.pwr
+        pwr = math.floor(self.pwr / 256.0) * 256.0         # the stored power runs in steps of 128 but a blast uses it in whole 256s (measured: charge 27 and 26 blast alike)
         solid = getattr(self, "_solid", None)
         if solid and not diag:
             # the burst's first step (power / 2) is cut to half the free run: the whole burst (v + v/2 + ...) must fit before the wall (real: 11 px of 22.5 left, 10 of 20.5)
             run = math.floor(self._free_run(dx, dy, solid, 8192.0 / 256) / 2.0)
             pwr = min(pwr, run * 2 * 256.0)
-        capped = pwr < self.pwr
+        capped = pwr < math.floor(self.pwr / 256.0) * 256.0
         power, speed, fly, burst = self.dash_params(min(n, Physics.GLOW_FRAMES - 1) if capped else n, pwr)      # a wall-limited dash is never the glow dash
-        burst = self.dash_params(n, self.pwr)[3]         # the burst's length comes from the stored power, the speeds from the wall-limited one (measured)
+        burst = self.dash_params(n, math.floor(self.pwr / 256.0) * 256.0)[3]         # the burst's length comes from the stored power, the speeds from the wall-limited one (measured)
         self.dash = dict(mode="burst", k=1, power=power / 256.0, speed=speed, fly=fly, burst=burst, left=fly,
                          dx=dx, dy=dy, kd=0.7071 if diag else 1.0, ks=0.8 if diag else 1.0, v=0.0, pause=0,
                          hit=0, glow=n >= Physics.GLOW_FRAMES and not capped)

@@ -390,3 +390,12 @@ class RealBlastTable(unittest.TestCase):
         real = {18: 3.25, 21: 4.0, 24: 4.75, 27: 5.0, 29: 5.25, 33: 5.5, 37: 5.75, 41: 6.0, 45: 6.25, 49: 6.5, 53: 6.75, 57: 7.0}
         for n, v in real.items():
             self.assertEqual(Rocket.dash_params(n)[1], v, n)
+
+    def test_fly_frames_follow_the_real_table(self):
+        """Frames at the fly speed for a release after n held frames (real game, port n = real n - 1): the power formula except at the eight charges the table lists."""
+        from rspc.engine.player import Rocket, Physics
+        self.assertEqual({n: Physics.FLY_BY_HELD[n] for n in (18, 19, 21, 23, 25, 33, 41, 49)}, {18: 9, 19: 9, 21: 10, 23: 11, 25: 12, 33: 13, 41: 14, 49: 15})
+        self.assertEqual(Rocket.dash_params(33)[2], 13)
+        self.assertEqual(Rocket.dash_params(34)[2], 14)
+        self.assertEqual(Rocket.dash_params(41)[2], 14)
+        self.assertEqual(Rocket.dash_params(42)[2], 15)
