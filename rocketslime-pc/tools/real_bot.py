@@ -190,6 +190,13 @@ def phase_leaf(run):
             if d > th and th not in seen:
                 seen.add(th)
                 run.say("drift >", th, "at leaf frame", i, "keys", sorted(pygame.key.name(k) for k in held), "real", (round(rx, 1), round(ry, 1)), "port", (round(sc.rocket.x, 1), round(sc.rocket.y, 1)), "port state", sc.rocket.state)
+        rc = r.emu.memory.unsigned.read_long(0x0213AF68)          # the real game's count of cleared leaf cells (docs/backgrounds_and_layers.md: 61 = CLEAN SWEEP)
+        pc = 61 - len(sc.field.leaf_tiles)
+        if rc != pc and "cnt" not in seen:
+            seen.add("cnt")
+            run.say("cleared-count differs at leaf frame", i, "real", rc, "port", pc, "real pos", (round(rx, 1), round(ry, 1)), "port state", sc.rocket.state)
+        if i % 600 == 0 and sc.field.leaf_tiles and len(sc.field.leaf_tiles) < 8:
+            run.say("  leaves left", sorted(sc.field.leaf_tiles))
         if i % 300 == 0:
             run.say("leaf frame", i, "remaining", sorted(sc.field.leaf_tiles)[:4], "real", (round(rx, 1), round(ry, 1)), "port", (round(sc.rocket.x, 1), round(sc.rocket.y, 1)), "tiles left", len(sc.field.leaf_tiles), "drift", round(d, 1))
         if sc.cleared and i > 0 and sc.after > 5:

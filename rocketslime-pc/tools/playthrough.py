@@ -65,6 +65,10 @@ def tutorial(sc):
     yield set(), {START}
 
 
+def random_dir(_r=__import__('random').Random(7)):
+    return _r.randrange(8)
+
+
 def leaf_challenge(sc):
     """Clear the leaf bed with Elasto Blasts: pick the line (8 directions, from a spot on a 24 px grid) that crosses most of the leaf cells left, walk to its start, dash along it; repeat."""
     import math
@@ -85,7 +89,7 @@ def leaf_challenge(sc):
             for d in range(8):
                 dx, dy = B.DIRS[d]
                 hit = set()
-                for k in range(0, 100, 4):
+                for k in range(0, 48, 3):
                     for t in near.get((int(sx + dx * k) >> 3, int(sy + dy * k) >> 3), ()):
                         hit.add(t)
                 if not hit:
@@ -93,11 +97,28 @@ def leaf_challenge(sc):
                 score = len(hit) / (math.hypot(sx - x, sy - y) / 1.5 + 70)
                 if best is None or score > best[0]:
                     best = (score, sx, sy, d)
+        if best is None:                                          # the last stragglers: finer grid of start spots, every step along the line
+            for sx in range(8, 252, 4):
+                for sy in range(8, 188, 4):
+                    if blocked(sx, sy):
+                        continue
+                    for d in range(8):
+                        dx, dy = B.DIRS[d]
+                        hit = set()
+                        for k in range(0, 48, 2):
+                            for t in near.get((int(sx + dx * k) >> 3, int(sy + dy * k) >> 3), ()):
+                                hit.add(t)
+                        if hit:
+                            score = len(hit) / (math.hypot(sx - x, sy - y) / 1.5 + 70)
+                            if best is None or score > best[0]:
+                                best = (score, sx, sy, d)
         if best is None:
-            yield set()
+            sc_tiles = sorted(tiles)[0]                       # nothing lines up: walk onto the leaf itself and dash from there
+            yield from walk(sc, (sc_tiles[0] * 8 + 4, sc_tiles[1] * 8 + 4), radius=3.0, timeout=400)
+            yield from dash_dir(random_dir(), charge=20, fly=45)
             continue
         _s, sx, sy, d = best
-        yield from walk(sc, (sx, sy), radius=3.0, timeout=400)
+        yield from walk(sc, (sx, sy), radius=1.2, timeout=400)      # tile-exact: the line was chosen for this very pixel
         yield from dash_dir(d, charge=20, fly=45)
 
 
