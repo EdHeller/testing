@@ -365,6 +365,110 @@ def story_control(run, label, limit=9000, every=240, settle=2, skip=0):
     return False
 
 
+CHAIN = [  # (port scene, kind) after forest_play: "play" = the port bot's policy on the real position, "story" = A until the pad answers
+    ("forest_play2", "play"), ("forest_carry", "play"), ("forest_room2", "play"),
+    ("forest_room2b", "play"), ("forest_room2c", "play"), ("forest_room2d", "play"), ("forest_room3", "play"), ("forest_room3c", "play"),
+]
+
+
+def phase_forest_chain(run, first=0, last=99):
+    """The forest rooms 2.. : for each port scene of CHAIN run its policy on the real game until the room changes (map signature) or the policy ends, then A through whatever follows until the pad answers.
+    Logs the real frames per scene and the position at the end of each."""
+    import playthrough as PT
+    r = run.real
+    for name, kind in CHAIN[first:last]:
+        t0 = r.f
+        view = run.view(name)
+        sig0 = mapsig(r)
+        pol = PT.POLICIES.get(name)
+        if kind == "play" and pol:
+            gen = pol(view.sc)
+            drive(r, view, gen, 4000, done=lambda: mapsig(r) != sig0)
+            run.say(name, "policy ended at", r.pos(), "map", sig0, "->", mapsig(r), "after", r.f - t0, "frames")
+        ok = story_control(run, name, limit=9000, skip=200)
+        run.say("scene", name, "total real frames", r.f - t0, "ok" if ok else "NO CONTROL")
+        run.checkpoint("chain_" + name)
+        if not ok:
+            return False
+    return True
+
+
+class RealScene:
+    """A scene-like object for the port bot's path search built from the real game's loaded terrain plane (RAM), so the planner works in any room, ported or not: x, y = Rocket, solid() = the game's
+    own box test (actor_move.BOX against the plane's blocked cells), size = the room in pixels."""
+    done = False
+
+    def __init__(self, real):
+        self.real = real
+        self.load()
+
+    def load(self):
+        from rspc.engine import actor_move
+        m = self.real.emu.memory.unsigned
+        t = m.read_long(0x213B01C)
+        h = m.read_long(t)
+        self.W, self.H = m.read_short(h), m.read_short(h + 2)
+        p8 = m.read_long(t + 8)
+        self.plane = bytes(m.read_byte(p8 + i) for i in range(self.W * self.H))
+        self.size = (self.W * 8, self.H * 8)
+        self.cb = actor_move.cell_blocks
+        self.box = actor_move.BOX
+        self.x, self.y = self.real.pos()
+
+    def sync(self):
+        self.x, self.y = self.real.pos()
+
+    def _cell(self, px, py):
+        cx, cy = int(px) >> 3, int(py) >> 3
+        if cx < 0 or cy < 0 or cx >= self.W or cy >= self.H:
+            return True
+        return self.cb(self.plane[cy * self.W + cx])
+
+    def solid(self, x, y):
+        l, r, t, b = self.box
+        return any(self._cell(x + a, y + c) for a in (l, r) for c in (t, b))
+
+
+def phase_forest_nav(run, goal_x=None, limit=6000):
+    """Walk east through the forest with the path search on the real terrain plane, A-mashing in between (cut scenes, signs). Logs each time the room (map size) changes."""
+    import bot as B
+    r = run.real
+    sc = RealScene(r)
+    goal = (goal_x or sc.size[0] - 24, 144.0)
+    sig = mapsig(r)
+    t = 0
+    while t < limit:
+        sc.sync()
+        gen = B.walk(sc, goal, radius=8.0, timeout=300)
+        for held in gen:
+            r.frame(held)
+            t += 1
+            sc.sync()
+        mash(r, 30)
+        t += 30
+        if mapsig(r) != sig:
+            run.say("room change", sig, "->", mapsig(r), "at", r.pos())
+            sig = mapsig(r)
+            sc.load()
+            goal = (goal_x or sc.size[0] - 24, 144.0)
+        if t % 600 < 330:
+            run.say("nav pos", r.pos(), "goal", goal)
+    return True
+
+
+def real_actors(real):
+    """The game's actor table: records of 0x11c bytes from Rocket's (0x02143b20), slot k at +k*0x11c: x, y in 24.8 at +0 / +4, kind at +0x18 (16 bit; Rocket 0x28). -> [(slot, kind, x, y)] for slots that hold a
+    position inside a room. Used to see where the real game's boxes, Swotsy, Stony, enemies and carried things are (the port bot's policies need these, they read the port's own actors)."""
+    m, u = real.emu.memory.signed, real.emu.memory.unsigned
+    out = []
+    for k in range(0, 64):
+        a = 0x2143B20 + k * 0x11C
+        x, y = m.read_long(a) / 256.0, m.read_long(a + 4) / 256.0
+        if 0 < x < 1200 and 0 < y < 260:
+            out.append((k, u.read_short(a + 0x18), x, y))
+    return out
+
+
 def phase_explore(run, count=6):
     """Find where the real game gives control back after the garden (log + checkpoint each time); the next phases are written from this list."""
     for n in range(count):
@@ -426,7 +530,7 @@ def phase_story_chain(run):
     return True
 
 
-PHASES = [("boot", phase_boot), ("leaf", phase_leaf), ("garden_free", phase_garden_free), ("garden_town", phase_garden_town), ("town_to_forest", phase_town_to_forest), ("forest_play", phase_forest_play), ("explore", phase_explore), ("story_chain", phase_story_chain)]
+PHASES = [("boot", phase_boot), ("leaf", phase_leaf), ("garden_free", phase_garden_free), ("garden_town", phase_garden_town), ("town_to_forest", phase_town_to_forest), ("forest_play", phase_forest_play), ("forest_chain", phase_forest_chain), ("forest_nav", phase_forest_nav), ("explore", phase_explore), ("story_chain", phase_story_chain)]
 
 
 def main():

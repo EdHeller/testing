@@ -551,3 +551,13 @@ Run from a state: `real_bot.py OUT garden_town town_to_forest --state STATE` (st
 2. T4: from those logs make `tests/test_scene_timing.py` (reference frame counts in numbers only): story scenes (town_attack ... forest_intro), leaf countdown, narration; fix the port's delays until equal.
 3. T3 leftovers: bottom-wall walk in the leaf arena (1.5 px), diagonal wall blasts (leading-edge rule from the dash routine; trace its ARM9 routine with the lifter oracle as for walking), glow dash, actor hits.
 4. T6: for each new scene after the town: trace script and map changes from the real run, write the scene JSON from numbers only, port behaviour with the lifter, compare side by side (shot_diff) and with lockstep position traces.
+
+## Forest rooms 2.. on the real game (findings, this session)
+- Port policies ("forest_carry", "forest_room2" ...) do not work on the real game as they are: they read the PORT scene's actors (Swotsy, Stony, boxes), only Rocket is synced from the real RAM. Run on the real game they time out
+  (4,000 frames each; the real game still scrolls on, with control back after each story_control).
+- Tools added: `RealScene` (path search on the real terrain plane in any room, no port scene needed), `phase_forest_nav` (walks east with it: reaches x 1064 of the 1152-wide first forest room), `real_actors()`
+  (the game's actor table, 0x11c-byte records from 0x02143b20: x, y, kind).
+- At x 1072..1120 (y 112..216) the plane holds a 0x0a wall block (a wooden barricade with a ladder-like top); the way east (x >= 1120, free cells) is behind it; the room is entered 3 times through a (32,32) cut-scene room at x 1064.
+  Opening it needs the room's puzzles done first (box / Swotsy / carry): not yet reproduced on the real game.
+- Next: (1) drive the real game's puzzles from real_actors() (blast the box that holds Swotsy, catch and carry him, as in forest_play2/forest_carry) instead of the port's actors; (2) or lock-step the port scene with the real one: the port
+  plays (its actors known), the same keys go to the real game, resynchronise at scene boundaries by waiting for the real map/actor signature (needs T4's timing fixes first).
