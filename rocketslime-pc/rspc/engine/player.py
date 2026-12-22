@@ -85,7 +85,7 @@ class Physics:
     GLOW_PALETTE_FRAME = 120 # palette cycling begins (one of 4 palettes every 4 frames)
     POWER_MAX = 8192.0
     DASH_BASE, DASH_GLOW = 768.0 / 256, 2816.0 / 256       # fly speed = 768 + power/8 (24.8), or 2816 when glowing
-    FLY_BY_HELD = {18: 9, 19: 9, 21: 10, 23: 11, 25: 12, 33: 13, 41: 14, 49: 15}                                      # held frames -> frames at fly speed where the real game differs from the power formula (measured)
+    FLY_BY_HELD = {17: 8, 18: 9, 19: 9, 21: 10, 23: 11, 25: 12, 33: 13, 41: 14, 49: 15}                                      # held frames -> frames at fly speed where the real game differs from the power formula (measured)
     FLY_MIN, FLY_MAX, FLY_GLOW = 10, 16, 16                # frames at fly speed (T), see _dash_params
     BOUNCE_PAUSE = 15        # state 6: frozen with the direction mirrored: 15 rows of it, and the dash moves again 16 frames after the hit (measured, leaf arena)
     MAX_BOUNCES = 4
@@ -350,6 +350,7 @@ class Rocket:
             d["left"] -= 1
             if d["left"] <= 0:
                 d["mode"], d["v"] = "slow", d["speed"] * d["ks"]
+                d["fly_end"] = self.timer                  # the last fly step: when it is blocked the dash still bounces (measured)
         elif mode == "slow":
             d["v"] = math.floor(d["v"] * 0.5 * 4.0) / 4.0       # the speed halves and drops to a multiple of 1/4 px (measured: 3.75, 1.75, 0.75, 0.25)
             v = d["v"]
@@ -532,7 +533,7 @@ class Rocket:
             else:
                 n = self.hold_n
                 self.glow = False
-                if n > P.CHARGE_START + 1:
+                if n > P.CHARGE_START:
                     self._start_dash(n)
                 else:
                     self.state = "idle"
@@ -554,6 +555,8 @@ class Rocket:
         if getattr(self, "_stop_after_move", False):
             self._stop_after_move = False
             self.vx = self.vy = 0.0
+        if self.state == "launch" and (hx or hy) and self.dash and self.dash["mode"] == "slow" and self.dash.get("fly_end") == self.timer:
+            self.dash["mode"], self.dash["left"] = "fly", 0       # undo the switch: the blocked last fly step is not a fly frame (counted back below)
         if self.state == "launch" and (hx or hy) and self.dash and self.dash["mode"] in ("fly", "burst"):
             if not near and self.dash["mode"] == "fly":
                 self.dash["left"] += 1                       # the blocked step is no fly frame: the 10 / 16 frames of the dash are only counted when it moved (measured)

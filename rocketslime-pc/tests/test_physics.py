@@ -394,8 +394,14 @@ class RealBlastTable(unittest.TestCase):
     def test_fly_frames_follow_the_real_table(self):
         """Frames at the fly speed for a release after n held frames (real game, port n = real n - 1): the power formula except at the eight charges the table lists."""
         from rspc.engine.player import Rocket, Physics
-        self.assertEqual({n: Physics.FLY_BY_HELD[n] for n in (18, 19, 21, 23, 25, 33, 41, 49)}, {18: 9, 19: 9, 21: 10, 23: 11, 25: 12, 33: 13, 41: 14, 49: 15})
+        self.assertEqual({n: Physics.FLY_BY_HELD[n] for n in (17, 18, 19, 21, 23, 25, 33, 41, 49)}, {17: 8, 18: 9, 19: 9, 21: 10, 23: 11, 25: 12, 33: 13, 41: 14, 49: 15})
         self.assertEqual(Rocket.dash_params(33)[2], 13)
         self.assertEqual(Rocket.dash_params(34)[2], 14)
         self.assertEqual(Rocket.dash_params(41)[2], 14)
         self.assertEqual(Rocket.dash_params(42)[2], 15)
+
+    def test_short_charge_and_blocked_last_fly_step(self):
+        """17 held frames is already a blast in the real game (power 0: eight steps of 3 px, no burst); 16 is a hop. A last fly step that meets the wall bounces (real right wall, 30-frame blast from x 130: turns at 208.75)."""
+        from rspc.engine.player import Rocket, Physics
+        self.assertEqual(Rocket.dash_params(17)[1:], (3.0, 8, 1))
+        self.assertEqual(Physics.CHARGE_START, 16)
