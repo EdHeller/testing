@@ -576,3 +576,12 @@ Verified on the real game, closed loop, positions from RAM only (real_actors for
   re-enters the look zone (x 176..208, y 384..544) and the stories send Rocket back to (240, 635) several times (4 passes, ~19,000 frames, no blast). The manual run (look story, gate story, then the
   layer-1 path to (182, 432), dash right) did reach Mother Glooperior and the rail ride; to be turned into a robust phase by reading the story flags (0x125 gate, 0x126 look) from the real RAM (Real.flag) and
   only walking to a zone while its flag is clear.
+
+## Room 3 made reliable (phase_forest_puzzles3, verified end to end on the real game: ~9,800 real frames from the cart's end to Rocket's house on day 2)
+- The story flags come from the real RAM (Real.flag): 0x126 (look story, zone x 176..208, y 384..544) and 0x125 (gate story, zone x 592..608, y < 256) are only walked to while clear.
+- The cart lanes: rail carts (kind 0x20) run along y ~104 (the open rows below it are free) and push Rocket back along the lane; the planner path to the gate runs along y ~140-160 and ends at x ~589: a short
+  RIGHT hold steps into the zone (x >= 592) before anything pushes him.
+- walk_real re-plans every 40 frames with no remembered detours and waits when blocked (a cart); long walks use seg=4000 (one persistent plan).
+- The prisoner box (240, 432) sits on a raised platform: plane 0 h=1 cells (low nibble 1) x 216.., fenced by h=2 cells at x 200..215, entered from the east over the 0x23 ramp cells (x 320..408, y 248..560). Standing on the
+  GROUND at x 182 and dashing at it only bounces off the fence; the blast must start ON the platform at (224, 430) (layer 1, path search goal_layer): then Mother Glooperior's scene starts (~4,100 frames of story), then the
+  Results board and the morning of day 2 in Rocket's house (map 32x56).

@@ -373,21 +373,36 @@ def actor(real, slot):
     return None
 
 
-def walk_real(run, goal, radius=3.0, timeout=900, layer=None):
-    """Walk to `goal` with the path search on the real game's loaded terrain plane (valid whenever the map signature is a real room: any size but 32x32 / None)."""
+def walk_real(run, goal, radius=3.0, timeout=900, layer=None, seg=40, until=None):
+    """Walk to `goal` with the path search on the real game's loaded terrain (planes + layers). Re-plans every `seg` frames from scratch (no remembered detours); when Rocket did not move during a segment
+    (a rail cart or a story in the way) he waits 60 frames instead of wiggling. -> True when within radius (+2)."""
     import bot as B
     sc = RealScene(run.real)
-    for h in B.walk(sc, goal, radius=radius, timeout=timeout, layer=layer):
-        run.real.frame(h)
+    t = 0
+    while t < timeout:
+        x, y = run.real.pos()
+        if math.hypot(x - goal[0], y - goal[1]) <= radius or (until and until()):
+            return True
         sc.sync()
+        for h in B.walk(sc, goal, radius=radius, timeout=seg, layer=layer):
+            run.real.frame(h)
+            sc.sync()
+            t += 1
+        x2, y2 = run.real.pos()
+        if os.environ.get("RS_DEBUG"):
+            run.say("walk_real seg", (round(x), round(y)), "->", (round(x2), round(y2)), "goal", goal, "layer", sc.rocket.layer)
+        if math.hypot(x2 - x, y2 - y) < 0.5 * seg / 10.0:      # blocked (a rail cart in the way): wait instead of walking round it
+            for _ in range(30):
+                run.real.frame(set())
+            t += 30
     x, y = run.real.pos()
     return math.hypot(x - goal[0], y - goal[1]) <= radius + 2
 
 
-def advance(run, goal, radius=10.0, layer=None, tries=6, timeout=2500, label="advance"):
+def advance(run, goal, radius=10.0, layer=None, tries=6, timeout=2500, label="advance", until=None, seg=40):
     """Walk to `goal` on the real terrain; a zone that starts a story stops the walk (Rocket no longer answers the pad): A until he answers again, then walk on. -> True once within `radius`."""
     for t in range(tries):
-        if walk_real(run, goal, radius=radius, timeout=timeout, layer=layer):
+        if walk_real(run, goal, radius=radius, timeout=timeout, layer=layer, until=until, seg=seg):
             return True
         story_control(run, "%s story %d" % (label, t), limit=7000, skip=200)
     return False
@@ -477,26 +492,68 @@ def phase_forest_puzzles2(run):
     return True
 
 
-def phase_forest_puzzles3(run):
-    """Forewood room 3 (map 136x86, a fenced mound): from the cart scene walk on towards (650, 800) (the way into the room), to (190, 460) (the 'look' zone x 176..208, y 384..544 stops the walk with a story:
-    A), to (600, 100) (the gate zone x 592..608, y < 256: story), then up the ramp to the raised floor (path search with the terrain layers) and blast the prisoner box (240, 432) from (182, 432) with a dash right:
-    Mother Glooperior climbs out and the rail cart takes them away (the rail ride ends at about (723, 225..400) -> (760, 611))."""
+def cross_corridor(run, goal_x, y_lo=96.0, y_hi=114.0, speed=1.5, limit=3000):
+    """Rail carts (actor kind 0x20) run west along a one-lane corridor and push Rocket back. Wait where he is and walk east only when every cart on the corridor east of him would not meet him before he
+    reaches goal_x (he walks 1.5 px/frame, a cart 1 px/frame the other way: safe when c.x >= x + (goal_x - x) * (speed + 1) / speed)."""
     r = run.real
-    story_control(run, "cart", limit=4000, skip=0, every=240)
-    walk_real(run, (650.0, 800.0), radius=10.0, timeout=2000)           # the way on from the cart's end: the walk carries Rocket into room 3 (239, 635), a room change stops it
-    story_control(run, "into room 3", limit=4000, skip=200, every=240)
-    for goal, rad, lay in (((190.0, 460.0), 10.0, None), ((600.0, 100.0), 10.0, None), ((182.0, 432.0), 6.0, 1)):
-        ok = advance(run, goal, radius=rad, layer=lay, timeout=2500, label="room3 %s" % (goal,))
-        run.say("room3 goal", goal, "reached" if ok else "NOT reached", "at", r.pos())
-        if not ok:
-            return False
-        story_control(run, "room3 settle", limit=8000, skip=0, every=240)
+    for t in range(limit):
+        x, y = r.pos()
+        if x >= goal_x - 1.0:
+            return True
+        safe = True
+        for k, kind, cx, cy in real_actors(r):
+            if kind == 0x20 and y_lo <= cy <= y_hi and cx > x - 20.0 and cx < goal_x + 400.0:
+                if cx < x + (goal_x - x) * (speed + 1.0) / speed + 12.0 and cx >= x - 20.0 and cx <= goal_x + 8.0:
+                    safe = False
+        r.frame({pygame.K_RIGHT} if safe else set())
+    return False
+
+
+def phase_forest_puzzles3(run):
+    """Forewood room 3 (map 136x86, a fenced mound; story flags read from the real RAM): into the room (the cart's end), then while flag 0x126 (the 'look' story at x 176..208, y 384..544) is clear walk to
+    (190, 460); while 0x125 (the gate story, x 592..608, y < 256) is clear walk to (600, 100); then up the ramp to the raised floor (layer 1) to (182, 432), dash right into the prisoner box (240, 432):
+    Mother Glooperior climbs out and the rail cart carries them off."""
+    r = run.real
     import bot as B
+    story_control(run, "cart", limit=4000, skip=0, every=240)
+    walk_real(run, (650.0, 800.0), radius=10.0, timeout=2000)
+    story_control(run, "into room 3", limit=4000, skip=200, every=240)
+    for att in range(5):                                   # the look story (flag 0x126)
+        if r.flag(0x126):
+            break
+        advance(run, (190.0, 460.0), radius=10.0, timeout=2000, label="room3 look", until=lambda: r.flag(0x126))
+        story_control(run, "room3 settle", limit=8000, skip=0, every=240)
+    run.say("room3: flag 126", "set" if r.flag(0x126) else "CLEAR", "pos", r.pos())
+    for att in range(6):                                   # the gate story (flag 0x125): from the look spot (190, 500) the path runs up the mound and east along the open rows (not via the rail cart lane)
+        if r.flag(0x125):
+            break
+        advance(run, (594.0, 102.0), radius=4.0, timeout=2400, label="room3 gate", until=lambda: r.flag(0x125))
+        for _ in range(60):                                # the path ends at x ~589, just short of the zone (x >= 592): step in before a rail cart pushes him back west along the lane
+            if r.flag(0x125):
+                break
+            r.frame({pygame.K_RIGHT})
+        story_control(run, "room3 gate", limit=8000, skip=0, every=240)
+    run.say("room3: flag 125", "set" if r.flag(0x125) else "CLEAR", "pos", r.pos())
+    if not r.flag(0x125):
+        return False
+    for att in range(4):
+        if advance(run, (224.0, 430.0), radius=4.0, layer=1, timeout=4000, label="room3 raised floor", seg=4000):
+            break
+    run.say("room3: raised floor reached at", r.pos())
     view = run.view("forest_room3c")
-    drive(r, view, B.dash_dir(2, charge=24, fly=40), 200)
-    for i in range(10):
+    for att in range(4):                                   # face the box (RIGHT), blast; the rail ride starts when it opens (Rocket is carried far from (182, 432))
+        for _ in range(3):
+            r.frame({pygame.K_RIGHT})
+        drive(r, view, B.dash_dir(2, charge=24, fly=60), 200)
+        for _ in range(120):
+            r.frame(set())
+        if math.hypot(r.pos()[0] - 224.0, r.pos()[1] - 430.0) > 20.0:
+            run.say("room3: the box opened, Rocket at", r.pos())
+            break
+        advance(run, (224.0, 430.0), radius=4.0, layer=1, timeout=4000, label="room3 raised floor", seg=4000)
+    for i in range(4):
         story_control(run, "mother %d" % i, limit=4000, skip=200, every=240)
-        run.say("after blast: pos", r.pos())
+        run.say("after blast: pos", r.pos(), "map", mapsig(r))
     return True
 
 
