@@ -365,7 +365,7 @@ def actor(real, slot):
     return None
 
 
-def walk_real(run, goal, radius=3.0, timeout=900, layer=None, seg=40, until=None):
+def walk_real(run, goal, radius=3.0, timeout=900, layer=None, seg=40, until=None, avoid=()):
     """Walk to `goal` with the path search on the real game's loaded terrain (planes + layers). Re-plans every `seg` frames from scratch (no remembered detours); when Rocket did not move during a segment
     (a rail cart or a story in the way) he waits 60 frames instead of wiggling. -> True when within radius (+2)."""
     import bot as B
@@ -373,6 +373,7 @@ def walk_real(run, goal, radius=3.0, timeout=900, layer=None, seg=40, until=None
     if getattr(run, "layer_sig", None) != sig:
         run.layer, run.layer_sig = None, sig                # a new room: the layer is guessed again
     sc = RealScene(run.real, getattr(run, "layer", None))
+    sc.AVOID = frozenset(avoid)
     x0, y0 = run.real.pos()
     if sc.solid(x0, y0):                                    # standing in furniture (the bed on waking up): step out first, the game lets him leave
         for key in (pygame.K_DOWN, pygame.K_LEFT, pygame.K_RIGHT, pygame.K_UP):
@@ -382,6 +383,7 @@ def walk_real(run, goal, radius=3.0, timeout=900, layer=None, seg=40, until=None
             if not sc.solid(x0, y0):
                 break
         sc = RealScene(run.real, getattr(run, "layer", None))
+        sc.AVOID = frozenset(avoid)
     t = 0
     while t < timeout:
         x, y = run.real.pos()
@@ -404,10 +406,10 @@ def walk_real(run, goal, radius=3.0, timeout=900, layer=None, seg=40, until=None
     return math.hypot(x - goal[0], y - goal[1]) <= radius + 2
 
 
-def advance(run, goal, radius=10.0, layer=None, tries=6, timeout=2500, label="advance", until=None, seg=40):
+def advance(run, goal, radius=10.0, layer=None, tries=6, timeout=2500, label="advance", until=None, seg=40, avoid=()):
     """Walk to `goal` on the real terrain; a zone that starts a story stops the walk (Rocket no longer answers the pad): A until he answers again, then walk on. -> True once within `radius`."""
     for t in range(tries):
-        if walk_real(run, goal, radius=radius, timeout=timeout, layer=layer, until=until, seg=seg):
+        if walk_real(run, goal, radius=radius, timeout=timeout, layer=layer, until=until, seg=seg, avoid=avoid):
             return True
         story_control(run, "%s story %d" % (label, t), limit=16000, skip=200)
     return False
@@ -615,9 +617,107 @@ def phase_day2_trip(run):
     return True
 
 
+def phase_trip2(run):
+    """The second forest trip: rooms 1-3 are open already (port policies walk_to(700,8), (650,800), (948,0)); the real game's first room-1 box scene etc. do not repeat."""
+    r = run.real
+    for name, goal, rad, push, want in (("room1", (699.5, 20.0), 6.0, pygame.K_UP, (144, 32)), ("room2", (650.0, 800.0), 8.0, pygame.K_UP, (80, 136)), ("room3", (948.0, 8.0), 8.0, pygame.K_UP, None)):
+        sig = mapsig(r)
+        if want is not None and sig != want:
+            continue
+        story_control(run, "trip2 " + name + " start", limit=3000, skip=0, every=240)
+        run.layer, run.layer_sig = None, None
+        for k in range(5):
+            ok = advance(run, goal, radius=rad, timeout=3000, label="trip2 " + name, seg=100, until=lambda: mapsig(r) != sig, avoid=(0x33, 0x34) if name == "room3" else ())
+            run.say("trip2", name, "try", k, "ok" if ok else "no", r.pos(), mapsig(r), "frame", r.f)
+            if mapsig(r) != sig:
+                break
+            for _ in range(90):
+                if mapsig(r) != sig:
+                    break
+                r.frame({push})
+            if mapsig(r) != sig:
+                break
+        run.checkpoint("trip2_" + name)
+    return True
+
+
 CHAIN = [  # (port scene, kind) after forest_play: "play" = the port bot's policy on the real position, "story" = A until the pad answers
     ("forest_room2", "play", 900), ("forest_wise", "story", 0), ("forest_room2b", "play", 700),
 ]
+
+
+def phase_room4(run):
+    """Forewood room 4 (map 64x48, verified on the real game): after the entry story (control ~1,260 frames after the door, Rocket at (248,341.5)) wake the rockbomb (actor slot 8, kind 24, at (64,112)) with a dash
+    left from (150,112) - it ends in his arms; carry it to (176,304), face right, X: it rolls to the boulder face (x ~263), goes off ~75 frames later and 96 terrain cells open; walk to the prisoner box (352,268); the rescue story."""
+    import bot as B
+    r = run.real
+    story_control(run, "room4 entry", limit=6000, skip=0, every=240)
+    run.layer, run.layer_sig = None, None
+    view = run.view("forest_room4")
+    for attempt in range(4):
+        walk_real(run, (150.0, 112.0), radius=4.0, timeout=1500, seg=100)
+        drive(r, view, B.dash_dir(6, charge=24, fly=60), 200)
+        for _ in range(100):
+            r.frame(())
+        a = actor(r, 8)
+        if a and abs(a[1] - r.pos()[0]) < 6 and abs(a[2] - r.pos()[1]) < 6 and r.pos()[0] > 60:
+            run.say("room4: bomb in the arms on attempt", attempt)
+            break
+    for attempt in range(4):
+        walk_real(run, (176.0, 304.0), radius=3.0, timeout=1500, seg=100)
+        for _ in range(10):
+            r.frame({pygame.K_RIGHT})
+        for _ in range(4):
+            r.frame({pygame.K_x})
+        for _ in range(120):
+            r.frame(())
+        sc = RealScene(r)
+        open_ = sum(1 for k in range(sc.W * sc.H) if sc.plane[k] & 8)
+        run.say("room4: throw", attempt, "solid cells", open_)
+        if open_ < 1450:
+            break
+    run.checkpoint("room4_open")
+    walk_real(run, (280.0, 268.0), radius=3.0, timeout=1500, seg=100)      # the prisoner box is opened like Swotsy's: a dash into it (walking into it does nothing)
+    drive(r, view, B.dash_dir(2, charge=24, fly=60), 200)
+    story_control(run, "room4 rescue", limit=9000, skip=200, every=240)
+    run.say("room4 done", r.pos(), mapsig(r))
+    run.checkpoint("room4_after")
+    return True
+
+
+def phase_back(run):
+    """The way home after the rescue (port: forest_room4_after walk_to(244,372), back3 (2,470), back2 (220,1075), back1 (100,140), forest_return -> day 3 house): each room's exit, by map size."""
+    r = run.real
+    rooms = {(64, 48): ((244.0, 372.0), 5.0, pygame.K_DOWN, "room4"), (136, 86): ((6.0, 466.0), 8.0, pygame.K_LEFT, "room3"),
+             (80, 136): ((220.0, 1072.0), 8.0, pygame.K_DOWN, "room2"), (144, 32): ((100.0, 140.0), 6.0, pygame.K_LEFT, "room1")}
+    for step in range(12):
+        sig = mapsig(r)
+        story_control(run, "back %d" % step, limit=9000, skip=0, every=240)
+        sig = mapsig(r)
+        if sig not in rooms:
+            run.say("back: left the forest at", r.pos(), sig, "frame", r.f)
+            break
+        goal, rad, push, name = rooms[sig]
+        run.layer, run.layer_sig = None, None
+        for k in range(5):
+            for _ in range(60):                             # short walks (a long single walk_real wandered onto the rail lane on the way back)
+                if walk_real(run, goal, radius=rad, timeout=100, seg=100, avoid=(0x33, 0x34) if name == "room3" else ()) or mapsig(r) != sig:
+                    break
+                if not has_control(r):
+                    story_control(run, "back %s story" % name, limit=16000, skip=200)
+            if mapsig(r) != sig:
+                break
+            for _ in range(90):
+                if mapsig(r) != sig:
+                    break
+                r.frame({push})
+            if mapsig(r) != sig:
+                break
+        run.say("back", name, "->", mapsig(r), r.pos(), "frame", r.f)
+        run.checkpoint("back_" + name)
+    story_control(run, "back home", limit=9000, skip=0, every=240)
+    run.say("back: end", r.pos(), mapsig(r))
+    return True
 
 
 def phase_forest_chain(run, first=0, last=99):
@@ -717,9 +817,13 @@ class RealScene:
         h = v & 7
         return h < 3 and h > layer
 
+    AVOID = frozenset()                                 # plane-1 codes a planned route keeps off (the rail lane: carts push Rocket back along it)
+
     def solid(self, x, y):
         l, r, t, b = self.box
         lay = self.rocket.layer
+        if self.AVOID and 0 <= x < self.W * 8 and 0 <= y < self.H * 8 and self.plane1[int(y) // 8 * self.W + int(x) // 8] in self.AVOID:
+            return True
         return any(self._cell(x + a, y + c, lay) for a in (l, r) for c in (t, b))
 
 
@@ -824,7 +928,7 @@ def phase_story_chain(run):
     return True
 
 
-PHASES = [("boot", phase_boot), ("leaf", phase_leaf), ("garden_free", phase_garden_free), ("garden_town", phase_garden_town), ("town_to_forest", phase_town_to_forest), ("forest_play", phase_forest_play), ("forest_puzzles1", phase_forest_puzzles1), ("forest_puzzles2", phase_forest_puzzles2), ("forest_puzzles3", phase_forest_puzzles3), ("day2", phase_day2), ("day2_trip", phase_day2_trip), ("forest_chain", phase_forest_chain), ("forest_nav", phase_forest_nav), ("explore", phase_explore), ("story_chain", phase_story_chain)]
+PHASES = [("boot", phase_boot), ("leaf", phase_leaf), ("garden_free", phase_garden_free), ("garden_town", phase_garden_town), ("town_to_forest", phase_town_to_forest), ("forest_play", phase_forest_play), ("forest_puzzles1", phase_forest_puzzles1), ("forest_puzzles2", phase_forest_puzzles2), ("forest_puzzles3", phase_forest_puzzles3), ("day2", phase_day2), ("day2_trip", phase_day2_trip), ("trip2", phase_trip2), ("room4", phase_room4), ("back", phase_back), ("forest_chain", phase_forest_chain), ("forest_nav", phase_forest_nav), ("explore", phase_explore), ("story_chain", phase_story_chain)]
 
 
 def main():
