@@ -11,6 +11,7 @@ import pygame
 from PIL import Image
 from rspc.rom.sprite import Animator
 from rspc.engine import stretch as st
+from rspc.engine import actor_move
 
 FPS = 60.0
 
@@ -216,6 +217,11 @@ class Rocket:
                             self.y += sy
                             self.x = nx0
                             return False, False
+        probe = getattr(getattr(solid, "__self__", None), "probe", None) if solid else None
+        if probe is not None and self.state == "walk":
+            # walking: the game's own actor move (rspc/engine/actor_move.py: leading-edge probes, corner slip, diagonals cancelled whole)
+            self.x, self.y = actor_move.move_by(self.x, self.y, self.vx, self.vy, probe, getattr(solid.__self__, "WALK_BOX", actor_move.BOX))
+            return False, False
         nx = self.x + self.vx
         if solid and self._blocked(nx, self.y, solid):
             hx = True

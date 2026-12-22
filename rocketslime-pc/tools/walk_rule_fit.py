@@ -1,43 +1,45 @@
-import sys,os,random,collections
-sys.path.insert(0,"tools"); sys.path.insert(0,".")
-import pygame
-from walk_oracle import *
-from rspc import cli
-from rspc.engine.assets import Assets
-from rspc.engine import game
-pygame.init(); pygame.display.set_mode((10,10))
-rom=cli.open_rom(os.environ["RSPC_ROM"]); g=game.Game(Assets(rom),rom,start="garden_free")
-sc=g._make("garden_free")
-o=WalkOracle("/tmp/claude-0/s/292389359931/scratchpad/garden_state")
-rnd=random.Random(3)
-K=1.5
-def axis(x,y,d):
-    dx,dy=DIRS[d]; k=K*(0.8 if dx and dy else 1.0)
-    nx,ny=x,y
-    if dx and sc._free(nx+dx*k,ny): nx+=dx*k
-    if dy and sc._free(nx,ny+dy*k): ny+=dy*k
-    return nx,ny
-def whole(x,y,d):
-    dx,dy=DIRS[d]; k=K*(0.8 if dx and dy else 1.0)
-    if sc._free(x+dx*k,y+dy*k): return x+dx*k,y+dy*k
-    if dx and dy: return x,y
-    if sc._free(x+dx*k,y+dy*k): return x+dx*k,y+dy*k
-    return x,y
-res=collections.Counter(); ex=collections.defaultdict(list)
-n=0
-while n<1500:
-    x=rnd.uniform(300,560); y=rnd.uniform(230,420)
-    x=round(x*256)/256; y=round(y*256)/256
-    if not sc._free(x,y): continue
-    d=rnd.randrange(8)
-    ox,oy=o.step(x,y,d); n+=1
-    typ="diag" if d%2 else "card"
-    for name,f in (("axis",axis),("whole",whole)):
-        px,py=f(x,y,d)
-        ok=abs(px-ox)<0.02 and abs(py-oy)<0.02
-        res[(typ,name,ok)]+=1
-        if not ok and len(ex[(typ,name)])<4: ex[(typ,name)].append((d,(round(x,2),round(y,2)),(round(ox-x,3),round(oy-y,3)),(round(px-x,3),round(py-y,3))))
-for k in sorted(res): print(k,res[k])
-for k,v in ex.items():
-    print(k)
-    for e in v: print("   dir",e[0],"at",e[1],"oracle",e[2],"port",e[3])
+#!/usr/bin/env python3
+"""walk_rule_fit [STATE_BASE] [N]: compare rspc.engine.actor_move.move with the game's own walk routine (0x02032474 through the exact lifter, tools/walk_oracle.py) on N random
+(position, direction) samples, on the real terrain of the RAM image (see walk_oracle.dump) and on random terrain (every byte value, random patterns). Prints the number of differences."""
+import os, random, sys
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE); sys.path.insert(0, os.path.dirname(HERE))
+from walk_oracle import WalkOracle
+from rspc.engine.actor_move import move
+
+
+def main(base, n=1500, seed=1):
+    o = WalkOracle(base)
+    m = o.rt.mem
+    t = m.r32(0x213B01C); h = m.r32(t); W = m.r16(h); H = m.r16(h + 2); P8 = m.r32(t + 8)
+    real = bytes(m.r8(P8 + i) for i in range(W * H))
+    rnd = random.Random(seed)
+    out = {}
+    for name in ("real", "random"):
+        bad = 0
+        grid = real
+        for i in range(n):
+            if name == "random" and i % 25 == 0:
+                grid = bytes(rnd.choice((0, 0, 0, 1, 2, 3, 8, 10, 16, 17, 0x1a, 0x40, 255)) if rnd.random() < 0.5 else 0 for _ in range(W * H))
+                # long runs so walls are not salt and pepper
+                grid = bytes(grid[(j // 3) * 3 % len(grid)] for j in range(len(grid)))
+            x = round(rnd.uniform(24, W * 8 - 24) * 256) / 256
+            y = round(rnd.uniform(24, H * 8 - 24) * 256) / 256
+            d = rnd.randrange(8)
+            o.reset(); mm = o.rt.mem
+            for j, v in enumerate(grid):
+                mm.w8(P8 + j, v)
+            ox, oy = o.step(x, y, d, fresh=False)
+            at = lambda cx, cy: grid[cy * W + cx] if 0 <= cx < W and 0 <= cy < H else 255
+            px, py = move(x, y, d, at)
+            if abs(px - ox) > 0.02 or abs(py - oy) > 0.02:
+                bad += 1
+                if bad <= 3:
+                    print(name, "diff dir", d, "at", (x, y), "game", (round(ox - x, 3), round(oy - y, 3)), "port", (round(px - x, 3), round(py - y, 3)))
+        out[name] = bad
+        print(name, "terrain:", bad, "differences in", n)
+    return out
+
+
+if __name__ == "__main__":
+    main(sys.argv[1], int(sys.argv[2]) if len(sys.argv) > 2 else 1500)

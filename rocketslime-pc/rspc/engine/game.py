@@ -12,6 +12,7 @@ from pathlib import Path
 
 import pygame
 
+from rspc.engine import actor_move
 from rspc.engine import ds2d
 from rspc.rom import sprite as sprite_mod
 
@@ -1672,7 +1673,7 @@ class GardenFree(Scene):
         keys = pygame.key.get_pressed()
         ix = (1 if keys[pygame.K_RIGHT] else 0) - (1 if keys[pygame.K_LEFT] else 0)
         iy = (1 if keys[pygame.K_DOWN] else 0) - (1 if keys[pygame.K_UP] else 0)
-        k = self.SPEED * (0.8 if ix and iy else 1.0)
+        k = int(self.SPEED * 256 * 0.8) / 256.0 if ix and iy else self.SPEED          # 24.8 fixed point: 307 / 256 on diagonals
         if self.hop == 0:
             self.hop = 1 if (ix or iy) else 0
         else:
@@ -1681,10 +1682,9 @@ class GardenFree(Scene):
                 self.hop = 1 if (ix or iy) else 0
         if ix:
             self.face = ix
-            if self._free(self.x + ix * k, self.y):
-                self.x += ix * k
-        if iy and self._free(self.x, self.y + iy * k):
-            self.y += iy * k
+        nx, ny = actor_move.move_by(self.x, self.y, ix * k, iy * k, lambda px, py: self.col.blocked(px, py, 0, False))   # the game's own actor move (diagonals cancelled whole, corner slip)
+        if not any(abs(nx - sx) < 8 + hw and abs(ny - sy) < hh + 4 for sx, sy, hw, hh in self.NPCS):
+            self.x, self.y = nx, ny
         x0, x1, y0, y1 = self.ZONE_DOOR
         if x0 <= self.x < x1 and y0 <= self.y < y1:
             self._start(38)
@@ -1836,10 +1836,15 @@ class ForestPlay(Scene):
         self.chest = OamReplay(dd, game.assets).by_priority(0, 0)           # the box, as seen from REF_CAM
         self.hit = False
 
+    WALK_BOX = (-8.0, 8.0, -3.0, 11.0)                              # the forest rooms were fitted with this box (tests/test_text.py ForestLayerTests); the garden measured (-7.625, 7.625, -2, 12)
+
+    def probe(self, x, y):
+        """The game's tile test of one terrain probe (pixel x, y) for Rocket's layer and height."""
+        r = self.rocket
+        return self.col.blocked(x, y, r.layer, r.z >= 0x800)       # +0x14 >= 8 px: the airborne branch of the tile test
+
     def solid(self, x, y):
-        r, col = self.rocket, self.col
-        air = r.z >= 0x800                                         # +0x14 >= 8 px: the airborne branch of the tile test
-        return any(col.blocked(x + dx, y + dy, r.layer, air) for dx in (-8, 8) for dy in (-3, 11))      # Rocket's actor is 8 x 8 (class half sizes), terrain probes as measured in the garden
+        return any(self.probe(x + dx, y + dy) for dx in (-8, 8) for dy in (-3, 11))      # dash / jump probes as measured in the garden (the walk uses rspc.engine.actor_move on probe())
 
     @staticmethod
     def track_layer(col):
@@ -2695,6 +2700,12 @@ class ForestRoom3(LiveScripts, ForestRoom2):
     LOOKED = False
     GATED = False
     PYLON = (952.0, 48.0, 20.0, 26.5)                    # the post in the north corridor: actor class 0x2123208 (half 12 x 12), Rocket stops at y 74.5 below it (measured); nothing moves it
+
+    def probe(self, x, y):
+        px, py, hw, hh = self.PYLON                      # the post as seen by one terrain probe: the centre-point extent (20 x 26.5) minus Rocket's box (8 wide, 3 above)
+        if abs(x - px) < hw - 8 and abs(y - py) < hh - 3:
+            return True
+        return super().probe(x, y)
 
     def solid(self, x, y):
         px, py, hw, hh = self.PYLON
