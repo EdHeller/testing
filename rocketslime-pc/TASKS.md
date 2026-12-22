@@ -529,3 +529,10 @@ Found: the recorded camera pointer is wrong in the forest scenes (8-16 px off, s
 - [ ] T4 Time-to-cross speed tests per scene vs the real game's frame counts
 - [ ] T5 Real-game driver for the whole game, side by side with the port (shot_diff + trace_diff + frame counts per phase). Done so far: boot, leaf challenge, garden, south exit
 - [ ] T6 Scenes after day 3: record from the real game, port with the lifter draft, add to both bots
+
+## Status after the movement / playthrough round (this session)
+- [x] T1 actor-move routine ported exactly (see above). [x] T2 Rocket walk in forest scenes + garden through it; walking lockstep 0.000 px.
+- [~] T3 dashes: box +-7.625 from the game's routine; blast_lockstep.py (new) says free flight and left/right wall blasts are exact, vertical-wall blasts and a few diagonal wall blasts are still 1-4 px off (the burst-cut heuristics `_free_run` / BOUNCE_NEAR were fitted to the old box and sit on top of ForestPlay.solid's own +-8 / -3 / +11 probes; next: send dashes through actor_move.move_by with the scene's probe() and delete the heuristics).
+- [~] T4 speed: per-scene timing is now measurable (tools/side_by_side.py + side_by_side_report.py, docs/side_by_side_report1.md): the real story narration is ~480 frames slower than the port's, the real leaf countdown starts later; fix the port's story/scene lengths from those numbers.
+- [~] T5 side-by-side playthrough: open-loop replay of the port's keys works until the leaf challenge (~4300 frames); beyond it the real driver has to be closed-loop (phases in tools/real_bot.py: leaf and garden done; next phases: garden_town, town attack scenes, chapter card, world map, forest rooms).
+- [ ] T6 scenes after day 3 (not started; needs the closed-loop real driver to record them).

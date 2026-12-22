@@ -312,6 +312,7 @@ def main():
     outdir = os.path.join(os.environ.get("RSPC_WORK", "."), "playthrough"); os.makedirs(outdir, exist_ok=True)
     capdir = os.environ.get("BOT_CAPTURE")
     capevery = int(os.environ.get("BOT_CAPTURE_EVERY", "300"))
+    stop_after = int(os.environ.get("BOT_STOP_AFTER", "0"))
     if capdir:
         os.makedirs(capdir, exist_ok=True)
     n, since, name = 0, 0, start
@@ -319,7 +320,7 @@ def main():
     t0 = time.time()
     jitter = random.Random(int(os.environ["BOT_JITTER"])) if os.environ.get("BOT_JITTER") else None
     rec_path = os.environ.get("BOT_RECORD")                  # write every frame's keys (run-length) and where the scenes change: tools/side_by_side.py replays them on the real game
-    rec, marks = [], []
+    rec, marks, trace = [], [], []
     gen, cur = None, None
     log = []                                                   # the inputs of the current scene: [held, pressed, frames] runs
     while n < 600000:
@@ -350,6 +351,11 @@ def main():
             else:
                 log.append(row + [1])
             sc.update(pressed)
+            if len(rec) % 4 == 0:
+                if getattr(sc, "rocket", None) is not None or hasattr(sc, "x"):
+                    trace.append((len(rec), name) + tuple(round(v, 3) for v in pos(sc)))
+            if stop_after and len(rec) >= stop_after:
+                break
         else:
             keys.held = set()
             rec.append(((), ()))
@@ -382,7 +388,7 @@ def main():
                 runs[-1][1] += 1
             else:
                 runs.append([r, 1])
-        json.dump(dict(runs=[[list(r[0][0]), list(r[0][1]), r[1]] for r in runs], marks=marks), open(rec_path, "w"))
+        json.dump(dict(runs=[[list(r[0][0]), list(r[0][1]), r[1]] for r in runs], marks=marks, trace=trace), open(rec_path, "w"))
     print("total frames", n, "seconds", round(time.time() - t0))
 
 
