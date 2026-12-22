@@ -1,0 +1,17 @@
+rocketslime-pc/
+├── main.py                 # entry point — refuses to start without a verified ROM
+├── requirements.txt        # pygame, pillow
+├── .gitignore              # rom/  .cache/   (never commit either)
+├── tools/
+│   └── extract.py          # CLI: verify / ls / dump / scan / gfx / rawview
+└── rspc/
+    ├── rom/
+    │   ├── nds.py          # header + NitroFS filesystem + verification
+    │   ├── compress.py     # LZ10 / LZ11 decompression
+    │   ├── narc.py         # NARC archive unpacker
+    │   ├── bgdata.py       # IS-ACG03/IS-ASC03 tiles+maps, tilemap width detection, BG renderer
+    │   └── nitrogfx.py     # NCLR / NCGR / NSCR → PNG
+    └── engine/
+        ├── assets.py       # ROM-gated asset cache
+        ├── app.py          # game loop
+        └── player.py       # placeholder slime entity

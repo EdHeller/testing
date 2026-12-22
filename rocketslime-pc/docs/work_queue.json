@@ -1,0 +1,1172 @@
+[
+ {
+  "kind": "script command",
+  "id": 50,
+  "value": 123,
+  "note": "start 0x20a7dc8 frame 0x20aafc0, 6 scripts"
+ },
+ {
+  "kind": "script command",
+  "id": 20,
+  "value": 107,
+  "note": "start 0x20a9220 frame 0x0, 6 scripts"
+ },
+ {
+  "kind": "actor type",
+  "id": 37,
+  "value": 86,
+  "note": "toy_takara.bin hp 5 handler 0x208e7ac, 46 rooms, now static"
+ },
+ {
+  "kind": "script command",
+  "id": 51,
+  "value": 83,
+  "note": "start 0x20a7d14 frame 0x0, 7 scripts"
+ },
+ {
+  "kind": "script command",
+  "id": 45,
+  "value": 75,
+  "note": "start 0x20a81b4 frame 0x20aa86c, 6 scripts"
+ },
+ {
+  "kind": "script command",
+  "id": 25,
+  "value": 71,
+  "note": "start 0x20a8f34 frame 0x20ab164, 5 scripts"
+ },
+ {
+  "kind": "script command",
+  "id": 29,
+  "value": 70,
+  "note": "start 0x20a89ec frame 0x20ab15c, 7 scripts"
+ },
+ {
+  "kind": "script command",
+  "id": 15,
+  "value": 69,
+  "note": "start 0x20a94cc frame 0x20ab4c4, 6 scripts"
+ },
+ {
+  "kind": "script command",
+  "id": 14,
+  "value": 64,
+  "note": "start 0x20a9570 frame 0x0, 5 scripts"
+ },
+ {
+  "kind": "script command",
+  "id": 56,
+  "value": 58,
+  "note": "start 0x20a7a3c frame 0x20aa47c, 6 scripts"
+ },
+ {
+  "kind": "actor type",
+  "id": 1,
+  "value": 49,
+  "note": "obj_momo.bin hp 3 handler 0x2064384, 31 rooms, now static"
+ },
+ {
+  "kind": "script command",
+  "id": 52,
+  "value": 42,
+  "note": "start 0x20a7cac frame 0x0, 5 scripts"
+ },
+ {
+  "kind": "actor type",
+  "id": 48,
+  "value": 42,
+  "note": "toy_wing.bin hp 32 handler 0x20961f8, 15 rooms, now none"
+ },
+ {
+  "kind": "script command",
+  "id": 8,
+  "value": 38,
+  "note": "start 0x20a9b50 frame 0x0, 4 scripts"
+ },
+ {
+  "kind": "actor type",
+  "id": 46,
+  "value": 38,
+  "note": "obj_saboten.bin hp 3 handler 0x2075578, 11 rooms, now none"
+ },
+ {
+  "kind": "actor type",
+  "id": 8,
+  "value": 38,
+  "note": "obj_mogu.bin hp 4 handler 0x2060c28, 10 rooms, now static"
+ },
+ {
+  "kind": "actor type",
+  "id": 74,
+  "value": 38,
+  "note": "obj_piero.bin hp 3 handler 0x2071b44, 13 rooms, now none"
+ },
+ {
+  "kind": "script command",
+  "id": 49,
+  "value": 34,
+  "note": "start 0x20a7ed4 frame 0x20aa5c4, 2 scripts"
+ },
+ {
+  "kind": "actor type",
+  "id": 47,
+  "value": 30,
+  "note": "obj_satan.bin hp 3 handler 0x2076768, 13 rooms, now none"
+ },
+ {
+  "kind": "actor type",
+  "id": 28,
+  "value": 29,
+  "note": "obj_pixy.bin hp 3 handler 0x2073214, 16 rooms, now none"
+ },
+ {
+  "kind": "script command",
+  "id": 37,
+  "value": 28,
+  "note": "start 0x20a84e0 frame 0x0, 5 scripts"
+ },
+ {
+  "kind": "script command",
+  "id": 13,
+  "value": 26,
+  "note": "start 0x20a9734 frame 0x0, 5 scripts"
+ },
+ {
+  "kind": "actor type",
+  "id": 70,
+  "value": 21,
+  "note": "toy_st_hunmer.bin hp 10 handler 0x20961f8, 7 rooms, now none"
+ },
+ {
+  "kind": "actor type",
+  "id": 32,
+  "value": 21,
+  "note": "obj_kiduchi.bin hp 3 handler 0x205a4fc, 6 rooms, now none"
+ },
+ {
+  "kind": "actor type",
+  "id": 3,
+  "value": 20,
+  "note": "obj_dorakey.bin hp 2 handler 0x204b24c, 11 rooms, now none"
+ },
+ {
+  "kind": "actor type",
+  "id": 25,
+  "value": 20,
+  "note": "obj_nyan.bin hp 3 handler 0x206ffd4, 10 rooms, now static"
+ },
+ {
+  "kind": "actor type",
+  "id": 69,
+  "value": 20,
+  "note": "obj_killer.bin hp 6 handler 0x205bce4, 4 rooms, now none"
+ },
+ {
+  "kind": "actor type",
+  "id": 30,
+  "value": 18,
+  "note": "obj_juel.bin hp 5 handler 0x2058b34, 15 rooms, now none"
+ },
+ {
+  "kind": "actor type",
+  "id": 50,
+  "value": 18,
+  "note": "obj_gamegon.bin hp 3 handler 0x2051400, 9 rooms, now none"
+ },
+ {
+  "kind": "actor type",
+  "id": 42,
+  "value": 18,
+  "note": "obj_sitai.bin hp 3 handler 0x207aaf8, 4 rooms, now none"
+ },
+ {
+  "kind": "actor type",
+  "id": 29,
+  "value": 17,
+  "note": "obj_mimic.bin hp 4 handler 0x205e918, 14 rooms, now none"
+ },
+ {
+  "kind": "actor type",
+  "id": 49,
+  "value": 17,
+  "note": "toy_rope.bin hp 32 handler 0x20961f8, 2 rooms, now none"
+ },
+ {
+  "kind": "actor type",
+  "id": 2,
+  "value": 16,
+  "note": "obj_ikke.bin hp 4 handler 0x205797c, 7 rooms, now static"
+ },
+ {
+  "kind": "actor type",
+  "id": 80,
+  "value": 16,
+  "note": "obj_flame.bin hp 3 handler 0x204fd34, 6 rooms, now none"
+ },
+ {
+  "kind": "actor type",
+  "id": 31,
+  "value": 16,
+  "note": "toy_lotus.bin hp 5 handler 0x20924d8, 6 rooms, now none"
+ },
+ {
+  "kind": "script command",
+  "id": 57,
+  "value": 14,
+  "note": "start 0x20a798c frame 0x20aa754, 4 scripts"
+ },
+ {
+  "kind": "actor type",
+  "id": 35,
+  "value": 14,
+  "note": "toy_sandt.bin hp 5 handler 0x20924d8, 4 rooms, now none"
+ },
+ {
+  "kind": "actor type",
+  "id": 89,
+  "value": 13,
+  "note": "obj_mini_moja.bin hp 3 handler 0x2064384, 1 rooms, now none"
+ },
+ {
+  "kind": "actor type",
+  "id": 59,
+  "value": 12,
+  "note": "obj_momo.bin hp 16 handler 0x2073efc, 2 rooms, now none"
+ },
+ {
+  "kind": "actor type",
+  "id": 12,
+  "value": 12,
+  "note": "? hp 10 handler 0x208acbc, 10 rooms, now none"
+ },
+ {
+  "kind": "actor type",
+  "id": 26,
+  "value": 12,
+  "note": "toy_jyalasi.bin hp 3 handler 0x2088780, 8 rooms, now static"
+ },
+ {
+  "kind": "actor type",
+  "id": 27,
+  "value": 12,
+  "note": "toy_cannon.bin hp 3 handler 0x2085c54, 10 rooms, now none"
+ },
+ {
+  "kind": "actor type",
+  "id": 33,
+  "value": 12,
+  "note": "toy_pillar.bin hp 5 handler 0x20961f8, 3 rooms, now none"
+ },
+ {
+  "kind": "actor type",
+  "id": 58,
+  "value": 11,
+  "note": "toy_spider.bin hp 5 handler 0x20961f8, 3 rooms, now none"
+ },
+ {
+  "kind": "script command",
+  "id": 7,
+  "value": 10,
+  "note": "start 0x20a9c18 frame 0x20ab680, 3 scripts"
+ },
+ {
+  "kind": "actor type",
+  "id": 54,
+  "value": 10,
+  "note": "obj_ghost.bin hp 3 handler 0x2053860, 10 rooms, now none"
+ },
+ {
+  "kind": "actor type",
+  "id": 61,
+  "value": 10,
+  "note": "obj_m_knight.bin hp 3 handler 0x205d5a0, 4 rooms, now none"
+ },
+ {
+  "kind": "actor type",
+  "id": 64,
+  "value": 10,
+  "note": "obj_p_momo2.bin hp 30 handler 0x2070238, 10 rooms, now static"
+ },
+ {
+  "kind": "actor type",
+  "id": 13,
+  "value": 10,
+  "note": "toy_misile.bin hp 32 handler 0x20961f8, 10 rooms, now none"
+ },
+ {
+  "kind": "actor type",
+  "id": 51,
+  "value": 10,
+  "note": "toy_ironblock.bin hp 32 handler 0x20961f8, 10 rooms, now none"
+ },
+ {
+  "kind": "actor type",
+  "id": 78,
+  "value": 10,
+  "note": "bos_don_moja.bin hp 20 handler 0x2049c60, 1 rooms, now none"
+ },
+ {
+  "kind": "script command",
+  "id": 0,
+  "value": 9,
+  "note": "start 0x0 frame 0x0, 4 scripts"
+ },
+ {
+  "kind": "script command",
+  "id": 33,
+  "value": 9,
+  "note": "start 0x20a86b4 frame 0x0, 2 scripts"
+ },
+ {
+  "kind": "script command",
+  "id": 34,
+  "value": 8,
+  "note": "start 0x20a8658 frame 0x0, 1 scripts"
+ },
+ {
+  "kind": "script command",
+  "id": 48,
+  "value": 8,
+  "note": "start 0x20a7f94 frame 0x20aa754, 4 scripts"
+ },
+ {
+  "kind": "actor type",
+  "id": 24,
+  "value": 8,
+  "note": "obj_golm.bin hp 7 handler 0x2055ffc, 6 rooms, now none"
+ },
+ {
+  "kind": "actor type",
+  "id": 88,
+  "value": 8,
+  "note": "toy_plane.bin hp 5 handler 0x20924d8, 6 rooms, now none"
+ },
+ {
+  "kind": "script command",
+  "id": 62,
+  "value": 7,
+  "note": "start 0x20a7568 frame 0x0, 2 scripts"
+ },
+ {
+  "kind": "actor type",
+  "id": 52,
+  "value": 7,
+  "note": "obj_sekizo.bin hp 2 handler 0x207892c, 5 rooms, now none"
+ },
+ {
+  "kind": "actor type",
+  "id": 39,
+  "value": 7,
+  "note": "toy_kuzu.bin hp 32 handler 0x20961f8, 5 rooms, now none"
+ },
+ {
+  "kind": "actor type",
+  "id": 7,
+  "value": 6,
+  "note": "toy_knight.bin hp 5 handler 0x2089828, 6 rooms, now none"
+ },
+ {
+  "kind": "actor type",
+  "id": 77,
+  "value": 6,
+  "note": "bos_don_dragon.bin hp 10 handler 0x204e930, 1 rooms, now none"
+ },
+ {
+  "kind": "script command",
+  "id": 38,
+  "value": 4,
+  "note": "start 0x20a8458 frame 0x20aa88c, 1 scripts"
+ },
+ {
+  "kind": "script command",
+  "id": 41,
+  "value": 4,
+  "note": "start 0x20a832c frame 0x0, 1 scripts"
+ },
+ {
+  "kind": "script command",
+  "id": 61,
+  "value": 4,
+  "note": "start 0x20a75f4 frame 0x20aa38c, 2 scripts"
+ },
+ {
+  "kind": "actor type",
+  "id": 155,
+  "value": 4,
+  "note": "npc08_mihon.bin hp 5 handler 0x206a398, 4 rooms, now none"
+ },
+ {
+  "kind": "actor type",
+  "id": 73,
+  "value": 4,
+  "note": "toy_bumeran.bin hp 1 handler 0x20961f8, 4 rooms, now none"
+ },
+ {
+  "kind": "actor type",
+  "id": 22,
+  "value": 4,
+  "note": "toy_bottle.bin hp 3 handler 0x20859b8, 1 rooms, now none"
+ },
+ {
+  "kind": "actor type",
+  "id": 87,
+  "value": 4,
+  "note": "toy_kama.bin hp 6 handler 0x20961f8, 1 rooms, now none"
+ },
+ {
+  "kind": "script command",
+  "id": 59,
+  "value": 3,
+  "note": "start 0x20a775c frame 0x20aa9f0, 2 scripts"
+ },
+ {
+  "kind": "actor type",
+  "id": 157,
+  "value": 3,
+  "note": "npc23_sura_king.bin hp 5 handler 0x206a398, 3 rooms, now none"
+ },
+ {
+  "kind": "actor type",
+  "id": 11,
+  "value": 3,
+  "note": "bos_wood.bin hp 10 handler 0x2040200, 1 rooms, now none"
+ },
+ {
+  "kind": "actor type",
+  "id": 65,
+  "value": 3,
+  "note": "obj_p_mogu2.bin hp 30 handler 0x2070238, 3 rooms, now static"
+ },
+ {
+  "kind": "actor type",
+  "id": 66,
+  "value": 3,
+  "note": "obj_p_nyan2.bin hp 30 handler 0x2070238, 3 rooms, now static"
+ },
+ {
+  "kind": "actor type",
+  "id": 67,
+  "value": 3,
+  "note": "obj_p_dorakey2.bin hp 30 handler 0x2070238, 3 rooms, now none"
+ },
+ {
+  "kind": "actor type",
+  "id": 95,
+  "value": 3,
+  "note": "toy_seisui.bin hp 1 handler 0x20961f8, 3 rooms, now none"
+ },
+ {
+  "kind": "actor type",
+  "id": 91,
+  "value": 3,
+  "note": "bos_rose.bin hp 40 handler 0x2073df8, 1 rooms, now none"
+ },
+ {
+  "kind": "actor type",
+  "id": 85,
+  "value": 3,
+  "note": "obj_p_m_knight2.bin hp 30 handler 0x2070238, 3 rooms, now none"
+ },
+ {
+  "kind": "script command",
+  "id": 6,
+  "value": 2,
+  "note": "start 0x20a9cd8 frame 0x20ab820, 2 scripts"
+ },
+ {
+  "kind": "script command",
+  "id": 30,
+  "value": 2,
+  "note": "start 0x20a88d0 frame 0x20aafc0, 2 scripts"
+ },
+ {
+  "kind": "script command",
+  "id": 60,
+  "value": 2,
+  "note": "start 0x20a7678 frame 0x20aa408, 2 scripts"
+ },
+ {
+  "kind": "actor type",
+  "id": 169,
+  "value": 2,
+  "note": "npc12_tumuri.bin hp 4 handler 0x206a398, 2 rooms, now none"
+ },
+ {
+  "kind": "actor type",
+  "id": 213,
+  "value": 2,
+  "note": "npc12_tumuri.bin hp 4 handler 0x206a398, 2 rooms, now none"
+ },
+ {
+  "kind": "actor type",
+  "id": 175,
+  "value": 2,
+  "note": "npc02_besu.bin hp 4 handler 0x206a398, 2 rooms, now none"
+ },
+ {
+  "kind": "actor type",
+  "id": 166,
+  "value": 2,
+  "note": "npc0F_gran.bin hp 5 handler 0x206a398, 2 rooms, now none"
+ },
+ {
+  "kind": "actor type",
+  "id": 191,
+  "value": 2,
+  "note": "npc0D_tree.bin hp 4 handler 0x206a398, 2 rooms, now none"
+ },
+ {
+  "kind": "actor type",
+  "id": 172,
+  "value": 2,
+  "note": "npc00_dorago.bin hp 4 handler 0x206a398, 2 rooms, now none"
+ },
+ {
+  "kind": "actor type",
+  "id": 163,
+  "value": 2,
+  "note": "npc14_ninjya.bin hp 2 handler 0x206a398, 2 rooms, now none"
+ },
+ {
+  "kind": "actor type",
+  "id": 164,
+  "value": 2,
+  "note": "npc28_ninjya2.bin hp 2 handler 0x206a398, 2 rooms, now none"
+ },
+ {
+  "kind": "actor type",
+  "id": 165,
+  "value": 2,
+  "note": "npc29_ninjya3.bin hp 2 handler 0x206a398, 2 rooms, now none"
+ },
+ {
+  "kind": "actor type",
+  "id": 248,
+  "value": 2,
+  "note": "npc2c_suramory.bin hp 4 handler 0x206a398, 2 rooms, now none"
+ },
+ {
+  "kind": "actor type",
+  "id": 154,
+  "value": 2,
+  "note": "npc01_surami.bin hp 5 handler 0x206a398, 2 rooms, now none"
+ },
+ {
+  "kind": "actor type",
+  "id": 158,
+  "value": 2,
+  "note": "npc24_sura_queen.bin hp 4 handler 0x206a398, 2 rooms, now none"
+ },
+ {
+  "kind": "actor type",
+  "id": 200,
+  "value": 2,
+  "note": "npc26_sketch.bin hp 4 handler 0x206a398, 2 rooms, now none"
+ },
+ {
+  "kind": "actor type",
+  "id": 206,
+  "value": 2,
+  "note": "npc04_buchi.bin hp 4 handler 0x206a398, 2 rooms, now none"
+ },
+ {
+  "kind": "actor type",
+  "id": 195,
+  "value": 2,
+  "note": "npc13_konpei.bin hp 4 handler 0x206a398, 2 rooms, now none"
+ },
+ {
+  "kind": "actor type",
+  "id": 196,
+  "value": 2,
+  "note": "npc13_konpei.bin hp 4 handler 0x206a398, 2 rooms, now none"
+ },
+ {
+  "kind": "actor type",
+  "id": 207,
+  "value": 2,
+  "note": "npc05_hoimi.bin hp 4 handler 0x206a398, 2 rooms, now none"
+ },
+ {
+  "kind": "actor type",
+  "id": 208,
+  "value": 2,
+  "note": "npc05_hoimi.bin hp 4 handler 0x206a398, 2 rooms, now none"
+ },
+ {
+  "kind": "actor type",
+  "id": 68,
+  "value": 2,
+  "note": "obj_p_pixy2.bin hp 30 handler 0x2070238, 2 rooms, now none"
+ },
+ {
+  "kind": "actor type",
+  "id": 71,
+  "value": 2,
+  "note": "toy_hatena.bin hp 5 handler 0x208832c, 2 rooms, now none"
+ },
+ {
+  "kind": "actor type",
+  "id": 82,
+  "value": 2,
+  "note": "obj_p_ikke2.bin hp 30 handler 0x2070238, 2 rooms, now none"
+ },
+ {
+  "kind": "actor type",
+  "id": 84,
+  "value": 2,
+  "note": "obj_p_saboten2.bin hp 30 handler 0x2070238, 2 rooms, now none"
+ },
+ {
+  "kind": "actor type",
+  "id": 97,
+  "value": 2,
+  "note": "toy_s_stone.bin hp 8 handler 0x20961f8, 1 rooms, now none"
+ },
+ {
+  "kind": "script command",
+  "id": 53,
+  "value": 1,
+  "note": "start 0x20a7c28 frame 0x20ab820, 1 scripts"
+ },
+ {
+  "kind": "actor type",
+  "id": 189,
+  "value": 1,
+  "note": "npc0C_stone.bin hp 4 handler 0x206a398, 1 rooms, now none"
+ },
+ {
+  "kind": "actor type",
+  "id": 197,
+  "value": 1,
+  "note": "npc17_dark.bin hp 5 handler 0x206a398, 1 rooms, now none"
+ },
+ {
+  "kind": "actor type",
+  "id": 179,
+  "value": 1,
+  "note": "npc03_buble.bin hp 4 handler 0x206a398, 1 rooms, now none"
+ },
+ {
+  "kind": "actor type",
+  "id": 202,
+  "value": 1,
+  "note": "npc03_buble.bin hp 4 handler 0x206a398, 1 rooms, now none"
+ },
+ {
+  "kind": "actor type",
+  "id": 174,
+  "value": 1,
+  "note": "npc00_dorago.bin hp 4 handler 0x206a398, 1 rooms, now none"
+ },
+ {
+  "kind": "actor type",
+  "id": 225,
+  "value": 1,
+  "note": "npc0E_chibi.bin hp 4 handler 0x206a398, 1 rooms, now none"
+ },
+ {
+  "kind": "actor type",
+  "id": 199,
+  "value": 1,
+  "note": "npc1D_buchi_king.bin hp 4 handler 0x206a398, 1 rooms, now none"
+ },
+ {
+  "kind": "actor type",
+  "id": 198,
+  "value": 1,
+  "note": "npc1D_buchi_king.bin hp 4 handler 0x206a398, 1 rooms, now none"
+ },
+ {
+  "kind": "actor type",
+  "id": 227,
+  "value": 1,
+  "note": "npc11_fung.bin hp 4 handler 0x206a398, 1 rooms, now none"
+ },
+ {
+  "kind": "actor type",
+  "id": 153,
+  "value": 1,
+  "note": "npc10_sura_mama.bin hp 5 handler 0x206a398, 1 rooms, now none"
+ },
+ {
+  "kind": "actor type",
+  "id": 152,
+  "value": 1,
+  "note": "npc1C_sura_papa.bin hp 5 handler 0x206a398, 1 rooms, now none"
+ },
+ {
+  "kind": "actor type",
+  "id": 242,
+  "value": 1,
+  "note": "npc1A_mi_mama.bin hp 4 handler 0x206a398, 1 rooms, now none"
+ },
+ {
+  "kind": "actor type",
+  "id": 243,
+  "value": 1,
+  "note": "npc1B_mi_papa.bin hp 4 handler 0x206a398, 1 rooms, now none"
+ },
+ {
+  "kind": "actor type",
+  "id": 160,
+  "value": 1,
+  "note": "npc20_sister.bin hp 4 handler 0x206a398, 1 rooms, now none"
+ },
+ {
+  "kind": "actor type",
+  "id": 187,
+  "value": 1,
+  "note": "npc0B_baby.bin hp 4 handler 0x206a398, 1 rooms, now none"
+ },
+ {
+  "kind": "actor type",
+  "id": 177,
+  "value": 1,
+  "note": "npc02_besu.bin hp 3 handler 0x206a398, 1 rooms, now none"
+ },
+ {
+  "kind": "actor type",
+  "id": 247,
+  "value": 1,
+  "note": "npc21_surappy.bin hp 5 handler 0x206a398, 1 rooms, now none"
+ },
+ {
+  "kind": "actor type",
+  "id": 170,
+  "value": 1,
+  "note": "npc03_buble.bin hp 4 handler 0x206a398, 1 rooms, now none"
+ },
+ {
+  "kind": "actor type",
+  "id": 211,
+  "value": 1,
+  "note": "npc09_angel.bin hp 4 handler 0x206a398, 1 rooms, now none"
+ },
+ {
+  "kind": "actor type",
+  "id": 185,
+  "value": 1,
+  "note": "npc09_angel.bin hp 4 handler 0x206a398, 1 rooms, now none"
+ },
+ {
+  "kind": "actor type",
+  "id": 161,
+  "value": 1,
+  "note": "npc06_sinpu.bin hp 5 handler 0x206a398, 1 rooms, now none"
+ },
+ {
+  "kind": "actor type",
+  "id": 162,
+  "value": 1,
+  "note": "npc25_bishop.bin hp 3 handler 0x206a398, 1 rooms, now none"
+ },
+ {
+  "kind": "actor type",
+  "id": 249,
+  "value": 1,
+  "note": "npc16_bogu.bin hp 4 handler 0x206a398, 1 rooms, now none"
+ },
+ {
+  "kind": "actor type",
+  "id": 193,
+  "value": 1,
+  "note": "npc0D_tree.bin hp 4 handler 0x206a398, 1 rooms, now none"
+ },
+ {
+  "kind": "actor type",
+  "id": 36,
+  "value": 1,
+  "note": "obj_shido.bin hp 5 handler 0x2079a28, 1 rooms, now none"
+ },
+ {
+  "kind": "actor type",
+  "id": 203,
+  "value": 1,
+  "note": "npc04_buchi.bin hp 4 handler 0x206a398, 1 rooms, now none"
+ },
+ {
+  "kind": "actor type",
+  "id": 180,
+  "value": 1,
+  "note": "npc04_buchi.bin hp 4 handler 0x206a398, 1 rooms, now none"
+ },
+ {
+  "kind": "actor type",
+  "id": 240,
+  "value": 1,
+  "note": "npc19_golden.bin hp 4 handler 0x206a398, 1 rooms, now none"
+ },
+ {
+  "kind": "actor type",
+  "id": 205,
+  "value": 1,
+  "note": "npc16_bogu.bin hp 4 handler 0x206a398, 1 rooms, now none"
+ },
+ {
+  "kind": "actor type",
+  "id": 245,
+  "value": 1,
+  "note": "npc1E_egg.bin hp 5 handler 0x206a398, 1 rooms, now none"
+ },
+ {
+  "kind": "actor type",
+  "id": 216,
+  "value": 1,
+  "note": "npc17_dark.bin hp 5 handler 0x206a398, 1 rooms, now none"
+ },
+ {
+  "kind": "actor type",
+  "id": 236,
+  "value": 1,
+  "note": "npc18_babu_king.bin hp 4 handler 0x206a398, 1 rooms, now none"
+ },
+ {
+  "kind": "actor type",
+  "id": 226,
+  "value": 1,
+  "note": "npc0E_chibi.bin hp 4 handler 0x206a398, 1 rooms, now none"
+ },
+ {
+  "kind": "actor type",
+  "id": 204,
+  "value": 1,
+  "note": "npc03_buble.bin hp 4 handler 0x206a398, 1 rooms, now none"
+ },
+ {
+  "kind": "actor type",
+  "id": 229,
+  "value": 1,
+  "note": "npc11_fung.bin hp 4 handler 0x206a398, 1 rooms, now none"
+ },
+ {
+  "kind": "actor type",
+  "id": 201,
+  "value": 1,
+  "note": "npc00_dorago.bin hp 4 handler 0x206a398, 1 rooms, now none"
+ },
+ {
+  "kind": "actor type",
+  "id": 210,
+  "value": 1,
+  "note": "npc07_king.bin hp 4 handler 0x206a398, 1 rooms, now none"
+ },
+ {
+  "kind": "actor type",
+  "id": 184,
+  "value": 1,
+  "note": "npc07_king.bin hp 4 handler 0x206a398, 1 rooms, now none"
+ },
+ {
+  "kind": "actor type",
+  "id": 224,
+  "value": 1,
+  "note": "npc0E_chibi.bin hp 4 handler 0x206a398, 1 rooms, now none"
+ },
+ {
+  "kind": "actor type",
+  "id": 190,
+  "value": 1,
+  "note": "npc0C_stone.bin hp 4 handler 0x206a398, 1 rooms, now none"
+ },
+ {
+  "kind": "actor type",
+  "id": 246,
+  "value": 1,
+  "note": "npc1E_egg.bin hp 5 handler 0x206a398, 1 rooms, now none"
+ },
+ {
+  "kind": "actor type",
+  "id": 232,
+  "value": 1,
+  "note": "npc15_mini_king.bin hp 4 handler 0x206a398, 1 rooms, now none"
+ },
+ {
+  "kind": "actor type",
+  "id": 212,
+  "value": 1,
+  "note": "npc09_angel.bin hp 4 handler 0x206a398, 1 rooms, now none"
+ },
+ {
+  "kind": "actor type",
+  "id": 221,
+  "value": 1,
+  "note": "npc1D_buchi_king.bin hp 4 handler 0x206a398, 1 rooms, now none"
+ },
+ {
+  "kind": "actor type",
+  "id": 215,
+  "value": 1,
+  "note": "npc17_dark.bin hp 5 handler 0x206a398, 1 rooms, now none"
+ },
+ {
+  "kind": "actor type",
+  "id": 223,
+  "value": 1,
+  "note": "npc0E_chibi.bin hp 4 handler 0x206a398, 1 rooms, now none"
+ },
+ {
+  "kind": "actor type",
+  "id": 217,
+  "value": 1,
+  "note": "npc0B_baby.bin hp 4 handler 0x206a398, 1 rooms, now none"
+ },
+ {
+  "kind": "actor type",
+  "id": 228,
+  "value": 1,
+  "note": "npc11_fung.bin hp 4 handler 0x206a398, 1 rooms, now none"
+ },
+ {
+  "kind": "actor type",
+  "id": 188,
+  "value": 1,
+  "note": "npc0B_baby.bin hp 4 handler 0x206a398, 1 rooms, now none"
+ },
+ {
+  "kind": "actor type",
+  "id": 237,
+  "value": 1,
+  "note": "npc18_babu_king.bin hp 4 handler 0x206a398, 1 rooms, now none"
+ },
+ {
+  "kind": "actor type",
+  "id": 182,
+  "value": 1,
+  "note": "npc05_hoimi.bin hp 4 handler 0x206a398, 1 rooms, now none"
+ },
+ {
+  "kind": "actor type",
+  "id": 230,
+  "value": 1,
+  "note": "npc11_fung.bin hp 4 handler 0x206a398, 1 rooms, now none"
+ },
+ {
+  "kind": "actor type",
+  "id": 241,
+  "value": 1,
+  "note": "npc19_golden.bin hp 4 handler 0x206a398, 1 rooms, now none"
+ },
+ {
+  "kind": "actor type",
+  "id": 250,
+  "value": 1,
+  "note": "npc16_bogu.bin hp 4 handler 0x206a398, 1 rooms, now none"
+ },
+ {
+  "kind": "actor type",
+  "id": 222,
+  "value": 1,
+  "note": "npc1D_buchi_king.bin hp 4 handler 0x206a398, 1 rooms, now none"
+ },
+ {
+  "kind": "actor type",
+  "id": 233,
+  "value": 1,
+  "note": "npc15_mini_king.bin hp 4 handler 0x206a398, 1 rooms, now none"
+ },
+ {
+  "kind": "actor type",
+  "id": 251,
+  "value": 1,
+  "note": "npc16_bogu.bin hp 4 handler 0x206a398, 1 rooms, now none"
+ },
+ {
+  "kind": "actor type",
+  "id": 220,
+  "value": 1,
+  "note": "npc21_surappy.bin hp 5 handler 0x206a398, 1 rooms, now none"
+ },
+ {
+  "kind": "actor type",
+  "id": 234,
+  "value": 1,
+  "note": "npc18_babu_king.bin hp 4 handler 0x206a398, 1 rooms, now none"
+ },
+ {
+  "kind": "actor type",
+  "id": 81,
+  "value": 1,
+  "note": "toy_hasigo.bin hp 3 handler 0x20878b4, 1 rooms, now none"
+ },
+ {
+  "kind": "actor type",
+  "id": 239,
+  "value": 1,
+  "note": "npc19_golden.bin hp 4 handler 0x206a398, 1 rooms, now none"
+ },
+ {
+  "kind": "actor type",
+  "id": 181,
+  "value": 1,
+  "note": "npc04_buchi.bin hp 4 handler 0x206a398, 1 rooms, now none"
+ },
+ {
+  "kind": "actor type",
+  "id": 235,
+  "value": 1,
+  "note": "npc18_babu_king.bin hp 4 handler 0x206a398, 1 rooms, now none"
+ },
+ {
+  "kind": "actor type",
+  "id": 244,
+  "value": 1,
+  "note": "npc1E_egg.bin hp 5 handler 0x206a398, 1 rooms, now none"
+ },
+ {
+  "kind": "actor type",
+  "id": 186,
+  "value": 1,
+  "note": "npc09_angel.bin hp 4 handler 0x206a398, 1 rooms, now none"
+ },
+ {
+  "kind": "actor type",
+  "id": 219,
+  "value": 1,
+  "note": "npc0C_stone.bin hp 4 handler 0x206a398, 1 rooms, now none"
+ },
+ {
+  "kind": "actor type",
+  "id": 99,
+  "value": 1,
+  "note": "obj_crazy.bin hp 8 handler 0x2046140, 1 rooms, now none"
+ },
+ {
+  "kind": "actor type",
+  "id": 98,
+  "value": 1,
+  "note": "toy_board.bin hp 8 handler 0x20849f8, 1 rooms, now none"
+ },
+ {
+  "kind": "actor type",
+  "id": 75,
+  "value": 1,
+  "note": "toy_setumei_1.bin hp 3 handler 0x20961f8, 1 rooms, now none"
+ },
+ {
+  "kind": "actor type",
+  "id": 76,
+  "value": 1,
+  "note": "toy_setumei_2.bin hp 3 handler 0x20961f8, 1 rooms, now none"
+ },
+ {
+  "kind": "actor type",
+  "id": 159,
+  "value": 1,
+  "note": "npc27_princess.bin hp 4 handler 0x206a398, 1 rooms, now none"
+ },
+ {
+  "kind": "actor type",
+  "id": 238,
+  "value": 1,
+  "note": "npc19_golden.bin hp 4 handler 0x206a398, 1 rooms, now none"
+ },
+ {
+  "kind": "actor type",
+  "id": 218,
+  "value": 1,
+  "note": "npc0B_baby.bin hp 4 handler 0x206a398, 1 rooms, now none"
+ },
+ {
+  "kind": "actor type",
+  "id": 214,
+  "value": 1,
+  "note": "npc12_tumuri.bin hp 4 handler 0x206a398, 1 rooms, now none"
+ },
+ {
+  "kind": "actor type",
+  "id": 183,
+  "value": 1,
+  "note": "npc05_hoimi.bin hp 4 handler 0x206a398, 1 rooms, now none"
+ },
+ {
+  "kind": "actor type",
+  "id": 231,
+  "value": 1,
+  "note": "npc15_mini_king.bin hp 4 handler 0x206a398, 1 rooms, now none"
+ },
+ {
+  "kind": "actor type",
+  "id": 176,
+  "value": 1,
+  "note": "npc02_besu.bin hp 3 handler 0x206a398, 1 rooms, now none"
+ },
+ {
+  "kind": "actor type",
+  "id": 192,
+  "value": 1,
+  "note": "npc0D_tree.bin hp 4 handler 0x206a398, 1 rooms, now none"
+ },
+ {
+  "kind": "actor type",
+  "id": 194,
+  "value": 1,
+  "note": "npc12_tumuri.bin hp 4 handler 0x206a398, 1 rooms, now none"
+ },
+ {
+  "kind": "actor type",
+  "id": 171,
+  "value": 1,
+  "note": "npc21_surappy.bin hp 4 handler 0x206a398, 1 rooms, now none"
+ },
+ {
+  "kind": "actor type",
+  "id": 209,
+  "value": 1,
+  "note": "npc07_king.bin hp 4 handler 0x206a398, 1 rooms, now none"
+ },
+ {
+  "kind": "actor type",
+  "id": 178,
+  "value": 1,
+  "note": "npc02_besu.bin hp 3 handler 0x206a398, 1 rooms, now none"
+ },
+ {
+  "kind": "actor type",
+  "id": 173,
+  "value": 1,
+  "note": "npc00_dorago.bin hp 4 handler 0x206a398, 1 rooms, now none"
+ },
+ {
+  "kind": "actor type",
+  "id": 53,
+  "value": 1,
+  "note": "toy_catapila.bin hp 32 handler 0x20961f8, 1 rooms, now none"
+ },
+ {
+  "kind": "actor type",
+  "id": 62,
+  "value": 1,
+  "note": "bos_denden.bin hp 14 handler 0x2047a14, 1 rooms, now none"
+ },
+ {
+  "kind": "actor type",
+  "id": 94,
+  "value": 1,
+  "note": "toy_megami.bin hp 1 handler 0x20961f8, 1 rooms, now none"
+ },
+ {
+  "kind": "actor type",
+  "id": 83,
+  "value": 1,
+  "note": "obj_p_kiduchi2.bin hp 30 handler 0x2070238, 1 rooms, now none"
+ },
+ {
+  "kind": "actor type",
+  "id": 86,
+  "value": 1,
+  "note": "bos_monban.bin hp 12 handler 0x206669c, 1 rooms, now none"
+ },
+ {
+  "kind": "actor type",
+  "id": 96,
+  "value": 1,
+  "note": "toy_tale.bin hp 32 handler 0x20961f8, 1 rooms, now none"
+ },
+ {
+  "kind": "actor type",
+  "id": 79,
+  "value": 1,
+  "note": "bos_don_dragon.bin hp 10 handler 0x204e930, 1 rooms, now none"
+ }
+]

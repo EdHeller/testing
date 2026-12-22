@@ -1,0 +1,86 @@
+[
+ {
+  "scene": "garden_free",
+  "state": "PlayerBat.dst",
+  "points": [
+   [
+    280,
+    297
+   ],
+   [
+    300,
+    330
+   ],
+   [
+    330,
+    260
+   ]
+  ]
+ },
+ {
+  "scene": "forest_play",
+  "state": "lf/forest_play.dst",
+  "points": [
+   [
+    283,
+    144
+   ],
+   [
+    420,
+    120
+   ],
+   [
+    560,
+    180
+   ],
+   [
+    700,
+    60
+   ]
+  ]
+ },
+ {
+  "scene": "forest_room2",
+  "state": "lf/room65.dst",
+  "points": [
+   [
+    230,
+    1000
+   ],
+   [
+    300,
+    900
+   ],
+   [
+    500,
+    880
+   ],
+   [
+    560,
+    700
+   ]
+  ]
+ },
+ {
+  "scene": "forest_room3",
+  "state": "lf/watch_end.dst",
+  "points": [
+   [
+    100,
+    474
+   ],
+   [
+    300,
+    430
+   ],
+   [
+    600,
+    200
+   ],
+   [
+    948,
+    60
+   ]
+  ]
+ }
+]
