@@ -1190,7 +1190,86 @@ def phase_well_boss(run):
     return _room_id(r) in (60, 73, 74)
 
 
-PHASES = [("boot", phase_boot), ("leaf", phase_leaf), ("garden_free", phase_garden_free), ("garden_town", phase_garden_town), ("town_to_forest", phase_town_to_forest), ("forest_play", phase_forest_play), ("forest_puzzles1", phase_forest_puzzles1), ("forest_puzzles2", phase_forest_puzzles2), ("forest_puzzles3", phase_forest_puzzles3), ("day2", phase_day2), ("day2_trip", phase_day2_trip), ("trip2", phase_trip2), ("room4", phase_room4), ("back", phase_back), ("day3", phase_day3), ("trip3", phase_trip3), ("forest_chain", phase_forest_chain), ("forest_nav", phase_forest_nav), ("explore", phase_explore), ("story_chain", phase_story_chain), ("trip3_end", phase_trip3_end), ("day4", phase_day4), ("trip4", phase_trip4), ("well_boss", phase_well_boss)]
+def _actor_pos(r, k):
+    u = r.emu.memory.unsigned
+    b = bytes(u.read_byte(0x2143b20 + k * 0x11c + i) for i in range(0x11c))
+    x, y = struct.unpack_from("<ii", b, 0)
+    return round(x / 256), round(y / 256), b[0xb6], struct.unpack_from("<h", b, 0xb8)[0]
+
+
+def phase_boss(run, limit=14000):
+    """Bough Beater (stage 74) with real inputs. Facts (traced): boss body = actor slot 8, arms = slots 9 / 10 (class 32); hit points = s16 at +0xb8 of the body (10 at the start, -1 per face hit,
+    a 59-frame hit stun follows, dialogue at 5 -> second phase, 0 -> defeat, flag 257 'Defeated First Boss'); Rocket's hearts = s16 at +0xb8 of slot 0 (7, -1 per slam). Arms: state 13 swing low (body
+    slides, state 4), 14 raised (body idle 5, ~170 frames), 15 slam (lands on Rocket's x, knocks him down), 16 sweep. Tactics found by trial: during 13 stand under the body (y 196) following its x;
+    when the arms are raised (14) and Rocket is aligned (|dx| <= 6), dash straight up (A + UP 26 frames, UP 8 more) into the face; then run to the bottom-left corner (25,205) and wait there until the arms
+    are back to 13 (the slam still lands on Rocket's column, but at the corner it does little). has_control() is a live probe that costs ~25 frames per call, so cutscenes are detected from actor states
+    (body 157 = dialogue, Rocket 117 = knocked out) and only then is control probed."""
+    r = run.real
+    run.layer, run.layer_sig = None, None
+    for _ in range(50):
+        r.frame(())
+    f0 = r.f
+    dashed = False
+    seen_dead = 0
+    while r.f - f0 < limit:
+        body, me = _actor_pos(r, 8), _actor_pos(r, 0)
+        if r.flag(257):
+            run.say("boss: defeated (flag 257) after", r.f - f0, "frames, Rocket hp", me[3])
+            return True
+        if body[2] == 157 or me[2] == 117 or body[0] == 0:
+            for _ in range(600):
+                r.frame({pygame.K_z} if r.f % 12 < 3 else set())
+                if _room_id(r) != 74:
+                    break
+            if _room_id(r) != 74:
+                run.say("boss: left the arena, room", _room_id(r))
+                return bool(r.flag(257))
+            if me[2] == 117:
+                seen_dead += 1
+                if seen_dead > 2:
+                    run.say("boss: Rocket knocked out repeatedly")
+                    return False
+            continue
+        a9, a10 = _actor_pos(r, 9), _actor_pos(r, 10)
+        if a9[2] == 13:
+            dashed = False
+        keys = set()
+        if dashed or a9[2] in (15, 16) or a9[2] not in (13, 14):
+            tx, ty = 25, 205
+        else:
+            tx, ty = body[0], 196
+        if a9[2] == 14 and not dashed and abs(me[0] - body[0]) <= 6 and me[1] >= 170:
+            for q in range(60):
+                r.frame({pygame.K_z, pygame.K_UP} if q < 26 else ({pygame.K_UP} if q < 34 else set()))
+            dashed = True
+            continue
+        if me[0] < tx - 5:
+            keys.add(pygame.K_RIGHT)
+        elif me[0] > tx + 5:
+            keys.add(pygame.K_LEFT)
+        if me[1] < ty - 5:
+            keys.add(pygame.K_DOWN)
+        elif me[1] > ty + 5:
+            keys.add(pygame.K_UP)
+        r.frame(keys)
+    run.say("boss: not beaten in", limit, "frames; boss hp", _actor_pos(r, 8)[3], "Rocket hp", _actor_pos(r, 0)[3])
+    return False
+
+
+def phase_boss_arena(run):
+    """From the gate (end of well_boss) to control in the arena (A presses through the intro, messages 60 / 61)."""
+    r = run.real
+    for t in range(600):
+        for f in range(10):
+            r.frame({pygame.K_z} if (t % 5 == 0 and f < 3) else set())
+        if _room_id(r) == 74 and t > 40 and has_control(r):
+            run.say("boss arena: control after", r.f)
+            run.checkpoint("boss_arena")
+            return True
+    return False
+
+
+PHASES = [("boot", phase_boot), ("leaf", phase_leaf), ("garden_free", phase_garden_free), ("garden_town", phase_garden_town), ("town_to_forest", phase_town_to_forest), ("forest_play", phase_forest_play), ("forest_puzzles1", phase_forest_puzzles1), ("forest_puzzles2", phase_forest_puzzles2), ("forest_puzzles3", phase_forest_puzzles3), ("day2", phase_day2), ("day2_trip", phase_day2_trip), ("trip2", phase_trip2), ("room4", phase_room4), ("back", phase_back), ("day3", phase_day3), ("trip3", phase_trip3), ("forest_chain", phase_forest_chain), ("forest_nav", phase_forest_nav), ("explore", phase_explore), ("story_chain", phase_story_chain), ("trip3_end", phase_trip3_end), ("day4", phase_day4), ("trip4", phase_trip4), ("well_boss", phase_well_boss), ("boss_arena", phase_boss_arena), ("boss", phase_boss)]
 
 
 def main():
