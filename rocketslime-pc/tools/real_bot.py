@@ -1053,7 +1053,144 @@ def phase_trip4(run):
     return mapsig(r) == (64, 48)
 
 
-PHASES = [("boot", phase_boot), ("leaf", phase_leaf), ("garden_free", phase_garden_free), ("garden_town", phase_garden_town), ("town_to_forest", phase_town_to_forest), ("forest_play", phase_forest_play), ("forest_puzzles1", phase_forest_puzzles1), ("forest_puzzles2", phase_forest_puzzles2), ("forest_puzzles3", phase_forest_puzzles3), ("day2", phase_day2), ("day2_trip", phase_day2_trip), ("trip2", phase_trip2), ("room4", phase_room4), ("back", phase_back), ("day3", phase_day3), ("trip3", phase_trip3), ("forest_chain", phase_forest_chain), ("forest_nav", phase_forest_nav), ("explore", phase_explore), ("story_chain", phase_story_chain), ("trip3_end", phase_trip3_end), ("day4", phase_day4), ("trip4", phase_trip4)]
+def _room_id(r):
+    u = r.emu.memory.unsigned
+    p = u.read_byte(0x213b01c) | u.read_byte(0x213b01d) << 8 | u.read_byte(0x213b01e) << 16 | u.read_byte(0x213b01f) << 24
+    v = u.read_byte(p + 0x2c) | u.read_byte(p + 0x2d) << 8
+    return v - 0x10000 if v & 0x8000 else v
+
+
+def _hold(r, keys, limit, cond):
+    for _ in range(limit):
+        if cond():
+            return True
+        r.frame(set(keys))
+    return cond()
+
+
+def _hover(r, key, first=8, second=8, after=40):
+    """The hover glide (user: 'Drop down the well', found by trying): A hops, a second A in the air with a direction held floats over walls (ring of the well, rope shaft)."""
+    for _ in range(6):
+        r.frame({pygame.K_z})
+    for _ in range(first):
+        r.frame({key})
+    for _ in range(second):
+        r.frame({key, pygame.K_z})
+    for _ in range(after):
+        r.frame({key})
+
+
+def _bomb_throw(run, bomb_slot, catch_from, dash_dir, stand, face, via=()):
+    """Wake and catch a rockbomb (dash from catch_from, 86 px away), carry it with plain key holds (walk_real drops it), throw it (B) from `stand` facing `face`; True when the wall cells changed."""
+    r = run.real
+    view = run.view("forest_room4")
+    p0 = bytes(RealScene(r).plane)
+    for wp in tuple(via) + (catch_from,):
+        for _ in range(25):
+            if walk_real(run, wp, radius=4.0, timeout=100, seg=100):
+                break
+    drive(r, view, B.dash_dir(dash_dir, charge=24, fly=60), 150)
+    for _ in range(60):
+        r.frame(())
+    u = r.emu.memory.unsigned
+    carried = u.read_byte(0x2143b20 + bomb_slot * 0x11c + 0xb6) == 138
+    run.say("bomb", bomb_slot, "carried", carried)
+    if not carried:
+        return False
+    # path used in room 71: east along the north chamber, then south to the wall row, then east/west to the throwing spot
+    _hold(r, {pygame.K_RIGHT}, 300, lambda: r.pos()[0] >= 800)
+    _hold(r, {pygame.K_DOWN}, 400, lambda: r.pos()[1] >= 361)
+    if stand[0] > r.pos()[0]:
+        _hold(r, {pygame.K_RIGHT}, 900, lambda: r.pos()[0] >= stand[0])
+    else:
+        _hold(r, {pygame.K_LEFT}, 300, lambda: r.pos()[0] <= stand[0])
+    for _ in range(14):
+        r.frame({face})
+    for _ in range(6):
+        r.frame({pygame.K_x})
+    for _ in range(140):
+        r.frame(())
+    p1 = bytes(RealScene(r).plane)
+    n = sum(1 for a, b in zip(p0, p1) if a != b)
+    run.say("bomb", bomb_slot, "wall cells changed", n)
+    return n >= 90
+
+
+def phase_well_boss(run):
+    """Room 5 -> well -> cave (room 71) -> second leaf room (72) -> skull gate (73) -> Bough Beater's arena (74). Found with the user's hints (elasto blast the pile, drop down the well, two rock bombs,
+    bomb each wall): 1 dash left at the pile from (262,70) (flag 266); 2 stand east of the well at (238,96), hover left over the ring (A, A + LEFT) -> room 71; 3 bomb 31 (576,184) caught with a dash
+    from (490,184), carried east / south, thrown right from (762,361) at the rubble x 848..904, bomb 34 (704,184) from (618,184), thrown from (1151,361) at the rubble x 1200..1256; 4 walk to the
+    rope (1372,290) and hover up (A, A + UP, repeated) -> room 72; 5 walk to the exit (204,40) and up -> room 73, up -> room 74 (the boss arena, story control returns after the intro).
+    Needs the day on which the upper area exists (user: not on day 4)."""
+    r = run.real
+    view = run.view("forest_room4")
+    run.layer, run.layer_sig = None, None
+    for _ in range(30):
+        r.frame(())
+    if _room_id(r) != 70:
+        run.say("well_boss: not in room 5", _room_id(r))
+        return False
+    for _ in range(25):
+        if walk_real(run, (262.0, 70.0), radius=5.0, timeout=100, seg=100):
+            break
+    drive(r, view, B.dash_dir(6, charge=24, fly=60), 200)
+    for _ in range(300):
+        r.frame(())
+    run.say("pile blasted, flag 266", r.flag(266))
+    run.checkpoint("well_pile")
+    for attempt in range(6):
+        for _ in range(25):
+            if walk_real(run, (236.0, 100.0), radius=4.0, timeout=100, seg=100):
+                break
+        _hover(r, pygame.K_LEFT)
+        for _ in range(60):
+            r.frame(())
+        if _room_id(r) == 71:
+            break
+    if _room_id(r) != 71:
+        run.say("well_boss: did not drop into the well")
+        return False
+    run.checkpoint("well_cave")
+    if not _bomb_throw(run, 31, (490.0, 184.0), 2, (762.0, 361.0), pygame.K_RIGHT):
+        return False
+    if not _bomb_throw(run, 34, (618.0, 184.0), 2, (1151.0, 361.0), pygame.K_RIGHT, via=((800.0, 250.0), (700.0, 100.0))):
+        return False
+    run.checkpoint("well_walls")
+    for _ in range(25):
+        if walk_real(run, (1372.0, 290.0), radius=6.0, timeout=100, seg=100):
+            break
+    for trial in range(16):
+        for _ in range(6):
+            r.frame({pygame.K_z})
+        for _ in range(8):
+            r.frame({pygame.K_UP})
+        for _ in range(8):
+            r.frame({pygame.K_UP, pygame.K_z})
+        for _ in range(30):
+            r.frame({pygame.K_UP})
+        if _room_id(r) == 72:
+            break
+    if _room_id(r) != 72:
+        run.say("well_boss: rope not climbed", r.pos())
+        return False
+    run.checkpoint("well_room72")
+    for _ in range(10):
+        r.frame(())
+    for _ in range(30):
+        if walk_real(run, (204.0, 40.0), radius=8.0, timeout=120, seg=100):
+            break
+    for _ in range(300):
+        r.frame({pygame.K_UP})
+        if _room_id(r) == 74:
+            break
+    for _ in range(200):
+        r.frame(())
+    run.say("well_boss: room", _room_id(r), "map", mapsig(r), "pos", r.pos())
+    run.checkpoint("well_boss_arena")
+    return _room_id(r) in (60, 73, 74)
+
+
+PHASES = [("boot", phase_boot), ("leaf", phase_leaf), ("garden_free", phase_garden_free), ("garden_town", phase_garden_town), ("town_to_forest", phase_town_to_forest), ("forest_play", phase_forest_play), ("forest_puzzles1", phase_forest_puzzles1), ("forest_puzzles2", phase_forest_puzzles2), ("forest_puzzles3", phase_forest_puzzles3), ("day2", phase_day2), ("day2_trip", phase_day2_trip), ("trip2", phase_trip2), ("room4", phase_room4), ("back", phase_back), ("day3", phase_day3), ("trip3", phase_trip3), ("forest_chain", phase_forest_chain), ("forest_nav", phase_forest_nav), ("explore", phase_explore), ("story_chain", phase_story_chain), ("trip3_end", phase_trip3_end), ("day4", phase_day4), ("trip4", phase_trip4), ("well_boss", phase_well_boss)]
 
 
 def main():
