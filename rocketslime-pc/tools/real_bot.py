@@ -1036,21 +1036,90 @@ def phase_trip3_end(run):
 
 
 def phase_day4(run):
-    """Day 4: the same house -> town -> east walk as day 3 (he starts upstairs); logs what is new (messages, map changes)."""
-    return phase_day3(run)
+    """Day 4 (after the chase): the house door leads into the castle hall (map 46x58, room 49: the town is wrecked); its south exit (x 152..208, y 456) -> the castle yard (map 84x52, door at its top) -> holding DOWN
+    runs through the yard to its south gate -> the town proper (map 120x76, room 0, arrival (352,16)); then the same east bridge walk as on day 2 (x >= 792, y 436) -> the island map -> Forewood icon -> forest."""
+    r = run.real
+    story_control(run, "day4 start", limit=4000, skip=0, every=240)
+    sig0 = mapsig(r)
+    if r.pos()[1] < 260.0:
+        run.layer, run.layer_sig = 1, sig0
+        walk_real(run, (211.0, 150.0), radius=4.0, timeout=3000, seg=100)
+        for _ in range(500):
+            if r.pos()[1] > 360.0:
+                break
+            r.frame({pygame.K_DOWN})
+    run.layer, run.layer_sig = 0, sig0
+    walk_real(run, (124.0, 436.0), radius=4.0, timeout=3000, seg=100)
+    for _ in range(120):
+        if mapsig(r) != sig0:
+            break
+        r.frame({pygame.K_DOWN})
+    story_control(run, "day4 hall", limit=6000, skip=0, every=240)
+    hall = mapsig(r)
+    run.layer, run.layer_sig = 0, hall
+    walk_real(run, (184.0, 440.0), radius=6.0, timeout=3000, seg=100)
+    for _ in range(600):
+        r.frame({pygame.K_DOWN})
+        if mapsig(r) == (120, 76) and r.pos()[1] > 20:
+            break
+    run.say("day4: town", mapsig(r), r.pos(), "frame", r.f)
+    story_control(run, "day4 town", limit=3000, skip=0, every=120)
+    run.checkpoint("day4_town")
+    return mapsig(r) == (120, 76)
+
+
+def phase_day4_trip(run):
+    """East bridge -> island map -> Forewood (as day 2's phase_day2_trip)."""
+    return phase_day2_trip(run)
+
+
+def island_map_to_icon(run, label, icon):
+    """On the island map (day 4 on): the cursor starts at (118,184), moves ~2 px a frame; icons (UI table at [[0x022143fc]+4] + 0x4c * (3 + n), position = s16 pair at [+0x18], shown once flag 625 + n - 2 is set):
+    3 house (40,128), 4 Forewood (120,136), 5 Tootinschleiman's Tomb (192,152, flag 625 'Stage 2 Appears'), 6 (120,48, flag 626 'Stage 3 Appears', not set yet), 7 (88,168), 8 (152,80), 9 (208,56), 10 (56,32), 11 (230,128).
+    A selects when the cursor is within 16 px (strictly) of an enabled icon; the loop steers on the live cursor (24.8 at [[0x022143fc]+4... = 0x0222c560 + 0x24 / 0x28))."""
+    r = run.real
+    u = r.emu.memory.unsigned
+
+    def w(a):
+        return sum(u.read_byte(a + i) << (8 * i) for i in range(4))
+
+    def sgn(v):
+        return v - 65536 if v & 0x8000 else v
+    ui = w(w(0x22143fc) + 4)
+    base = w(w(0x22143fc) + 4)
+    tab = w(0x20f4730 + 8 + 0x15c)
+    sb = base + (3 + icon) * 0x4c
+    p = w(sb + 0x18)
+    gx, gy = sgn(u.read_byte(p) | u.read_byte(p + 1) << 8), sgn(u.read_byte(p + 2) | u.read_byte(p + 3) << 8)
+    for _ in range(150):
+        r.frame(())
+    for _ in range(400):
+        cx, cy = w(ui + 0x24) / 256.0, w(ui + 0x28) / 256.0
+        keys = set()
+        if cx < gx - 5:
+            keys.add(pygame.K_RIGHT)
+        elif cx > gx + 5:
+            keys.add(pygame.K_LEFT)
+        if cy < gy - 5:
+            keys.add(pygame.K_DOWN)
+        elif cy > gy + 5:
+            keys.add(pygame.K_UP)
+        if not keys:
+            break
+        r.frame(keys)
+    for _ in range(10):
+        r.frame(())
+    for _ in range(4):
+        r.frame({pygame.K_z})
+    story_control(run, label, limit=3000, skip=200, every=240)
+    run.say(label, "icon", icon, "pos", r.pos(), "map", mapsig(r), "frame", r.f)
+    run.checkpoint(label.replace(" ", "_"))
 
 
 def phase_trip4(run):
-    """Fourth forest trip: the island map, then the forest rooms 1..4 as on trip 3; logs the slimes-to-go and what differs."""
-    r = run.real
-    island_map_to_forest(run, "trip4 map")
-    for _ in range(4):
-        if mapsig(r) == (64, 48):
-            break
-        phase_trip2(run)
-    run.say("trip4: room", mapsig(r), r.pos(), "frame", r.f)
-    run.checkpoint("trip4_rooms")
-    return mapsig(r) == (64, 48)
+    """Fourth trip: the island map -> icon 2 (Tootinschleiman's Tomb, stage 2; the first stop the cloud sends him to)."""
+    island_map_to_icon(run, "trip4 tomb", 2)
+    return True
 
 
 def _room_id(r):
@@ -1340,7 +1409,7 @@ def phase_chase_after(run, limit=4000):
     return False
 
 
-PHASES = [("boot", phase_boot), ("leaf", phase_leaf), ("garden_free", phase_garden_free), ("garden_town", phase_garden_town), ("town_to_forest", phase_town_to_forest), ("forest_play", phase_forest_play), ("forest_puzzles1", phase_forest_puzzles1), ("forest_puzzles2", phase_forest_puzzles2), ("forest_puzzles3", phase_forest_puzzles3), ("day2", phase_day2), ("day2_trip", phase_day2_trip), ("trip2", phase_trip2), ("room4", phase_room4), ("back", phase_back), ("day3", phase_day3), ("trip3", phase_trip3), ("forest_chain", phase_forest_chain), ("forest_nav", phase_forest_nav), ("explore", phase_explore), ("story_chain", phase_story_chain), ("trip3_end", phase_trip3_end), ("day4", phase_day4), ("trip4", phase_trip4), ("well_boss", phase_well_boss), ("boss_arena", phase_boss_arena), ("boss", phase_boss), ("chase", phase_chase), ("chase_after", phase_chase_after)]
+PHASES = [("boot", phase_boot), ("leaf", phase_leaf), ("garden_free", phase_garden_free), ("garden_town", phase_garden_town), ("town_to_forest", phase_town_to_forest), ("forest_play", phase_forest_play), ("forest_puzzles1", phase_forest_puzzles1), ("forest_puzzles2", phase_forest_puzzles2), ("forest_puzzles3", phase_forest_puzzles3), ("day2", phase_day2), ("day2_trip", phase_day2_trip), ("trip2", phase_trip2), ("room4", phase_room4), ("back", phase_back), ("day3", phase_day3), ("trip3", phase_trip3), ("forest_chain", phase_forest_chain), ("forest_nav", phase_forest_nav), ("explore", phase_explore), ("story_chain", phase_story_chain), ("trip3_end", phase_trip3_end), ("trip4", phase_trip4), ("well_boss", phase_well_boss), ("boss_arena", phase_boss_arena), ("boss", phase_boss), ("chase", phase_chase), ("chase_after", phase_chase_after), ("day4", phase_day4), ("day4_trip", phase_day4_trip)]
 
 
 def main():
