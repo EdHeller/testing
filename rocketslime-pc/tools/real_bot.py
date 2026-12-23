@@ -1426,6 +1426,116 @@ def phase_return_home(run):
     return False
 
 
+def _actors(r):
+    u = r.emu.memory.unsigned
+    out = []
+    for k in range(64):
+        b = bytes(u.read_byte(0x2143b20 + k * 0x11c + i) for i in range(0x11c))
+        x, y = struct.unpack_from("<ii", b, 0)
+        c = struct.unpack_from("<H", b, 0x18)[0]
+        if c and x:
+            out.append((k, round(x / 256), round(y / 256), c, b[0xb6]))
+    return out
+
+
+def _dash(r, key, charge=24, run_frames=40):
+    for _ in range(charge):
+        r.frame({pygame.K_z, key})
+    for _ in range(run_frames):
+        r.frame({key})
+    for _ in range(60):
+        r.frame(())
+
+
+def _goto(run, x, y, radius=4.0):
+    r = run.real
+    sig = mapsig(r)
+    run.layer, run.layer_sig = 0, sig
+    for _ in range(40):
+        if walk_real(run, (float(x), float(y)), radius=radius, timeout=100, seg=100):
+            return True
+    return False
+
+
+def _bomb_cannon(run, stand_x, stand_y, face, wait=300, xfirst=False):
+    """Carrying a bomb (state 138): walk with key holds to (stand_x, stand_y) (DOWN/UP first, then LEFT/RIGHT), face the locked cannon, throw (B); the cannon fires the bomb back along its barrel
+    line, where it blasts the captive's mound (plane 1 0x70 cells change)."""
+    r = run.real
+    def hy():
+        _hold(r, {pygame.K_DOWN} if r.pos()[1] < stand_y else {pygame.K_UP}, 500, lambda: abs(r.pos()[1] - stand_y) < 3)
+
+    def hx():
+        _hold(r, {pygame.K_RIGHT} if r.pos()[0] < stand_x else {pygame.K_LEFT}, 500, lambda: abs(r.pos()[0] - stand_x) < 3)
+    if xfirst:
+        hx()
+        hy()
+    else:
+        hy()
+        hx()
+    for _ in range(14):
+        r.frame({face})
+    for _ in range(3):
+        r.frame({pygame.K_x})
+    for _ in range(wait):
+        r.frame(())
+
+
+def _free_captive(run, stand, key, label):
+    r = run.real
+    _goto(run, stand[0], stand[1])
+    _dash(r, key, 24, 40)
+    story_control(run, label, limit=2500, skip=200, every=120)
+
+
+def phase_tomb(run):
+    """Tootinschleiman's Tomb stage 2 with the user's recipe ('Elasto blast the mound, then use the bomb on the cannon'): in each room a captive sits in a cage on a sand mound (plane 1 0x70) that only a
+    bomb blast removes; a sand heap (0x71) hides a rock bomb: a charged dash into the heap (passing beside the bomb) uncovers it and catches it (state 138); carry it to the padlocked cannon, throw it at it from
+    the side the barrel faces: the cannon shoots it along its line into the mound. Then dash at the cage (the rescued slime is carried; throw it with B before any dash, the counter drops by one).
+    Room 86 strip -> up at x 551 -> room 89 (arrival (631,332)): heap dash up from (476,205), bomb carried to (540,184), thrown east at the cannon (592,184), captive Namby dashed from (460,168) leftwards, exit (64,20).
+    Room 90: B throws the carried slime, heap dash up from (718,195), bomb to (640,88) thrown east at the cannon (680,88), captive Perry dashed up from (424,120), exit (420,20) -> room 91 (the pyramid)."""
+    r = run.real
+    for _ in range(60):
+        r.frame(())
+    _goto(run, 553.0, 30.0, radius=2.0)
+    _hold(r, {pygame.K_UP}, 400, lambda: r.pos()[1] > 250)
+    for _ in range(80):
+        r.frame(())
+    run.say("tomb room 89", mapsig(r), r.pos())
+    run.checkpoint("tomb_room89")
+    _goto(run, 476.0, 205.0)
+    _dash(r, pygame.K_UP)
+    run.say("tomb: bomb", [a for a in _actors(r) if a[3] == 24][:2])
+    _bomb_cannon(run, 540.0, 184.0, pygame.K_RIGHT)
+    run.checkpoint("tomb_bomb89")
+    _free_captive(run, (460.0, 168.0), pygame.K_LEFT, "tomb Namby")
+    run.checkpoint("tomb_namby")
+    _goto(run, 64.0, 20.0, radius=6.0)
+    _hold(r, {pygame.K_UP}, 300, lambda: r.pos()[1] > 380)
+    for _ in range(80):
+        r.frame(())
+    run.say("tomb room 90", mapsig(r), r.pos())
+    for _ in range(6):
+        r.frame({pygame.K_UP})
+    for _ in range(3):
+        r.frame({pygame.K_x})
+    for _ in range(90):
+        r.frame(())
+    for wp in ((500.0, 330.0), (640.0, 250.0), (718.0, 195.0)):
+        _goto(run, wp[0], wp[1])
+    _dash(r, pygame.K_UP)
+    run.say("tomb: bomb", [a for a in _actors(r) if a[3] == 24 and a[0] == 48])
+    _bomb_cannon(run, 640.0, 88.0, pygame.K_RIGHT, xfirst=True)
+    run.checkpoint("tomb_bomb90")
+    _free_captive(run, (424.0, 120.0), pygame.K_UP, "tomb Perry")
+    run.checkpoint("tomb_perry")
+    _goto(run, 420.0, 40.0, radius=6.0)
+    _hold(r, {pygame.K_UP}, 300, lambda: r.pos()[1] > 380)
+    run.say("tomb room 91", r.pos())
+    story_control(run, "tomb pyramid", limit=6000, skip=300, every=120)
+    run.checkpoint("tomb_pyramid")
+    return True
+
+
 def phase_pass_days(run, days=3):
     """Let days pass: house -> town -> island map -> the Tomb -> wait the day out (timer, flag 207) -> results -> home; repeat. Logs the flags that matter after each day (258 rope, 296 day passed,
     625..631 stages appear, 257 boss)."""
@@ -1456,7 +1566,7 @@ def phase_day4_trip_to_map(run):
     return True
 
 
-PHASES = [("boot", phase_boot), ("leaf", phase_leaf), ("garden_free", phase_garden_free), ("garden_town", phase_garden_town), ("town_to_forest", phase_town_to_forest), ("forest_play", phase_forest_play), ("forest_puzzles1", phase_forest_puzzles1), ("forest_puzzles2", phase_forest_puzzles2), ("forest_puzzles3", phase_forest_puzzles3), ("day2", phase_day2), ("day2_trip", phase_day2_trip), ("trip2", phase_trip2), ("room4", phase_room4), ("back", phase_back), ("day3", phase_day3), ("trip3", phase_trip3), ("forest_chain", phase_forest_chain), ("forest_nav", phase_forest_nav), ("explore", phase_explore), ("story_chain", phase_story_chain), ("trip3_end", phase_trip3_end), ("trip4", phase_trip4), ("well_boss", phase_well_boss), ("boss_arena", phase_boss_arena), ("boss", phase_boss), ("chase", phase_chase), ("chase_after", phase_chase_after), ("day4", phase_day4), ("day4_trip", phase_day4_trip), ("pass_days", phase_pass_days), ("return_home", phase_return_home)]
+PHASES = [("boot", phase_boot), ("leaf", phase_leaf), ("garden_free", phase_garden_free), ("garden_town", phase_garden_town), ("town_to_forest", phase_town_to_forest), ("forest_play", phase_forest_play), ("forest_puzzles1", phase_forest_puzzles1), ("forest_puzzles2", phase_forest_puzzles2), ("forest_puzzles3", phase_forest_puzzles3), ("day2", phase_day2), ("day2_trip", phase_day2_trip), ("trip2", phase_trip2), ("room4", phase_room4), ("back", phase_back), ("day3", phase_day3), ("trip3", phase_trip3), ("forest_chain", phase_forest_chain), ("forest_nav", phase_forest_nav), ("explore", phase_explore), ("story_chain", phase_story_chain), ("trip3_end", phase_trip3_end), ("trip4", phase_trip4), ("well_boss", phase_well_boss), ("boss_arena", phase_boss_arena), ("boss", phase_boss), ("chase", phase_chase), ("chase_after", phase_chase_after), ("day4", phase_day4), ("day4_trip", phase_day4_trip), ("tomb", phase_tomb), ("pass_days", phase_pass_days), ("return_home", phase_return_home)]
 
 
 def main():
