@@ -1409,7 +1409,54 @@ def phase_chase_after(run, limit=4000):
     return False
 
 
-PHASES = [("boot", phase_boot), ("leaf", phase_leaf), ("garden_free", phase_garden_free), ("garden_town", phase_garden_town), ("town_to_forest", phase_town_to_forest), ("forest_play", phase_forest_play), ("forest_puzzles1", phase_forest_puzzles1), ("forest_puzzles2", phase_forest_puzzles2), ("forest_puzzles3", phase_forest_puzzles3), ("day2", phase_day2), ("day2_trip", phase_day2_trip), ("trip2", phase_trip2), ("room4", phase_room4), ("back", phase_back), ("day3", phase_day3), ("trip3", phase_trip3), ("forest_chain", phase_forest_chain), ("forest_nav", phase_forest_nav), ("explore", phase_explore), ("story_chain", phase_story_chain), ("trip3_end", phase_trip3_end), ("trip4", phase_trip4), ("well_boss", phase_well_boss), ("boss_arena", phase_boss_arena), ("boss", phase_boss), ("chase", phase_chase), ("chase_after", phase_chase_after), ("day4", phase_day4), ("day4_trip", phase_day4_trip)]
+def phase_return_home(run):
+    """From the Tomb's first strip (map 64x24): walk to its west end (20,58) -> the gate room (72x38) asks 'Return to town?' (Yes is the default) -> A through the day-end scenes (flag 207 'Awake from bed' blinks,
+    results, the walk) until Rocket is in the house (map 32x56) with control; ~720 frames. This is how a day is passed cheaply (waiting the clock out takes > 30,000 frames)."""
+    r = run.real
+    sig = mapsig(r)
+    run.layer, run.layer_sig = 0, sig
+    walk_real(run, (20.0, 58.0), radius=6.0, timeout=3000, seg=100, until=lambda: mapsig(r) != sig)
+    f0 = r.f
+    for i in range(6000):
+        r.frame({pygame.K_z} if (r.f % 24) < 3 else set())
+        if i > 400 and i % 60 == 0 and mapsig(r) == (32, 56) and has_control(r):
+            run.say("return home: in the house after", r.f - f0, "frames")
+            return True
+    run.say("return home: failed", mapsig(r), r.pos())
+    return False
+
+
+def phase_pass_days(run, days=3):
+    """Let days pass: house -> town -> island map -> the Tomb -> wait the day out (timer, flag 207) -> results -> home; repeat. Logs the flags that matter after each day (258 rope, 296 day passed,
+    625..631 stages appear, 257 boss)."""
+    r = run.real
+    for d in range(days):
+        if not phase_day4(run):
+            return False
+        phase_day2_trip.__wrapped__ if False else None
+        ok = phase_day4_trip_to_map(run)
+        island_map_to_icon(run, "pass%d tomb" % d, 2)
+        if not phase_return_home(run):
+            return False
+        run.say("pass_days: day", d, "flags 258", r.flag(258), "296", r.flag(296), "stages", [r.flag(f) for f in range(625, 632)], "gold?", r.pos())
+        run.checkpoint("pass_day%d" % d)
+    return True
+
+
+def phase_day4_trip_to_map(run):
+    """East bridge -> the island map (no icon)."""
+    r = run.real
+    town = mapsig(r)
+    walk_real(run, (820.0, 436.0), radius=10.0, timeout=3500, seg=100, until=lambda: mapsig(r) != town)
+    for _ in range(200):
+        if mapsig(r) != town:
+            break
+        r.frame({pygame.K_RIGHT})
+    run.say("island map at", r.pos(), "map", mapsig(r))
+    return True
+
+
+PHASES = [("boot", phase_boot), ("leaf", phase_leaf), ("garden_free", phase_garden_free), ("garden_town", phase_garden_town), ("town_to_forest", phase_town_to_forest), ("forest_play", phase_forest_play), ("forest_puzzles1", phase_forest_puzzles1), ("forest_puzzles2", phase_forest_puzzles2), ("forest_puzzles3", phase_forest_puzzles3), ("day2", phase_day2), ("day2_trip", phase_day2_trip), ("trip2", phase_trip2), ("room4", phase_room4), ("back", phase_back), ("day3", phase_day3), ("trip3", phase_trip3), ("forest_chain", phase_forest_chain), ("forest_nav", phase_forest_nav), ("explore", phase_explore), ("story_chain", phase_story_chain), ("trip3_end", phase_trip3_end), ("trip4", phase_trip4), ("well_boss", phase_well_boss), ("boss_arena", phase_boss_arena), ("boss", phase_boss), ("chase", phase_chase), ("chase_after", phase_chase_after), ("day4", phase_day4), ("day4_trip", phase_day4_trip), ("pass_days", phase_pass_days), ("return_home", phase_return_home)]
 
 
 def main():
