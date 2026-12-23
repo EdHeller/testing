@@ -1035,7 +1035,25 @@ def phase_trip3_end(run):
     return False
 
 
-PHASES = [("boot", phase_boot), ("leaf", phase_leaf), ("garden_free", phase_garden_free), ("garden_town", phase_garden_town), ("town_to_forest", phase_town_to_forest), ("forest_play", phase_forest_play), ("forest_puzzles1", phase_forest_puzzles1), ("forest_puzzles2", phase_forest_puzzles2), ("forest_puzzles3", phase_forest_puzzles3), ("day2", phase_day2), ("day2_trip", phase_day2_trip), ("trip2", phase_trip2), ("room4", phase_room4), ("back", phase_back), ("day3", phase_day3), ("trip3", phase_trip3), ("forest_chain", phase_forest_chain), ("forest_nav", phase_forest_nav), ("explore", phase_explore), ("story_chain", phase_story_chain), ("trip3_end", phase_trip3_end)]
+def phase_day4(run):
+    """Day 4: the same house -> town -> east walk as day 3 (he starts upstairs); logs what is new (messages, map changes)."""
+    return phase_day3(run)
+
+
+def phase_trip4(run):
+    """Fourth forest trip: the island map, then the forest rooms 1..4 as on trip 3; logs the slimes-to-go and what differs."""
+    r = run.real
+    island_map_to_forest(run, "trip4 map")
+    for _ in range(4):
+        if mapsig(r) == (64, 48):
+            break
+        phase_trip2(run)
+    run.say("trip4: room", mapsig(r), r.pos(), "frame", r.f)
+    run.checkpoint("trip4_rooms")
+    return mapsig(r) == (64, 48)
+
+
+PHASES = [("boot", phase_boot), ("leaf", phase_leaf), ("garden_free", phase_garden_free), ("garden_town", phase_garden_town), ("town_to_forest", phase_town_to_forest), ("forest_play", phase_forest_play), ("forest_puzzles1", phase_forest_puzzles1), ("forest_puzzles2", phase_forest_puzzles2), ("forest_puzzles3", phase_forest_puzzles3), ("day2", phase_day2), ("day2_trip", phase_day2_trip), ("trip2", phase_trip2), ("room4", phase_room4), ("back", phase_back), ("day3", phase_day3), ("trip3", phase_trip3), ("forest_chain", phase_forest_chain), ("forest_nav", phase_forest_nav), ("explore", phase_explore), ("story_chain", phase_story_chain), ("trip3_end", phase_trip3_end), ("day4", phase_day4), ("trip4", phase_trip4)]
 
 
 def main():
