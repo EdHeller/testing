@@ -1020,7 +1020,22 @@ def phase_story_chain(run):
     return True
 
 
-PHASES = [("boot", phase_boot), ("leaf", phase_leaf), ("garden_free", phase_garden_free), ("garden_town", phase_garden_town), ("town_to_forest", phase_town_to_forest), ("forest_play", phase_forest_play), ("forest_puzzles1", phase_forest_puzzles1), ("forest_puzzles2", phase_forest_puzzles2), ("forest_puzzles3", phase_forest_puzzles3), ("day2", phase_day2), ("day2_trip", phase_day2_trip), ("trip2", phase_trip2), ("room4", phase_room4), ("back", phase_back), ("day3", phase_day3), ("trip3", phase_trip3), ("forest_chain", phase_forest_chain), ("forest_nav", phase_forest_nav), ("explore", phase_explore), ("story_chain", phase_story_chain)]
+def phase_trip3_end(run):
+    """End of the third forest trip. There is no way to finish room 4 / the rope on this day (the rope is lowered only after the boss, flag 258), so the trip ends the way a player's recording
+    did (FinishingStage.dsm): the day timer runs out in the forest (flag 207 'Awake from bed'), the results screen and the walk home follow; A through them until Rocket is in the house (map 32x56)
+    with control. Works from any forest room; the 20,000 frame limit is the day length."""
+    r = run.real
+    f0 = r.f
+    for i in range(30000):
+        r.frame({pygame.K_z} if (r.f % 24) < 3 else set())
+        if i > 600 and i % 120 == 0 and mapsig(r) == (32, 56) and has_control(r):
+            run.say("trip3 end: home after", r.f - f0, "frames, flag 207 seen", r.flag(207))
+            return True
+    run.say("trip3 end: still not home", mapsig(r), r.pos())
+    return False
+
+
+PHASES = [("boot", phase_boot), ("leaf", phase_leaf), ("garden_free", phase_garden_free), ("garden_town", phase_garden_town), ("town_to_forest", phase_town_to_forest), ("forest_play", phase_forest_play), ("forest_puzzles1", phase_forest_puzzles1), ("forest_puzzles2", phase_forest_puzzles2), ("forest_puzzles3", phase_forest_puzzles3), ("day2", phase_day2), ("day2_trip", phase_day2_trip), ("trip2", phase_trip2), ("room4", phase_room4), ("back", phase_back), ("day3", phase_day3), ("trip3", phase_trip3), ("forest_chain", phase_forest_chain), ("forest_nav", phase_forest_nav), ("explore", phase_explore), ("story_chain", phase_story_chain), ("trip3_end", phase_trip3_end)]
 
 
 def main():
