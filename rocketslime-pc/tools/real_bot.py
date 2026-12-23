@@ -1269,7 +1269,78 @@ def phase_boss_arena(run):
     return False
 
 
-PHASES = [("boot", phase_boot), ("leaf", phase_leaf), ("garden_free", phase_garden_free), ("garden_town", phase_garden_town), ("town_to_forest", phase_town_to_forest), ("forest_play", phase_forest_play), ("forest_puzzles1", phase_forest_puzzles1), ("forest_puzzles2", phase_forest_puzzles2), ("forest_puzzles3", phase_forest_puzzles3), ("day2", phase_day2), ("day2_trip", phase_day2_trip), ("trip2", phase_trip2), ("room4", phase_room4), ("back", phase_back), ("day3", phase_day3), ("trip3", phase_trip3), ("forest_chain", phase_forest_chain), ("forest_nav", phase_forest_nav), ("explore", phase_explore), ("story_chain", phase_story_chain), ("trip3_end", phase_trip3_end), ("day4", phase_day4), ("trip4", phase_trip4), ("well_boss", phase_well_boss), ("boss_arena", phase_boss_arena), ("boss", phase_boss)]
+def phase_chase(run, limit=6000, radius=55.0):
+    """The escape from the tank (stages 85 / 86, after the rescue; flag 301). Rocket auto-carries the rescued friend (actor slot 8, state 138), walks 1.5 px/frame and has 2 hearts (slot 0 s16 +0xb8).
+    Hazards are the class-24 mines (hit points 1; states 4 / 6 sit still, 5 roll west along y ~108 at ~2 px/frame) and the class-32 chaser (slot 16, hit points 32, drifts west at 0.5 px/frame), all with a
+    large blast radius (~45-60 px). Found by trial: a 40-frame look-ahead planner that keeps every hazard farther than 55 px (linear prediction from the last frame's velocity), prefers LEFT (progress),
+    stays near y 96 and never goes back right reaches '0 yards to town' (x < 0) with 1 heart in ~4,700 frames; radii 40 / 70 died. Ends in the Platypunk scene (Rocket state 157)."""
+    import math
+    r = run.real
+    u = r.emu.memory.unsigned
+    dirs = {"L": (-1, 0, {pygame.K_LEFT}), "UL": (-.7, -.7, {pygame.K_LEFT, pygame.K_UP}), "DL": (-.7, .7, {pygame.K_LEFT, pygame.K_DOWN}),
+            "U": (0, -1, {pygame.K_UP}), "D": (0, 1, {pygame.K_DOWN}), "S": (0, 0, set()), "R": (1, 0, {pygame.K_RIGHT})}
+
+    def info(t, k):
+        b = t[k * 0x11c:(k + 1) * 0x11c]
+        x, y = struct.unpack_from("<ii", b, 0)
+        return x / 256, y / 256, b[0xb6], struct.unpack_from("<H", b, 0x18)[0], struct.unpack_from("<h", b, 0xb8)[0]
+
+    prev = None
+    f0 = r.f
+    while r.f - f0 < limit:
+        t = bytes(u.read_byte(0x2143b20 + i) for i in range(64 * 0x11c))
+        me = info(t, 0)
+        if me[2] in (117, 157) or me[0] < 0:
+            run.say("chase: ended, Rocket", me[:3], "hearts", me[4], "frames", r.f - f0)
+            return me[2] != 117 and me[4] > 0
+        mines = []
+        for k in range(9, 64):
+            x, y, st, cls, hp = info(t, k)
+            if cls in (24, 32) and hp >= 1 and x != 0:
+                vx = vy = 0
+                if prev and k in prev:
+                    vx, vy = x - prev[k][1], y - prev[k][2]
+                mines.append((k, x, y, st, vx, vy))
+        prev = {m[0]: m for m in mines}
+        best = None
+        for name, (dx, dy, keys) in dirs.items():
+            cost = 0.0
+            px, py = me[0], me[1]
+            for s in range(1, 41):
+                px += dx * 1.5
+                py += dy * 1.5
+                for k, x, y, st, vx, vy in mines:
+                    if math.hypot(px - (x + vx * s), py - (y + vy * s)) < radius:
+                        cost += 1000 / (1 + s * 0.1)
+            cost += dx * 1.5 * 12.5 + abs(py - 96) * 0.02
+            if py < 70 or py > 140:
+                cost += 300
+            if best is None or cost < best[0]:
+                best = (cost, keys)
+        r.frame(best[1])
+    run.say("chase: limit reached")
+    return False
+
+
+def phase_chase_after(run, limit=4000):
+    """A presses through the Platypunk scene and what follows until Rocket has control (logs map changes)."""
+    r = run.real
+    last = None
+    for t in range(limit // 10):
+        for f in range(10):
+            r.frame({pygame.K_z} if (t % 5 == 0 and f < 3) else set())
+        s = mapsig(r)
+        if s != last:
+            run.say("after chase: map", s, "pos", r.pos())
+            last = s
+        if t > 20 and t % 10 == 0 and has_control(r):
+            run.say("after chase: control", s, r.pos())
+            run.checkpoint("chase_after")
+            return True
+    return False
+
+
+PHASES = [("boot", phase_boot), ("leaf", phase_leaf), ("garden_free", phase_garden_free), ("garden_town", phase_garden_town), ("town_to_forest", phase_town_to_forest), ("forest_play", phase_forest_play), ("forest_puzzles1", phase_forest_puzzles1), ("forest_puzzles2", phase_forest_puzzles2), ("forest_puzzles3", phase_forest_puzzles3), ("day2", phase_day2), ("day2_trip", phase_day2_trip), ("trip2", phase_trip2), ("room4", phase_room4), ("back", phase_back), ("day3", phase_day3), ("trip3", phase_trip3), ("forest_chain", phase_forest_chain), ("forest_nav", phase_forest_nav), ("explore", phase_explore), ("story_chain", phase_story_chain), ("trip3_end", phase_trip3_end), ("day4", phase_day4), ("trip4", phase_trip4), ("well_boss", phase_well_boss), ("boss_arena", phase_boss_arena), ("boss", phase_boss), ("chase", phase_chase), ("chase_after", phase_chase_after)]
 
 
 def main():

@@ -677,3 +677,16 @@ Everything below is done with real inputs from tools/real_bot.py `well_boss` (fr
 - Plain A presses (the story-chain default) lose it twice: flags 304 "Died once in King's Race" and 305 "Died twice in King's Race" were set around x 2001; each death restarts the segment (flag 301 set again, back to room 87).
 - Holding LEFT only drifts west (Rocket auto-scrolls anyway); no input has been tuned yet. Needs: how Rocket dodges (the bombs are black dots with a ring a second before the blast), what the yards counter measures, and where the segment ends (x 2001 -> stage 86).
 - User: the rope drop needs a few more days passed first.
+
+### Escape from the tank (the chase) - WON with real inputs (phases `chase`, `chase_after`)
+- Rocket carries the rescued friend (actor slot 8, state 138), walks 1.5 px/frame west on its own course and has only 2 hearts (slot 0 s16 +0xb8). Hazards: class-24 mines (hp 1: states 4 / 6 lie still, 5 roll west along y ~108 at ~2 px/frame) and the class-32 chaser (slot 16, hp 32, drifts west 0.5 px/frame). Blast radius ~45-60 px (radius 22 lost; 40 and 70 died too).
+- Winning rule: 40-frame look-ahead over 7 moves (8-way minus right-up/down), linear hazard prediction from last-frame velocity, keep every hazard > 55 px away, prefer LEFT, stay near y 96, never right: "0 yards to town" after 2,323 frames with 1 heart, deterministic.
+- Afterwards: Platypunk scene, results (flag 207 'Awake from bed' clears), the house (map 32x56) with control = the next morning (day 5), 10 gold in the pocket, 13 slimes still to go.
+
+### PLAN (next steps, in order)
+1. Days: from the house run `day4` (house -> town -> east end), then `trip4` (island map -> forest rooms to room 4) and read the island map for new levels; after each day record in TASKS: flags that changed (296 'One day has passed', 295 'Time Palette Enabled'), the island map choices, room 4 gate state (+0xb6) and flag 258. The user says the rope drop needs a few more days: repeat day -> trip -> trip end until flag 258 / the gate state changes (also check the Wiseguy / Babbo scene, messages 85-99: "no way of pulling the rope back up").
+2. Fold the discovered per-day recipes into `PHASES` with an order list (`real_bot.py all`): boot ... trip3, well_boss, boss_arena, boss, rescue (dash the box at (64,152) from (150,152)), chase, chase_after, day, trip ... Each phase ends in a checkpoint state; a `--verify` mode replays a phase from its start checkpoint and compares end pos / flags / frame count with the stored log (determinism guard).
+3. Add a generic `plan/` helper set shared by the bot: hazard-avoid walker (the chase planner), boss dash loop (cycle detection from actor states), hover helper, bomb throw, hunt (capture) - so a new puzzle is a recipe of these.
+4. Port to the pygame game: the stage 71 cave, stage 72/73/74 rooms, boss (states and hit points above), chase (hazard patterns recorded from the real game: positions per frame), rescue scene; compare side by side with tools/side_by_side.py after each.
+5. C backend: diff-test arm_lift_c against the exact Python lifter on real calls (arm_difftest --live data), then run lifted game routines in C for the port's heavy parts (actor_move, collision), timing vs Python.
+6. Unit tests: run the suite once the port code (not only tools) changes.
