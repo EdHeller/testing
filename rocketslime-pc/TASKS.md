@@ -753,9 +753,13 @@ Everything below is done with real inputs from tools/real_bot.py `well_boss` (fr
 - The red target on the map only marks a ring that was won; walking in again starts the same battle again.
 
 ### Third Tomb visit (day 6): Bunny, Pickles
-- Room 99 (phase `tomb3`): cannon cart sent over the lake by a normal dash (24 frames; 60 only bounces it back), dash down round the bend to (584,204), bomb thrown in from above -> east mound gone, Bunny free.
-- Room 97: two cannons ride round the rail loop pointing left (0.75 px a frame, stop while they fire). Loaded on the bottom row (y 576) -> west mound gone (flag 316) -> room 109. Two mounds left there: (312-335,192-247), and (272-327,496-551) with a chest.
+- Room 99 (phase `tomb3`): cannon cart sent over the lake by a normal dash (24 frames; 60 only bounces it back), dash down round the bend to (584,204), bomb thrown in from above -> east mound gone, Bunny free (carried). A freed slime only counts when it is thrown into a smiley cart: over the water of room 98 (a throw flies ~150 px), dash after it, throw into the cart from (150,362) -> counter 15 -> 14. (An earlier note here said a throw into the air was enough: wrong. The other captives freed that way in rooms 89 and 90 need checking.)
+- Room 97: two cannons ride round the rail loop pointing left (0.75 px a frame, stop while they fire). Loaded on the bottom row (y 576) -> west mound gone (flag 316) -> room 109. Top mound (312-335,192-247): cannon loaded at (440,258) while it runs along y 224 -> terrace -> west half of room 92, new: fountain (176,130), cannon (248,136) facing the mound (490-560,112-160) that closes the top exit (592,0), bomb heap (394,222), a captive (400,285). Mound (272-327,496-551) with a chest still there.
 - Room 109: Pickles, tank battle 4 (70 HP). Won with waits of 0, 37 and 151 frames; stormed twice (37, 151). Flags 517, 950; 14 slimes to go. Phases `pickles`, `tomb3_home`, `day7`.
 - A raider can carry Rocket out of his own door onto the field (map 128x24, battle goes on): the battle phase now walks back in.
 - Self-check in 5 new places: 0 differences.
+- Room 92 west (by hand-driven script, no phase yet): dash down into the heap from (381,170) catches the bomb; throw it up into the cannon from (248,190) -> mound gone (flag 312) -> north exit -> room 102 (exits north and west) -> west: room 107.
+- Room 107: Pyjamas (one of the Plob), tank battle 5. **Not beaten.** Waits of 0 and 37 frames: enemy left with 6 and 14 HP. Wait 151: enemy at 0 HP, but the own tank was at 0 HP too; the storm reached the engine room and was lost (home in bed, gold 10 -> 5).
+- Self-check: 0 differences in bunny, 97, 97 after the shot, Pickles' battle and ring, 97 terrace, 92 west, 98, Pyjamas' battle. Room 102 had 0 entries checked, so it says nothing.
+- [ ] Next: a phase for room 92 west; better ammo from the workshop (or a better loader) for Pyjamas; room 102's north exit; the captive at (400,285) in room 92.
 - [ ] Hooly is still captive. Rope 258 and stage 3 626 still not set.

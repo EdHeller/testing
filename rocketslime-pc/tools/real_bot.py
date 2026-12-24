@@ -2087,15 +2087,35 @@ def phase_tomb3(run):
     _goto(run, 768, 226)
     _dash(r, D)
     story_control(run, "Bunny", limit=4000, skip=300, every=120)
-    for _ in range(3):
-        r.frame({K.K_x})                                          # thrown up: the slime goes home
-    for _ in range(200):
-        r.frame(())
-    run.checkpoint("bunny")
+    run.checkpoint("bunny")                                       # carried (slot 4); only a smiley cart takes a slime home (counter -1 when the cart leaves the room)
     if not _tomb_walk(run, ((99, ((760, 205), (690, 190), (570, 74), (540, 72), (350, 72), (150, 76), (120, 250), (86, 318)), D),)):
         return False
-    _tomb_water(run, D)
-    if not _tomb_walk(run, ((98, ((84, 240), (180, 215), (385, 106)), R_),)):
+    _goto(run, 84, 104, radius=2)
+    for _ in range(12):
+        r.frame({D})
+    for _ in range(3):
+        r.frame({K.K_x})                                          # over the water (flies ~150 px)
+    for _ in range(180):
+        r.frame(())
+    _tomb_water(run, D)                                           # the dash catches Bunny again on the south bank
+    for _ in range(30):
+        r.frame(())
+    if _actor_pos(r, 4)[2] != 138:
+        run.say("Bunny not caught", _actor_pos(r, 4)[:3], r.pos())
+    _goto(run, 150, 362, radius=3)
+    for _ in range(3):
+        r.frame({U})
+    for _ in range(1500):
+        if any(310 <= a[1] <= 314 and 162 <= a[0] <= 166 for a in (_actor_pos(r, 16), _actor_pos(r, 17))):
+            break
+        r.frame(())
+    for _ in range(3):
+        r.frame({K.K_x})
+    for _ in range(200):
+        r.frame(())
+    run.say("Bunny in the cart" if _actor_pos(r, 4)[2] == 141 else "Bunny gone or missed", _actor_pos(r, 4)[:3])
+    run.checkpoint("bunny_sent")
+    if not _tomb_walk(run, ((98, ((180, 270), (180, 215), (385, 106)), R_),)):
         return False
     for t in range(4):
         _goto(run, 120, 250)
