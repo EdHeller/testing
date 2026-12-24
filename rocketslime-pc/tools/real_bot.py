@@ -1759,7 +1759,7 @@ def phase_storm(run):
     story_control(run, "engine room", limit=4000, skip=100, every=60)
     run.checkpoint("engine_room")
     _hold(r, {K.K_RIGHT}, 60, lambda: r.pos()[0] > 55)
-    for _ in range(12):
+    for n in range(40):
         if _actor_pos(r, 0)[2] == 157:
             story_control(run, "engine", limit=4000, skip=60, every=60)
         if mapsig(r) == (118, 64) and r.pos()[0] > 800:      # slipped back through the doorway (its trigger reaches x 16)
@@ -1768,7 +1768,15 @@ def phase_storm(run):
             _goto(run, 900, 250)
             _cross(run, K.K_RIGHT, 30)
             _hold(r, {K.K_RIGHT}, 60, lambda: r.pos()[0] > 55)
-        if mapsig(r) != (44, 36):
+        if mapsig(r) == (62, 34) and n < 40:                    # Pyjamas: seven bars; ammo still on Rocket's head breaks one each, a dash needs a run-up
+            if _tank_carried(r):
+                for _ in range(3):
+                    r.frame({K.K_x, K.K_RIGHT})
+                for _ in range(40):
+                    r.frame(())
+                continue
+            _hold(r, {K.K_LEFT}, 24, lambda: r.pos()[0] < 48)
+        elif mapsig(r) != (44, 36) or n >= 12:
             break
         _dash(r, K.K_RIGHT, 24, 30)
     run.say("engine gone", mapsig(r), "own HP", u.read_short(TANK_HP))
@@ -1875,6 +1883,17 @@ def phase_tank_battle(run, limit=40000, up=32, down=31, load=3, bombs=0, gap=20,
             continue
         if mapsig(r) not in ((118, 64), (48, 44), (44, 36)):      # thrown out of the tank: lost
             break
+        if room not in (up, down) and st in (0, 138) and mapsig(r) in ((118, 64), (48, 44)):    # dragged into the enemy tank: its decks mirror the own ones; down and out of the door
+            if mapsig(r) == (48, 44):
+                _goto(run, 226.0, 280.0, patience=2)
+                _hold(r, {pygame.K_DOWN}, 100, lambda: _room_id(r) != room)
+            else:
+                _goto(run, 176.0, 336.0, patience=2)
+                _hold(r, {pygame.K_LEFT}, 100, lambda: _room_id(r) != room)
+            run.say("in the enemy tank, room", room, "->", _room_id(r), r.pos())
+            for _ in range(12):
+                r.frame(())
+            continue
         if st == 157 or room not in (up, down):
             r.frame({pygame.K_z} if r.f % 24 < 3 else set())
             continue
@@ -1987,9 +2006,10 @@ def phase_feathers(run, waits=(151, 0, 37, 90, 211, 263)):
     for n, w in enumerate(waits):
         if n:
             r.load(start)
+        w, bombs = w if isinstance(w, tuple) else (w, 0)          # (wait, how many px further he walks for a bombshell: 8 damage, a boulder 3)
         for _ in range(w):
             r.frame(())
-        ok = phase_tank_battle(run) and phase_storm(run)
+        ok = phase_tank_battle(run, bombs=bombs) and phase_storm(run)
         run.say("battle, try", n + 1, "of", len(waits), "won" if ok else "lost")
         if ok:
             return True
@@ -2208,7 +2228,48 @@ def phase_day4_trip_to_map(run):
     return True
 
 
-PHASES = [("boot", phase_boot), ("leaf", phase_leaf), ("garden_free", phase_garden_free), ("garden_town", phase_garden_town), ("town_to_forest", phase_town_to_forest), ("forest_play", phase_forest_play), ("forest_puzzles1", phase_forest_puzzles1), ("forest_puzzles2", phase_forest_puzzles2), ("forest_puzzles3", phase_forest_puzzles3), ("day2", phase_day2), ("day2_trip", phase_day2_trip), ("trip2", phase_trip2), ("room4", phase_room4), ("back", phase_back), ("day3", phase_day3), ("trip3", phase_trip3), ("forest_chain", phase_forest_chain), ("forest_nav", phase_forest_nav), ("explore", phase_explore), ("story_chain", phase_story_chain), ("trip3_end", phase_trip3_end), ("trip4", phase_trip4), ("well_boss", phase_well_boss), ("boss_arena", phase_boss_arena), ("boss", phase_boss), ("chase", phase_chase), ("chase_after", phase_chase_after), ("day4", phase_day4), ("day4_trip", phase_day4_trip), ("tomb", phase_tomb), ("tomb_cid", phase_tomb_cid), ("tank_start", phase_tank_start), ("tank_battle", phase_tank_battle), ("tank_won", phase_tank_won), ("day5", phase_day4), ("websy", phase_websy), ("websy_battle", phase_tank_battle), ("websy_storm", phase_storm), ("workshop", phase_workshop), ("tomb2", phase_tomb2), ("feathers", phase_feathers), ("tomb2_home", phase_tomb2_home), ("day6", phase_day4), ("tomb3", phase_tomb3), ("pickles", phase_pickles), ("tomb3_home", phase_tomb3_home), ("day7", phase_day4), ("pass_days", phase_pass_days), ("return_home", phase_return_home)]
+def phase_pyjamas(run):
+    """Ring of room 107, Pyjamas' tank (100 HP; engine room with seven bars). Not a sure win: waits of 91 and 152 (bombs=80) won, 1, 38, 212 and 264 lost, hence six tries. Then the chest in the ring: a metal
+    slime, which takes Rocket home (results). Starts in the tank; the way to room 107 has no phase yet."""
+    r = run.real
+    if not phase_feathers(run, waits=(91, (152, 80), 60, (91, 80), 120, (38, 80))):
+        return False
+    _goto(run, 245, 116, patience=2)
+    _dash(r, pygame.K_LEFT)
+    for _ in range(6000):
+        r.frame({pygame.K_z} if r.f % 24 < 3 else set())
+        if mapsig(r) == (32, 56) and _room_id(r) == 6:
+            break
+    ok = story_control(run, "home", limit=4000, skip=100, every=60) and mapsig(r) == (32, 56)
+    run.checkpoint("pyjamas_home")
+    return ok
+
+
+def phase_slimechanic(run):
+    """From bed out of the house: the metal slime fetches Rocket to the workshop (room 8): tank HP for gold, then the hint about the cactiball (flags 216, 217). B for everything: A would open the wares again and again."""
+    r = run.real
+    K = pygame
+    u = r.emu.memory.unsigned
+    sig0 = mapsig(r)
+    run.layer, run.layer_sig = 1, sig0
+    walk_real(run, (211.0, 150.0), radius=4.0, timeout=3000, seg=100)
+    _hold(r, {K.K_DOWN}, 500, lambda: r.pos()[1] > 360.0)
+    run.layer, run.layer_sig = 0, sig0
+    walk_real(run, (124.0, 436.0), radius=4.0, timeout=3000, seg=100)
+    _hold(r, {K.K_DOWN}, 120, lambda: mapsig(r) != sig0)
+    calm = 0                                                      # Rocket's record is empty (state 0, x 0) for some frames while the wares fade out
+    for _ in range(9000):
+        free = u.read_byte(0x0213B260 + 27) & 2 and _actor_pos(r, 0)[2] in (0, 2) and r.pos()[0] > 0      # flag 217: the hint is over
+        calm = calm + 1 if free else 0
+        if calm > 20:
+            break
+        r.frame({K.K_x} if r.f % 24 < 3 and not free else set())
+    ok = calm > 20 and _room_id(r) == 8
+    run.checkpoint("slimechanic")
+    return ok
+
+
+PHASES = [("boot", phase_boot), ("leaf", phase_leaf), ("garden_free", phase_garden_free), ("garden_town", phase_garden_town), ("town_to_forest", phase_town_to_forest), ("forest_play", phase_forest_play), ("forest_puzzles1", phase_forest_puzzles1), ("forest_puzzles2", phase_forest_puzzles2), ("forest_puzzles3", phase_forest_puzzles3), ("day2", phase_day2), ("day2_trip", phase_day2_trip), ("trip2", phase_trip2), ("room4", phase_room4), ("back", phase_back), ("day3", phase_day3), ("trip3", phase_trip3), ("forest_chain", phase_forest_chain), ("forest_nav", phase_forest_nav), ("explore", phase_explore), ("story_chain", phase_story_chain), ("trip3_end", phase_trip3_end), ("trip4", phase_trip4), ("well_boss", phase_well_boss), ("boss_arena", phase_boss_arena), ("boss", phase_boss), ("chase", phase_chase), ("chase_after", phase_chase_after), ("day4", phase_day4), ("day4_trip", phase_day4_trip), ("tomb", phase_tomb), ("tomb_cid", phase_tomb_cid), ("tank_start", phase_tank_start), ("tank_battle", phase_tank_battle), ("tank_won", phase_tank_won), ("day5", phase_day4), ("websy", phase_websy), ("websy_battle", phase_tank_battle), ("websy_storm", phase_storm), ("workshop", phase_workshop), ("tomb2", phase_tomb2), ("feathers", phase_feathers), ("tomb2_home", phase_tomb2_home), ("day6", phase_day4), ("tomb3", phase_tomb3), ("pickles", phase_pickles), ("tomb3_home", phase_tomb3_home), ("day7", phase_day4), ("pass_days", phase_pass_days), ("return_home", phase_return_home), ("pyjamas", phase_pyjamas), ("slimechanic", phase_slimechanic)]
 
 
 def main():

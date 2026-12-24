@@ -759,7 +759,12 @@ Everything below is done with real inputs from tools/real_bot.py `well_boss` (fr
 - A raider can carry Rocket out of his own door onto the field (map 128x24, battle goes on): the battle phase now walks back in.
 - Self-check in 5 new places: 0 differences.
 - Room 92 west (by hand-driven script, no phase yet): dash down into the heap from (381,170) catches the bomb; throw it up into the cannon from (248,190) -> mound gone (flag 312) -> north exit -> room 102 (exits north and west) -> west: room 107.
-- Room 107: Pyjamas (one of the Plob), tank battle 5. **Not beaten.** Waits of 0 and 37 frames: enemy left with 6 and 14 HP. Wait 151: enemy at 0 HP, but the own tank was at 0 HP too; the storm reached the engine room and was lost (home in bed, gold 10 -> 5).
+- [x] Room 107: Pyjamas (one of the Plob), tank battle 5 (100 HP), phase `pyjamas` (starts in the tank). Not a sure win: 91 and 152 frames (bombs=80) won, 1, 38, 212, 264 lost, so up to six tries.
+  - A raider can drag Rocket into the ENEMY tank (rooms 58/59, mirrored decks): the battle now walks down and out again.
+  - Engine room 57 (62x34): seven bars; ammo on Rocket's head breaks one each, a dash needs a run-up. Losing at 0:0 HP is a race to the other engine.
+  - The chest in the ring: Slimechanic. Phase `slimechanic`: tank HP for gold (cheapest 50 G; Rocket has 10), hint "cactiball in the Tomb, investigate" (flags 216, 217).
+- Ammo: bombshell (actor class 24) 8 damage, boulder (class 30) 3. Cid wants exactly 30 pieces. A bomb thrown into a smiley cart comes home as one more bombshell.
+- `pyjamas` was reached from a save WITHOUT Pickles' win; the main line (day 7, Pickles beaten, Bunny home) still has to walk there.
 - Self-check: 0 differences in bunny, 97, 97 after the shot, Pickles' battle and ring, 97 terrace, 92 west, 98, Pyjamas' battle. Room 102 had 0 entries checked, so it says nothing.
-- [ ] Next: a phase for room 92 west; better ammo from the workshop (or a better loader) for Pyjamas; room 102's north exit; the captive at (400,285) in room 92.
+- [ ] Next: a phase for room 92 west; gold and parts for tank HP; where the cactiball is; room 102's north exit; the captive at (400,285) in room 92.
 - [ ] Hooly is still captive. Rope 258 and stage 3 626 still not set.
