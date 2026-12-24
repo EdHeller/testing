@@ -2895,19 +2895,42 @@ def _throw_all(run, key):
             r.frame(())
 
 
+LO, HI = 22, 60
+
+
 def _catch_raider(run, slots, tries=14):
-    """Dash at the nearest of these raiders, aiming at where he stands now, until he alone is on Rocket's head."""
+    """Get one of these raiders alone on Rocket's head: walk near the nearest one, hold the charge towards him and let go when he stands in line."""
     r = run.real
     for _ in range(tries):
-        p = r.pos()
-        k = min(slots, key=lambda n: abs(_actor_pos(r, n)[0] - p[0]) + abs(_actor_pos(r, n)[1] - p[1]))
+        def nearest():
+            p = r.pos()
+            return min(slots, key=lambda n: abs(_actor_pos(r, n)[0] - p[0]) + abs(_actor_pos(r, n)[1] - p[1]))
+        k = nearest()
         x, y = _actor_pos(r, k)[:2]
-        side = 1 if x > p[0] else -1
-        if abs(y - p[1]) > 12 or abs(x - p[0]) > 70:
-            _goto(run, x - side * 45, y, patience=1)
-        x, y = _actor_pos(r, k)[:2]
-        if abs(y - r.pos()[1]) < 14 and abs(x - r.pos()[0]) < 80:
-            _dash(r, pygame.K_RIGHT if x > r.pos()[0] else pygame.K_LEFT)
+        if abs(x - r.pos()[0]) + abs(y - r.pos()[1]) > 90:
+            _goto(run, x + (50 if x < r.pos()[0] else -50), y, patience=1)
+        for i in range(260):
+            k = nearest()
+            dx, dy = _actor_pos(r, k)[0] - r.pos()[0], _actor_pos(r, k)[1] - r.pos()[1]
+            key = (pygame.K_RIGHT if dx > 0 else pygame.K_LEFT) if abs(dx) > abs(dy) else (pygame.K_DOWN if dy > 0 else pygame.K_UP)
+            r.frame({pygame.K_z, key})
+            if i > 24 and min(abs(dx), abs(dy)) < 12 and LO < max(abs(dx), abs(dy)) < HI or abs(dx) + abs(dy) > 170:
+                break
+        for _ in range(10):
+            r.frame({key})
+        for i in range(170):                                      # hit, he flies on in an arc for some 100 frames: run along under him
+            x, y, state = _actor_pos(r, k)[:3]
+            if state != 128 and i > 45:
+                break
+            dx, dy = x - r.pos()[0], y - r.pos()[1]
+            keys = set()
+            if abs(dx) > 2:
+                keys.add(pygame.K_RIGHT if dx > 0 else pygame.K_LEFT)
+            if abs(dy) > 2:
+                keys.add(pygame.K_DOWN if dy > 0 else pygame.K_UP)
+            r.frame(keys if state == 128 else {key})
+        for _ in range(20):
+            r.frame(())
         pile = _pile(run)
         if len(pile) == 1 and pile[0] in slots:
             return pile[0]
@@ -2934,46 +2957,93 @@ def phase_scale(run):
     else:
         return False
     run.checkpoint("rubble118")
-    for _ in range(4):
-        if _room_id(r) == 118 and not _steps(run, "g:600,200 g:550,220 g:470,300 g:200,300 g:90,220 g:30,172 x:L"):
-            return False
-        if not _steps(run, "g:500,125 g:400,120 g:330,185 g:283,219 g:240,240 h:D,60 d:D w:20 g:330,400") or not _fetch(run, 10):
-            return False
-        if _carry(run, "g:330,400 g:240,345 h:U,40 d:U g:240,240 g:268,235 h:UR,50 g:330,185 g:400,120 g:500,125 g:610,125 x:R g:90,220 g:110,300"):
-            break
-        run.say("weight lost", _room_id(r), r.pos())
+    # the two ducks' scene in 119 takes everything off his head: let it play now, with empty hands (flag 384)
+    if not _steps(run, "g:736,75 x:R g:75,160 g:110,320 g:240,330"):
+        return False
+    story_control(run, "ducks", limit=4000, skip=60, every=120)
+    if not _steps(run, "g:110,320 g:75,160 g:30,105 x:L"):
+        return False
+    run.checkpoint("ducks")
+    return _scale_loop(run)
+
+
+def _scale_loop(run):
+    r = run.real
+    for i in range(6):
+        if _scale_weight(run) and _scale_pile(run):
+            return True
+        run.say("scale: once more from the start,", i + 1, _room_id(r), r.pos(), _actor_pos(r, 0))
+        if _room_id(r) == 119:
+            _throw_all(run, pygame.K_LEFT)
+            _steps(run, "g:300,300 g:110,320 g:75,160 g:30,105 x:L")
         if _room_id(r) not in (117, 118):
             return False
-        if _room_id(r) == 117:
-            _steps(run, "g:240,240 g:283,219 g:330,185")
-    else:
-        return False
-    weight = _load(run)
+    return False
+
+
+def _scale_weight(run):
+    """The 1000 t weight of 117 into 118, on the floor at about (285, 300), away from the bombs."""
+    r = run.real
     _throw_all(run, pygame.K_DOWN)
-    run.checkpoint("weight118")
-    for i in range(8):
-        _throw_all(run, pygame.K_UP)
-        man = _catch_raider(run, (13, 15))
-        if man is None or _actor_pos(r, 0)[2] in (117, 23, 26, 30):
-            run.say("no raider", _actor_pos(r, 0))
-            break
-        bomb = 11 if i % 2 else 17
-        ok = _fetch(run, bomb, tries=3) and _pile(run) == [man, bomb] and _fetch(run, weight, tries=4) and _pile(run) == [man, bomb, weight]
-        run.say("pile", _pile(run), "want", [man, bomb, weight], "hearts", _actor_pos(r, 0))
-        if not ok:
-            continue
-        run.checkpoint("pile118")
-        if _steps(run, "g:110,300 g:200,310 g:470,300 g:550,220 g:600,200 g:736,75") and len(_pile(run)) == 3:
-            break
-    run.checkpoint("pile")
-    if len(_pile(run)) != 3 or not _steps(run, "x:R g:75,160 g:110,320 g:300,300 g:384,290 h:D,2 w:240"):
+    if _room_id(r) == 118 and not _steps(run, ("g:600,200 g:550,220 g:470,300 g:200,300 " if r.pos()[0] > 230 else "") + "g:90,220 g:30,172 x:L"):
         return False
-    story_control(run, "scale", limit=4000, skip=60, every=120)
-    run.checkpoint("scale")
+    if _room_id(r) == 117 and r.pos()[1] < 200:
+        if not _steps(run, "g:500,125 g:400,120 g:330,185 g:283,219 g:240,240 h:D,60 d:D w:20"):
+            return False
+    if not _steps(run, "g:330,400") or not _fetch(run, 10):
+        return False
+    if not _carry(run, "g:330,400 g:240,345 h:U,40 d:U g:240,240 g:268,235 h:UR,50 g:330,185 g:400,120 g:500,125 g:610,125 x:R g:90,220 g:200,300 h:R,3"):
+        return False
+    _throw_all(run, pygame.K_RIGHT)
+    run.checkpoint("weight118")
     return True
 
 
-PHASES = [("boot", phase_boot), ("leaf", phase_leaf), ("garden_free", phase_garden_free), ("garden_town", phase_garden_town), ("town_to_forest", phase_town_to_forest), ("forest_play", phase_forest_play), ("forest_puzzles1", phase_forest_puzzles1), ("forest_puzzles2", phase_forest_puzzles2), ("forest_puzzles3", phase_forest_puzzles3), ("day2", phase_day2), ("day2_trip", phase_day2_trip), ("trip2", phase_trip2), ("room4", phase_room4), ("back", phase_back), ("day3", phase_day3), ("trip3", phase_trip3), ("forest_chain", phase_forest_chain), ("forest_nav", phase_forest_nav), ("explore", phase_explore), ("story_chain", phase_story_chain), ("trip3_end", phase_trip3_end), ("trip4", phase_trip4), ("well_boss", phase_well_boss), ("boss_arena", phase_boss_arena), ("boss", phase_boss), ("chase", phase_chase), ("chase_after", phase_chase_after), ("day4", phase_day4), ("day4_trip", phase_day4_trip), ("tomb", phase_tomb), ("tomb_cid", phase_tomb_cid), ("tank_start", phase_tank_start), ("tank_battle", phase_tank_battle), ("tank_won", phase_tank_won), ("day5", phase_day4), ("websy", phase_websy), ("websy_battle", phase_tank_battle), ("websy_storm", phase_storm), ("workshop", phase_workshop), ("tomb2", phase_tomb2), ("feathers", phase_feathers), ("tomb2_home", phase_tomb2_home), ("day6", phase_day4), ("tomb3", phase_tomb3), ("pickles", phase_pickles), ("tomb3_home", phase_tomb3_home), ("day7", phase_day4), ("pass_days", phase_pass_days), ("return_home", phase_return_home), ("tomb4", phase_tomb4), ("pyjamas", phase_pyjamas), ("slimechanic", phase_slimechanic), ("tomb5", phase_tomb5), ("duckles", phase_duckles), ("hooly", phase_hooly), ("mountain", phase_mountain), ("mountain2", phase_mountain2), ("scale", phase_scale)]
+def _scale_pile(run):
+    """118, weight on the floor: raider, bomb, weight onto his head, then to the right bowl in 119."""
+    r = run.real
+    u = r.emu.memory.unsigned
+    for i in range(10):
+        weight = next((a[0] for a in _actors(r) if 0 < a[0] < 10 and a[3] == 32 and u.read_byte(0x2143b20 + a[0] * 0x11c + 0x3e) == 118), None)
+        if weight is None or _actor_pos(r, 0)[2] in (117, 23, 26, 30) or _room_id(r) != 118:
+            run.say("weight gone or Rocket beaten", weight, _actor_pos(r, 0), _room_id(r))
+            return False
+        _throw_all(run, pygame.K_UP)
+        man = _catch_raider(run, (13, 15), tries=5)
+        if man is None:                                           # both beaten: they are back after leaving the room, but then the weight is gone
+            run.say("no raider", _actor_pos(r, 0))
+            return False
+        bomb = 11 if i % 2 else 17
+        ok = _fetch(run, bomb, tries=3) and _pile(run) == [man, bomb] and _fetch(run, weight, tries=4) and _pile(run) == [man, bomb, weight]
+        run.say("pile", _pile(run), "want", [man, bomb, weight], "hearts", _actor_pos(r, 0)[3])
+        if not ok:
+            continue
+        run.checkpoint("pile118")
+        if _steps(run, "g:200,310 g:470,300 g:550,220 g:600,200 g:736,75 x:R") and len(_pile(run)) == 3 and _steps(run, "g:75,160 g:110,320 g:300,300 g:384,290 h:D,2 w:240"):
+            story_control(run, "scale", limit=4000, skip=60, every=120)
+            run.checkpoint("scale")
+            return True
+        run.say("lost the pile on the way", _room_id(r), r.pos(), _pile(run))
+        if _room_id(r) == 119:
+            return False
+    return False
+
+
+def phase_slival_ring(run):
+    """Over the lowered bridge of 119 into 120: Slival waits in the ring and has the key of the big gate. Ends in the tank at the start of the battle (room 32)."""
+    r = run.real
+    if not _steps(run, "g:310,280 g:310,210 g:310,140 g:410,120 x:R g:300,120 g:440,130"):
+        return False
+    _hold(r, {pygame.K_RIGHT}, 120, lambda: _actor_pos(r, 0)[2] == 157)
+    for _ in range(6000):
+        r.frame({pygame.K_z} if r.f % 20 < 4 else set())
+        if _room_id(r) in (31, 32) and _actor_pos(r, 0)[2] in (0, 2) and r.pos()[0] > 0:
+            break
+    run.checkpoint("slival_battle")
+    return _room_id(r) in (31, 32)
+
+
+PHASES = [("boot", phase_boot), ("leaf", phase_leaf), ("garden_free", phase_garden_free), ("garden_town", phase_garden_town), ("town_to_forest", phase_town_to_forest), ("forest_play", phase_forest_play), ("forest_puzzles1", phase_forest_puzzles1), ("forest_puzzles2", phase_forest_puzzles2), ("forest_puzzles3", phase_forest_puzzles3), ("day2", phase_day2), ("day2_trip", phase_day2_trip), ("trip2", phase_trip2), ("room4", phase_room4), ("back", phase_back), ("day3", phase_day3), ("trip3", phase_trip3), ("forest_chain", phase_forest_chain), ("forest_nav", phase_forest_nav), ("explore", phase_explore), ("story_chain", phase_story_chain), ("trip3_end", phase_trip3_end), ("trip4", phase_trip4), ("well_boss", phase_well_boss), ("boss_arena", phase_boss_arena), ("boss", phase_boss), ("chase", phase_chase), ("chase_after", phase_chase_after), ("day4", phase_day4), ("day4_trip", phase_day4_trip), ("tomb", phase_tomb), ("tomb_cid", phase_tomb_cid), ("tank_start", phase_tank_start), ("tank_battle", phase_tank_battle), ("tank_won", phase_tank_won), ("day5", phase_day4), ("websy", phase_websy), ("websy_battle", phase_tank_battle), ("websy_storm", phase_storm), ("workshop", phase_workshop), ("tomb2", phase_tomb2), ("feathers", phase_feathers), ("tomb2_home", phase_tomb2_home), ("day6", phase_day4), ("tomb3", phase_tomb3), ("pickles", phase_pickles), ("tomb3_home", phase_tomb3_home), ("day7", phase_day4), ("pass_days", phase_pass_days), ("return_home", phase_return_home), ("tomb4", phase_tomb4), ("pyjamas", phase_pyjamas), ("slimechanic", phase_slimechanic), ("tomb5", phase_tomb5), ("duckles", phase_duckles), ("hooly", phase_hooly), ("mountain", phase_mountain), ("mountain2", phase_mountain2), ("scale", phase_scale), ("slival_ring", phase_slival_ring)]
 
 
 def main():
