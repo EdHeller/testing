@@ -1452,6 +1452,10 @@ def _goto(run, x, y, radius=4.0):
     sig = mapsig(r)
     run.layer, run.layer_sig = 0, sig
     for _ in range(40):
+        if _actor_pos(r, 0)[2] == 157:                            # a scene took over: play it, then go on
+            story_control(run, "scene on the way", limit=6000, skip=60, every=60)
+            if mapsig(r) != sig:
+                return False
         if walk_real(run, (float(x), float(y)), radius=radius, timeout=100, seg=100):
             return True
     return False
@@ -1536,6 +1540,317 @@ def phase_tomb(run):
     return True
 
 
+def _cross(run, key, wait=120):
+    """Hold a direction until the room changes."""
+    r = run.real
+    room = _room_id(r)
+    ok = _hold(r, {key}, 400, lambda: _room_id(r) != room)
+    for _ in range(wait):
+        r.frame(())
+    run.say("room", room, "->", _room_id(r), "at", r.pos())
+    return ok
+
+
+def _flood(r):
+    sc = RealScene(r)
+    s0 = (int(r.pos()[0]) // 8, int(r.pos()[1]) // 8)
+    seen, todo = {s0}, [s0]
+    while todo:
+        x, y = todo.pop()
+        for n in ((x + 1, y), (x - 1, y), (x, y + 1), (x, y - 1)):
+            if n not in seen and 0 <= n[0] < sc.W and 0 <= n[1] < sc.H and not sc.solid(n[0] * 8 + 4, n[1] * 8 + 4):
+                seen.add(n)
+                todo.append(n)
+    return sc, seen
+
+
+def _clear_crystals(run, x0, y0, x1, y1, limit=70):
+    """Charged dashes until no crystal (plane 1 value 0x57, 16x16 blocks) touches the rectangle."""
+    r, bad = run.real, {}
+    for n in range(limit):
+        sc, seen = _flood(r)
+        blocks = {(x // 2, y // 2) for y in range(y0 // 8, min(y1 // 8 + 1, sc.H)) for x in range(x0 // 8, min(x1 // 8 + 1, sc.W)) if sc.plane1[y * sc.W + x] == 0x57}
+        if not blocks:
+            run.say("crystals clear after", n, "dashes")
+            return True
+        me, best = r.pos(), None
+        for bx, by in blocks:
+            for key, dx, dy in ((pygame.K_RIGHT, 1, 0), (pygame.K_LEFT, -1, 0), (pygame.K_DOWN, 0, 1), (pygame.K_UP, 0, -1)):
+                for back in (30, 22):
+                    x, y = bx * 16 + 8 - dx * back, by * 16 + 16 - dy * back
+                    if (int(x) // 8, int(y) // 8) in seen and not sc.solid(x, y):
+                        d = abs(x - me[0]) + abs(y - me[1]) + bad.get((bx, by, key), 0) * 200
+                        if best is None or d < best[0]:
+                            best = (d, key, x, y, bx, by)
+                        break
+        if best is None:
+            return False
+        _, key, x, y, bx, by = best
+        ok = _goto(run, x, y, radius=3.0)
+        _dash(r, key, 24, 12)
+        if not ok or RealScene(r).plane1[by * 2 * sc.W + bx * 2] == 0x57:
+            bad[bx, by, key] = bad.get((bx, by, key), 0) + 1
+    return False
+
+
+def _push_cart(run, slot, key, times=6):
+    """Charged dashes into the rail cart in actor slot `slot` until it stops moving."""
+    r = run.real
+    dx, dy = {pygame.K_RIGHT: (1, 0), pygame.K_LEFT: (-1, 0), pygame.K_UP: (0, -1), pygame.K_DOWN: (0, 1)}[key]
+    for _ in range(times):
+        a = _actor_pos(r, slot)
+        _goto(run, a[0] - dx * 52, a[1] - dy * 46 - (3 if dx else 0), radius=5.0)
+        _dash(r, key)
+        for _ in range(60):
+            r.frame(())
+        b = _actor_pos(r, slot)
+        if abs(a[0] - b[0]) + abs(a[1] - b[1]) < 6:
+            break
+    run.say("cart at", b[:2])
+
+
+def _shot_wait(run, frames=300):
+    for _ in range(frames):
+        run.real.frame(())
+
+
+def phase_tomb_cid(run):
+    """Tomb, second half: from the pyramid (room 91) through rooms 92, 93 and 95 (cannon on rails under crystals), back through room 96 into the closed yard of room 91, two bombs: mound, pyramid.
+    Ducktor Cid comes free, the pyramid turns out to be the tank; into the tank."""
+    r = run.real
+    K = pygame
+    _goto(run, 688, 40, radius=6.0)
+    _cross(run, K.K_UP)                                            # 91 -> 92
+    _goto(run, 1000, 300)
+    _goto(run, 1080, 150)
+    _cross(run, K.K_RIGHT)                                         # 92 -> 93
+    for p in ((140, 400), (200, 520), (440, 612)):
+        _goto(run, *p)
+    _cross(run, K.K_DOWN)                                          # 93 -> 95
+    run.checkpoint("tomb_95")
+    _goto(run, 100, 122)
+    _dash(r, K.K_RIGHT)                                            # cart off its first stop
+    _goto(run, 215, 180)
+    for rect in ((290, 104, 520, 144), (452, 140, 500, 352), (212, 304, 500, 350), (212, 224, 262, 350), (160, 224, 214, 272)):
+        _clear_crystals(run, *rect)
+    for k in (K.K_RIGHT, K.K_DOWN, K.K_LEFT):
+        _push_cart(run, 8, k)
+    _goto(run, 236, 350)
+    _dash(r, K.K_UP)
+    _shot_wait(run, 60)
+    run.say("cart at", _actor_pos(r, 8)[:2], "(stop is 232, 247)")
+    _goto(run, 122, 222)
+    _dash(r, K.K_UP)                                               # bomb out of the heap
+    _bomb_cannon(run, 178, 247, K.K_RIGHT, xfirst=True)
+    run.checkpoint("tomb_95_open")
+    _goto(run, 20, 302)
+    _cross(run, K.K_LEFT)                                          # 95 -> 96 -> back once: the heap holds a new bomb
+    _cross(run, K.K_RIGHT)
+    _goto(run, 60, 260)
+    _goto(run, 122, 222)
+    _dash(r, K.K_UP)
+    _goto(run, 60, 250)
+    _goto(run, 20, 302)
+    _cross(run, K.K_LEFT)                                          # carrying the bomb
+    for p in ((600, 280), (300, 270), (30, 240)):
+        _goto(run, *p)
+    _cross(run, K.K_LEFT)                                          # 96 -> 91, east yard
+    _goto(run, 700, 300)
+    _bomb_cannon(run, 645, 344, K.K_RIGHT, xfirst=True)
+    story_control(run, "tomb east mound", limit=2500, skip=200, every=120)
+    run.checkpoint("tomb_yard")
+    _goto(run, 560, 340)
+    _goto(run, 476, 412)
+    _dash(r, K.K_UP)
+    _bomb_cannon(run, 530, 344, K.K_RIGHT)
+    for _ in range(12):
+        r.frame({K.K_DOWN})
+    story_control(run, "Ducktor Cid is free", limit=4000, skip=500, every=120)
+    run.checkpoint("tomb_cid")
+    return True
+
+
+def phase_tank_start(run):
+    """From the freed Ducktor Cid (room 91) to the first tank battle: the pyramid is the tank (room 94), up its stairs, inside (rooms 31 = lower deck, 32 = gun deck)."""
+    r = run.real
+    K = pygame
+    _shot_wait(run, 60)
+    _goto(run, 330, 390)
+    story_control(run, "the tank", limit=6000, skip=200, every=120)
+    _goto(run, 160, 130)
+    for keys, n in (({K.K_LEFT}, 20), ({K.K_UP}, 20), ({K.K_LEFT, K.K_UP}, 60)):
+        for _ in range(n):
+            r.frame(keys)
+    story_control(run, "inside the tank", limit=9000, skip=200, every=120)
+    run.checkpoint("tank_inside")
+    _goto(run, 654, 196, radius=8.0)
+    _cross(run, K.K_UP)
+    story_control(run, "tank battle starts", limit=6000, skip=200, every=120)
+    run.checkpoint("tank_battle")
+    return _room_id(r) == 32
+
+
+def phase_tank_won(run):
+    """After a won tank battle: S(UB)LIME, results, the train home; ends in Rocket's bedroom (room 6) on a new morning."""
+    r = run.real
+    for _ in range(6):
+        story_control(run, "after the battle", limit=9000, skip=600, every=120)
+        if _room_id(r) not in (31, 32):
+            break
+    run.checkpoint("after_battle")
+    return _room_id(r) not in (31, 32)
+
+
+def phase_websy(run):
+    """The day after the Tomb, from the town (day4 phase): the east bridge meets Ducktor Cid ('time for ze Schleiman Tank'), east of it is now the tank yard (room 56); Websy waits in the ring at
+    (264,116): 'Yes' starts the battle in the tank."""
+    r = run.real
+    phase_day4_trip_to_map(run)
+    story_control(run, "bridge: Ducktor Cid", limit=6000, skip=600, every=120)
+    for _ in range(8):
+        r.frame({pygame.K_DOWN})
+    _cross(run, pygame.K_RIGHT)
+    story_control(run, "tank yard", limit=6000, skip=300, every=120)
+    run.checkpoint("tank_yard")
+    for _ in range(3):
+        if _room_id(r) in (31, 32):
+            break
+        _goto(run, 264, 116)
+        story_control(run, "Websy", limit=6000, skip=200, every=120)
+    run.checkpoint("websy_battle")
+    return _room_id(r) in (31, 32)
+
+
+def phase_storm(run):
+    """Enemy tank at 0 HP: out of the own tank (room 31, right), over the field (128x24), into the enemy tank (118x64, mirrored), its right door -> engine room (44x36): charged dashes through the pipes
+    and into the heart. The own tank keeps losing HP meanwhile (at 0 the enemy storms ours), so no waiting."""
+    r = run.real
+    K = pygame
+    u = r.emu.memory.unsigned
+    story_control(run, "enemy tank is open", limit=4000, skip=300, every=60)
+    if _room_id(r) == 32:
+        _goto(run, 158, 280)
+        _cross(run, K.K_DOWN, 30)
+    _goto(run, 900, 336)
+    _hold(r, {K.K_RIGHT}, 200, lambda: mapsig(r) == (128, 24))
+    for _ in range(40):
+        r.frame(())
+    run.say("on the field", r.pos(), "own HP", u.read_short(TANK_HP))
+    _goto(run, 300, 100)
+    _goto(run, 880, 110)
+    for _ in range(20):
+        r.frame({K.K_RIGHT})
+    _hold(r, {K.K_RIGHT, K.K_UP}, 200, lambda: mapsig(r) == (118, 64))
+    for _ in range(40):
+        r.frame(())
+    for p in ((300, 336), (620, 250), (900, 250)):
+        _goto(run, *p)
+    _cross(run, K.K_RIGHT, 30)
+    story_control(run, "engine room", limit=4000, skip=100, every=60)
+    run.checkpoint("engine_room")
+    _goto(run, 55, 156)
+    for _ in range(12):
+        if _actor_pos(r, 0)[2] == 157:
+            story_control(run, "engine", limit=4000, skip=60, every=60)
+        if mapsig(r) != (44, 36):
+            break
+        _dash(r, K.K_RIGHT, 24, 30)
+    run.say("engine gone", mapsig(r), "own HP", u.read_short(TANK_HP))
+    for _ in range(4):
+        story_control(run, "after the tank battle", limit=6000, skip=600, every=120)
+        if mapsig(r) != (128, 24):
+            break
+    run.checkpoint("tank_beaten")
+    return mapsig(r) == (64, 26)
+
+
+TANK_HP, FOE_HP = 0x0213B3FC, 0x0213B574      # tank battle: own / enemy HP (u16; maximum in the next u16)
+
+
+def _tank_ammo(r, room):
+    """Ammo (class 30, rock bombs class 24; state 0) lying on deck `room` (actor byte 0x3e = room): [(slot, x, y)]."""
+    u = r.emu.memory.unsigned
+    return [(k, x, y) for k, x, y, c, st in _actors(r) if c in (24, 30) and st == 0 and u.read_byte(0x2143b20 + k * 0x11c + 0x3e) == room]
+
+
+def _tank_carried(r):
+    return [k for k, x, y, c, st in _actors(r) if c in (24, 30) and st == 138]
+
+
+def _dash_into(run, x, y):
+    """Charged dash through (x, y) from a free cell 44 px away, nearest first."""
+    r = run.real
+    sc, me, best = RealScene(r), r.pos(), None
+    for key, dx, dy in ((pygame.K_RIGHT, 1, 0), (pygame.K_LEFT, -1, 0), (pygame.K_DOWN, 0, 1), (pygame.K_UP, 0, -1)):
+        if any(sc.solid(x - dx * d, y - dy * d) for d in (12, 20, 28, 36, 44, 52)):
+            continue
+        d = abs(x - dx * 44 - me[0]) + abs(y - dy * 44 - me[1])
+        if best is None or d < best[0]:
+            best = (d, key, x - dx * 44, y - dy * 44)
+    if best is None or not _goto(run, best[2], best[3], radius=3.0):
+        return False
+    _dash(r, best[1], 24, 16)
+    return True
+
+
+def phase_tank_battle(run, limit=40000, up=32, down=31, load=3):
+    """Tank battle by the player's own rules: dash into ammo on either deck (it rides on Rocket's head), climb to the gun deck, throw it (B) into a cannon, until the enemy tank has no HP left."""
+    r = run.real
+    u = r.emu.memory.unsigned
+    f0, shots, bad, guns, hp = r.f, 0, {}, ((205.0, 150.0, 20), (215.0, 190.0, 30)), None
+    while r.f - f0 < limit and u.read_short(FOE_HP) > 0:
+        room, st = _room_id(r), _actor_pos(r, 0)[2]
+        now = (u.read_short(TANK_HP), u.read_short(FOE_HP))
+        if now != hp:
+            hp = now
+            run.say("tank battle: own %d enemy %d, shots %d, frame %d" % (hp + (shots, r.f - f0)))
+        if st == 157 or room not in (up, down):
+            r.frame({pygame.K_z} if r.f % 24 < 3 else set())
+            continue
+        if st not in (0, 138):
+            r.frame(())
+            continue
+        got = _tank_carried(r)
+        here = [a for a in _tank_ammo(r, room) if bad.get(a, 0) < 2]
+        if len(got) < load and here:
+            me = r.pos()
+            a = min(here, key=lambda a: abs(a[1] - me[0]) + abs(a[2] - me[1]))
+            _dash_into(run, a[1], a[2])
+            if len(_tank_carried(r)) <= len(got):
+                bad[a] = bad.get(a, 0) + 1
+        elif got and room == up:
+            x, y, n = guns[shots % 2]
+            _goto(run, x, y)
+            for _ in range(n):
+                r.frame({pygame.K_RIGHT})
+            while _tank_carried(r) and u.read_short(FOE_HP) > 0:
+                k = len(_tank_carried(r))
+                for _ in range(3):
+                    r.frame({pygame.K_x})
+                for _ in range(45):
+                    r.frame(())
+                if len(_tank_carried(r)) >= k:
+                    break
+                shots += 1
+        elif got or (room == down and not _tank_ammo(r, down)):
+            if not (632 < r.pos()[0] < 676 and r.pos()[1] < 210):       # not on the stairs yet
+                _goto(run, 654.0, 196.0, radius=8.0)
+            _hold(r, {pygame.K_UP}, 200, lambda: _room_id(r) != room)
+            for _ in range(60):
+                r.frame(())
+        elif room == up and _tank_ammo(r, down):
+            _goto(run, 158.0, 280.0)
+            _hold(r, {pygame.K_DOWN}, 200, lambda: _room_id(r) != room)
+            for _ in range(60):
+                r.frame(())
+        else:
+            bad.clear()
+            for _ in range(60):
+                r.frame(())
+    run.say("tank battle over: own %d enemy %d, %d shots, %d frames" % (u.read_short(TANK_HP), u.read_short(FOE_HP), shots, r.f - f0))
+    return u.read_short(FOE_HP) == 0
+
+
 def phase_pass_days(run, days=3):
     """Let days pass: house -> town -> island map -> the Tomb -> wait the day out (timer, flag 207) -> results -> home; repeat. Logs the flags that matter after each day (258 rope, 296 day passed,
     625..631 stages appear, 257 boss)."""
@@ -1566,7 +1881,7 @@ def phase_day4_trip_to_map(run):
     return True
 
 
-PHASES = [("boot", phase_boot), ("leaf", phase_leaf), ("garden_free", phase_garden_free), ("garden_town", phase_garden_town), ("town_to_forest", phase_town_to_forest), ("forest_play", phase_forest_play), ("forest_puzzles1", phase_forest_puzzles1), ("forest_puzzles2", phase_forest_puzzles2), ("forest_puzzles3", phase_forest_puzzles3), ("day2", phase_day2), ("day2_trip", phase_day2_trip), ("trip2", phase_trip2), ("room4", phase_room4), ("back", phase_back), ("day3", phase_day3), ("trip3", phase_trip3), ("forest_chain", phase_forest_chain), ("forest_nav", phase_forest_nav), ("explore", phase_explore), ("story_chain", phase_story_chain), ("trip3_end", phase_trip3_end), ("trip4", phase_trip4), ("well_boss", phase_well_boss), ("boss_arena", phase_boss_arena), ("boss", phase_boss), ("chase", phase_chase), ("chase_after", phase_chase_after), ("day4", phase_day4), ("day4_trip", phase_day4_trip), ("tomb", phase_tomb), ("pass_days", phase_pass_days), ("return_home", phase_return_home)]
+PHASES = [("boot", phase_boot), ("leaf", phase_leaf), ("garden_free", phase_garden_free), ("garden_town", phase_garden_town), ("town_to_forest", phase_town_to_forest), ("forest_play", phase_forest_play), ("forest_puzzles1", phase_forest_puzzles1), ("forest_puzzles2", phase_forest_puzzles2), ("forest_puzzles3", phase_forest_puzzles3), ("day2", phase_day2), ("day2_trip", phase_day2_trip), ("trip2", phase_trip2), ("room4", phase_room4), ("back", phase_back), ("day3", phase_day3), ("trip3", phase_trip3), ("forest_chain", phase_forest_chain), ("forest_nav", phase_forest_nav), ("explore", phase_explore), ("story_chain", phase_story_chain), ("trip3_end", phase_trip3_end), ("trip4", phase_trip4), ("well_boss", phase_well_boss), ("boss_arena", phase_boss_arena), ("boss", phase_boss), ("chase", phase_chase), ("chase_after", phase_chase_after), ("day4", phase_day4), ("day4_trip", phase_day4_trip), ("tomb", phase_tomb), ("tomb_cid", phase_tomb_cid), ("tank_start", phase_tank_start), ("tank_battle", phase_tank_battle), ("tank_won", phase_tank_won), ("day5", phase_day4), ("websy", phase_websy), ("websy_battle", phase_tank_battle), ("websy_storm", phase_storm), ("pass_days", phase_pass_days), ("return_home", phase_return_home)]
 
 
 def main():
