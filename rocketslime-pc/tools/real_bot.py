@@ -321,7 +321,7 @@ def phase_town_to_forest(run):
 def mapsig(real):
     """(width, height) of the room's terrain map the game has loaded: changes when the room changes (None while no map is loaded)."""
     m = real.emu.memory.unsigned
-    t = m.read_long(0x213B01C)
+    t = 0x02140CC0       # the first terrain record = the room (0x0213B01C is only the cursor of a loop over the records)
     if not (0x02000000 <= t < 0x02400000):
         return None
     h = m.read_long(t)
@@ -852,7 +852,7 @@ class RealScene:
     def load(self):
         from rspc.engine import actor_move
         m = self.real.emu.memory.unsigned
-        t = m.read_long(0x213B01C)
+        t = 0x02140CC0       # the first terrain record = the room (0x0213B01C is only the cursor of a loop over the records)
         h = m.read_long(t)
         self.W, self.H = m.read_short(h), m.read_short(h + 2)
         n = self.W * self.H

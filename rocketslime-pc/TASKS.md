@@ -716,3 +716,6 @@ Everything below is done with real inputs from tools/real_bot.py `well_boss` (fr
 - [ ] Run every bot phase on the port (tomb included), self-check on through later chapters, compare pictures with the emulator.
 - [ ] Check in-game saving (save chip type / size), sound capture, tank battles; try it on Windows.
 - The hand-written Python remake stays as the reference for extracted data and notes; new scenes no longer need to be ported by hand.
+- [x] Bot fix: the room's terrain record is always at 0x02140CC0; 0x0213B01C is only the cursor of a loop over the records (it was the cause of the "stale" 32x32 / 64x24 map sizes in the forest and the Tomb). Several phases return "ok" without checking the room: compare the map size / picture before trusting them.
+- [x] In-game saving works on the port: a fresh boot with the written save shows the adventure log with the name.
+- Forest room 1 on the port and in the emulator: box, carry and throw agree to within 3 frames; room 2 reached at frame 7,703 (emulator 7,681).
