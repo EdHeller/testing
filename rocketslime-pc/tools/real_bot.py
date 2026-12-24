@@ -857,8 +857,8 @@ class RealScene:
         self.W, self.H = m.read_short(h), m.read_short(h + 2)
         n = self.W * self.H
         p8, p16 = m.read_long(t + 8), m.read_long(t + 16)
-        self.plane = bytes(m.read_byte(p8 + i) for i in range(n))
-        self.plane1 = bytes(m.read_byte(p16 + i) for i in range(n))
+        self.plane = bytes(m[p8:p8 + n])
+        self.plane1 = bytes(m[p16:p16 + n])
         self.size = (self.W * 8, self.H * 8)
         self.box = actor_move.BOX
         self.rocket = _Obj()
@@ -1124,7 +1124,7 @@ def phase_trip4(run):
 
 def _room_id(r):
     u = r.emu.memory.unsigned
-    p = u.read_byte(0x213b01c) | u.read_byte(0x213b01d) << 8 | u.read_byte(0x213b01e) << 16 | u.read_byte(0x213b01f) << 24
+    p = 0x02140CC0                                         # the room's own record (0x0213B01C is a loop cursor)
     v = u.read_byte(p + 0x2c) | u.read_byte(p + 0x2d) << 8
     return v - 0x10000 if v & 0x8000 else v
 
@@ -1261,7 +1261,7 @@ def phase_well_boss(run):
 
 def _actor_pos(r, k):
     u = r.emu.memory.unsigned
-    b = bytes(u.read_byte(0x2143b20 + k * 0x11c + i) for i in range(0x11c))
+    b = bytes(u[0x2143b20 + k * 0x11c:0x2143b20 + (k + 1) * 0x11c])
     x, y = struct.unpack_from("<ii", b, 0)
     return round(x / 256), round(y / 256), b[0xb6], struct.unpack_from("<h", b, 0xb8)[0]
 
@@ -1357,7 +1357,7 @@ def phase_chase(run, limit=6000, radius=55.0):
     prev = None
     f0 = r.f
     while r.f - f0 < limit:
-        t = bytes(u.read_byte(0x2143b20 + i) for i in range(64 * 0x11c))
+        t = bytes(u[0x2143b20:0x2143b20 + 64 * 0x11c])
         me = info(t, 0)
         if me[2] in (117, 157) or me[0] < 0:
             run.say("chase: ended, Rocket", me[:3], "hearts", me[4], "frames", r.f - f0)
@@ -1430,7 +1430,7 @@ def _actors(r):
     u = r.emu.memory.unsigned
     out = []
     for k in range(64):
-        b = bytes(u.read_byte(0x2143b20 + k * 0x11c + i) for i in range(0x11c))
+        b = bytes(u[0x2143b20 + k * 0x11c:0x2143b20 + (k + 1) * 0x11c])
         x, y = struct.unpack_from("<ii", b, 0)
         c = struct.unpack_from("<H", b, 0x18)[0]
         if c and x:

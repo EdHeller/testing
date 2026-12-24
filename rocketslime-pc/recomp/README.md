@@ -15,9 +15,10 @@ A static recompiler for the ROM you own. It turns the game's main program (281,8
 | hw.c | memory map, DMA, timers, processor link, cartridge, save chip, touch screen, clock, sound channels |
 | gpu.c | the two 2D picture units (the 3D unit is not modelled: no 3D command has been seen from this game so far) |
 | run.c | main loop and the self-check |
+| dst.c | opens emulator save states |
 | nds.py, play.py | Python access, playable window |
 | shim/ | stands in for py-desmume, so the existing tools and tools/real_bot.py drive the port: put recomp/shim first on PYTHONPATH |
 
 Checks: `nds_check(n)` runs each translated entry point against the interpreter from the same machine state (the first n times it is used) and compares registers, flags and all memory.
 
-Known limits: average timing instead of cycle-exact timing; sound capture (used for reverb) and wireless are missing; emulator save states (.dst) cannot be loaded, the port has its own snapshots.
+Known limits: average timing instead of cycle-exact timing; sound capture (used for reverb) and wireless are missing; the port writes its own snapshots, and also opens DeSmuME save states (.dst, uncompressed; dst.c) - sound channels start silent.

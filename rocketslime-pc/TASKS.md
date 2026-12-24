@@ -719,3 +719,12 @@ Everything below is done with real inputs from tools/real_bot.py `well_boss` (fr
 - [x] Bot fix: the room's terrain record is always at 0x02140CC0; 0x0213B01C is only the cursor of a loop over the records (it was the cause of the "stale" 32x32 / 64x24 map sizes in the forest and the Tomb). Several phases return "ok" without checking the room: compare the map size / picture before trusting them.
 - [x] In-game saving works on the port: a fresh boot with the written save shows the adventure log with the name.
 - Forest room 1 on the port and in the emulator: box, carry and throw agree to within 3 frames; room 2 reached at frame 7,703 (emulator 7,681).
+- [x] The port opens emulator save states (recomp/dst.c): 148 saves from every chapter so far tested for 240 frames each with input: 0 wrong blocks, 0 unknown hardware accesses, no 3D commands; checkpoint pictures equal the emulator's apart from camera offsets of a frame or two.
+- [x] On the port with real inputs: leaf, garden, town, forest rooms 1-2, boss (4,939 frames), chase (2,323 frames, same as the emulator), chase_after (2,657, same), day 4, Tomb rooms 89-91. _room_id had the same loop-cursor bug as mapsig (fixed).
+- [ ] forest_puzzles3 from a fresh run loops at the way into room 3 (blind script after the cart).
+- New tool tools/room_map.py: draws the loaded terrain, exits, heaps, mounds and actors of any state.
+
+### Tomb rooms 92-96 (found on the port)
+- Room 92: water with rafts splits it; the right half leads east at (1088,150) to room 93 (64x80, arrival (13,110)). Class 24 state 7 = stone pillars, not bombs.
+- Room 93: captive in a box at (440,504): dash up from (436,541) (it is then carried); exit bottom (440,612) -> room 95 (72x54, arrival (64,14)).
+- Room 95: cannon on a rail cart (actor 8, class 32, state 13), crystals (plane1 0x57) over the rails: every charged dash breaks 2-3 of them. Track: (144,120) right to (472,120), down to (472,297), left to (239,296), up to the stop (232,247). Clear the track, dash behind the cart in each direction (from ~52 px; the last push up from (236,350)). Bomb: dash up from (122,222), carry it (right first, then down) to (178,247), throw right -> the mound (88..111, 216..271) is gone -> exit left (8,300) -> room 96 (86x78, arrival (668,292)).

@@ -37,6 +37,10 @@ class Game:
     def snapshot(self): n = self.l.nds_get(4); return b"RSN1" + struct.pack("<II", n, self.crc) + zlib.compress(C.string_at(self.l.nds_ptr(3), n), 1)
 
     def restore(self, b):
+        if b[:14] == b"DeSmuME SState":                                       # an emulator state
+            k = self.l.nds_import(b, len(b))
+            if k: raise ValueError(f"emulator state not loaded completely ({k})")
+            return
         n, crc = struct.unpack_from("<II", b, 4)
         if b[:4] != b"RSN1" or n != self.l.nds_get(4) or crc != self.crc: raise ValueError("not a snapshot of this build of the native game")
         C.memmove(self.l.nds_ptr(3), zlib.decompress(b[12:]), n); self.l.nds_set(5, 0)

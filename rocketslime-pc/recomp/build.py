@@ -22,7 +22,7 @@ def main():
     if not rom: sys.exit("Put your ROM in the rom folder, or: python recomp/build.py path/to/rom.nds")
     t = time.time(); gen.main(rom, OUT); cc = compiler(); win = os.name == "nt"
     flags = ["-O2", "-w", "-fno-strict-aliasing", "-fwrapv", "-DHAVE_GEN", "-I", HERE] + ([] if win else ["-fPIC"]) + (["-fno-sanitize=all"] if "ziglang" in cc else [])
-    src = sorted(glob.glob(os.path.join(OUT, "g*.c"))) + [os.path.join(HERE, f) for f in ("cpu.c", "hw.c", "gpu.c", "run.c")]
+    src = sorted(glob.glob(os.path.join(OUT, "g*.c"))) + [os.path.join(HERE, f) for f in ("cpu.c", "hw.c", "gpu.c", "run.c", "dst.c")]
     obj = [os.path.join(OUT, os.path.basename(s) + ".o") for s in src]
 
     common = open(os.path.join(HERE, "nds.h"), "rb").read() + repr(cc + flags).encode()

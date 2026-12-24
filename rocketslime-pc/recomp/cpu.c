@@ -264,6 +264,6 @@ static void thumb(CPU *c) {
 }
 void step(CPU *c) {
     c->budget--;
-    if ((c->R[15] & ~3u) == (c->is9 ? BIOS9_RET : BIOS7_RET)) { irq_ret(c); return; }
+    if (c->is9 ? c->R[15] >= 0xFFFF0000u : c->R[15] < 0x4000u) { irq_ret(c); return; }
     if (c->cpsr & 0x20) thumb(c); else arm(c);
 }
