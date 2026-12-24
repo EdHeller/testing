@@ -1866,6 +1866,13 @@ def phase_tank_battle(run, limit=40000, up=32, down=31, load=3, bombs=0, gap=20,
         if now != hp:
             hp = now
             run.say("tank battle: own %d enemy %d, shots %d, frame %d" % (hp + (shots, r.f - f0)))
+        if mapsig(r) == (128, 24) and st not in (23, 26):         # carried out of the door by a raider, the battle goes on: back in (23, 26 = 'YOU LOSE!')
+            _hold(r, {pygame.K_LEFT, pygame.K_UP} if r.pos()[1] > 100 else {pygame.K_LEFT}, 30, lambda: mapsig(r) != (128, 24))
+            if mapsig(r) != (128, 24):
+                run.say("back in the tank", r.pos())
+                for _ in range(40):
+                    r.frame(())
+            continue
         if mapsig(r) not in ((118, 64), (48, 44), (44, 36)):      # thrown out of the tank: lost
             break
         if st == 157 or room not in (up, down):
@@ -1973,9 +1980,9 @@ def phase_feathers(run, waits=(151, 0, 37, 90, 211, 263)):
     """Feathers' tank (60 HP, faster than Websy's): the bot does not win this every time, so a lost battle is played again from its start, after another wait. Each try is logged. 151 comes first because it won here; 0, 37 and 90 lost."""
     r = run.real
     if _room_id(r) not in (31, 32):                               # the enemy HP word keeps the last battle's 0
-        run.say("Feathers: not in the tank", _room_id(r), r.pos())
+        run.say("battle: not in the tank", _room_id(r), r.pos())
         return False
-    start = os.path.join(run.out, "feathers_start.dst")
+    start = os.path.join(run.out, "battle_start.dst")
     r.save(start)
     for n, w in enumerate(waits):
         if n:
@@ -1983,7 +1990,7 @@ def phase_feathers(run, waits=(151, 0, 37, 90, 211, 263)):
         for _ in range(w):
             r.frame(())
         ok = phase_tank_battle(run) and phase_storm(run)
-        run.say("Feathers, try", n + 1, "of", len(waits), "won" if ok else "lost")
+        run.say("battle, try", n + 1, "of", len(waits), "won" if ok else "lost")
         if ok:
             return True
     return False
@@ -2020,6 +2027,137 @@ def phase_tomb2_home(run):
     return False
 
 
+def _tomb_walk(run, plan):
+    """plan: ((room, legs, exit key), ...); room 98 (water) is crossed by _tomb_water."""
+    for room, legs, key in plan:
+        if _room_id(run.real) != room:
+            run.say("tomb walk: room", _room_id(run.real), "instead of", room, run.real.pos())
+            return False
+        for p in legs:
+            _goto(run, *p)
+        _cross(run, key, 20)
+    return True
+
+
+def _tomb_water(run, key):
+    """Room 98: the water, only with a full charge (60 frames). UP ends in room 99, DOWN on the south bank."""
+    r = run.real
+    up = key == pygame.K_UP
+    if up:
+        _goto(run, 180, 215)
+    _goto(run, 84, 236 if up else 108, radius=2)
+    for _ in range(60):
+        r.frame({pygame.K_z, key})
+    _hold(r, {key}, 160, lambda: _room_id(r) != 98)
+
+
+def phase_tomb3(run):
+    """Third visit (day 6). Room 99: the cannon cart is sent over the lake with a normal dash (24; the full charge only bounces it back), round the bend with a dash down, to (584,204), level with the mound of the
+    east side; bomb from the heap, thrown into the cannon from above -> mound gone, Bunny free. Room 97: two cannons ride round the rail loop pointing left; loaded on the bottom row (y 576) one shoots the
+    west mound (flag 316) -> room 109, the ring of Pickles."""
+    r = run.real
+    K = pygame
+    U, D, L, R_ = K.K_UP, K.K_DOWN, K.K_LEFT, K.K_RIGHT
+    phase_day4_trip_to_map(run)
+    island_map_to_icon(run, "tomb3", 2)
+    story_control(run, "Tomb", limit=4000, skip=300, every=120)
+    if not _tomb_walk(run, ((88, ((440, 60), (525, 40)), U), (89, ((64, 20),), U), (90, ((420, 40),), U), (91, ((120, 300), (30, 130)), L), (97, ((340, 640), (120, 300), (110, 150), (30, 105)), L))):
+        return False
+    _tomb_water(run, U)
+    _hold(r, {U}, 60, lambda: r.pos()[1] < 262)
+    _goto(run, 88, 112, radius=3)
+    _goto(run, 64, 112, radius=3)
+    _dash(r, R_)
+    for _ in range(330):
+        r.frame(())
+    run.say("cart over the lake", _actor_pos(r, 10)[:2])
+    for p in ((88, 76), (150, 72), (350, 72), (540, 72)):
+        _goto(run, *p)
+    _goto(run, 585, 66, radius=5, patience=2)
+    _dash(r, D)
+    for _ in range(150):
+        r.frame(())
+    _goto(run, 690, 170, radius=3)
+    _dash(r, U)
+    for _ in range(90):
+        r.frame(())
+    _goto(run, 584, 150)
+    _bomb_cannon(run, 584, 150, D, wait=140, xfirst=True)
+    _goto(run, 760, 208)
+    _goto(run, 768, 226)
+    _dash(r, D)
+    story_control(run, "Bunny", limit=4000, skip=300, every=120)
+    for _ in range(3):
+        r.frame({K.K_x})                                          # thrown up: the slime goes home
+    for _ in range(200):
+        r.frame(())
+    run.checkpoint("bunny")
+    if not _tomb_walk(run, ((99, ((760, 205), (690, 190), (570, 74), (540, 72), (350, 72), (150, 76), (120, 250), (86, 318)), D),)):
+        return False
+    _tomb_water(run, D)
+    if not _tomb_walk(run, ((98, ((84, 240), (180, 215), (385, 106)), R_),)):
+        return False
+    for t in range(4):
+        _goto(run, 120, 250)
+        _goto(run, 262, 420, radius=3)
+        _dash(r, U)
+        for _ in range(60):
+            r.frame(())
+        _goto(run, 300, 630, radius=3)
+        for _ in range(3):
+            r.frame({U})
+        for _ in range(2500):
+            if any(574 <= a[1] <= 578 and 305 < a[0] <= 318 for a in (_actor_pos(r, 10), _actor_pos(r, 13))):
+                break
+            r.frame(())
+        for _ in range(3):
+            r.frame({K.K_x})
+        for _ in range(330):
+            r.frame(())
+        _goto(run, 190, 600)
+        if _goto(run, 60, 555):
+            break
+        run.say("west mound still there, try", t + 1)
+    _cross(run, L, 20)
+    if _room_id(r) != 109:
+        return False
+    _hold(r, {L}, 12, lambda: False)
+    _goto(run, 336, 130, radius=8)
+    _hold(r, {L}, 200, lambda: _actor_pos(r, 0)[2] == 157)
+    story_control(run, "Pickles", limit=6000, skip=600, every=120)
+    run.checkpoint("pickles_battle")
+    return _room_id(r) in (31, 32)
+
+
+def phase_pickles(run):
+    """Pickles' Short Shooter (70 HP). Waits of 0, 37 and 151 frames all won."""
+    return phase_feathers(run, waits=(151, 0, 37, 90))
+
+
+def _tomb_leave(run):
+    """Room 88: west gate, 'Return to town?' -> results -> home."""
+    r = run.real
+    K = pygame
+    for _ in range(60):
+        r.frame(())
+    _goto(run, 440, 60)
+    _goto(run, 200, 176)
+    _hold(r, {K.K_LEFT}, 300, lambda: _actor_pos(r, 0)[2] == 157)
+    for i in range(9000):
+        r.frame({K.K_z} if r.f % 24 < 3 else set())
+        if i > 400 and i % 60 == 0 and mapsig(r) == (32, 56) and has_control(r):
+            run.checkpoint("home")
+            return True
+    return False
+
+
+def phase_tomb3_home(run):
+    """From Pickles' ring (room 109) back to room 88 and home."""
+    K = pygame
+    return _tomb_walk(run, ((109, ((340, 60), (430, 147)), K.K_RIGHT), (97, ((190, 600), (300, 640), (530, 616)), K.K_RIGHT), (91, ((120, 300), (296, 420)), K.K_DOWN), (90, ((418, 415),), K.K_DOWN),
+                            (89, ((601, 320),), K.K_DOWN))) and _tomb_leave(run)
+
+
 def phase_pass_days(run, days=3):
     """Let days pass: house -> town -> island map -> the Tomb -> wait the day out (timer, flag 207) -> results -> home; repeat. Logs the flags that matter after each day (258 rope, 296 day passed,
     625..631 stages appear, 257 boss)."""
@@ -2050,7 +2188,7 @@ def phase_day4_trip_to_map(run):
     return True
 
 
-PHASES = [("boot", phase_boot), ("leaf", phase_leaf), ("garden_free", phase_garden_free), ("garden_town", phase_garden_town), ("town_to_forest", phase_town_to_forest), ("forest_play", phase_forest_play), ("forest_puzzles1", phase_forest_puzzles1), ("forest_puzzles2", phase_forest_puzzles2), ("forest_puzzles3", phase_forest_puzzles3), ("day2", phase_day2), ("day2_trip", phase_day2_trip), ("trip2", phase_trip2), ("room4", phase_room4), ("back", phase_back), ("day3", phase_day3), ("trip3", phase_trip3), ("forest_chain", phase_forest_chain), ("forest_nav", phase_forest_nav), ("explore", phase_explore), ("story_chain", phase_story_chain), ("trip3_end", phase_trip3_end), ("trip4", phase_trip4), ("well_boss", phase_well_boss), ("boss_arena", phase_boss_arena), ("boss", phase_boss), ("chase", phase_chase), ("chase_after", phase_chase_after), ("day4", phase_day4), ("day4_trip", phase_day4_trip), ("tomb", phase_tomb), ("tomb_cid", phase_tomb_cid), ("tank_start", phase_tank_start), ("tank_battle", phase_tank_battle), ("tank_won", phase_tank_won), ("day5", phase_day4), ("websy", phase_websy), ("websy_battle", phase_tank_battle), ("websy_storm", phase_storm), ("workshop", phase_workshop), ("tomb2", phase_tomb2), ("feathers", phase_feathers), ("tomb2_home", phase_tomb2_home), ("day6", phase_day4), ("pass_days", phase_pass_days), ("return_home", phase_return_home)]
+PHASES = [("boot", phase_boot), ("leaf", phase_leaf), ("garden_free", phase_garden_free), ("garden_town", phase_garden_town), ("town_to_forest", phase_town_to_forest), ("forest_play", phase_forest_play), ("forest_puzzles1", phase_forest_puzzles1), ("forest_puzzles2", phase_forest_puzzles2), ("forest_puzzles3", phase_forest_puzzles3), ("day2", phase_day2), ("day2_trip", phase_day2_trip), ("trip2", phase_trip2), ("room4", phase_room4), ("back", phase_back), ("day3", phase_day3), ("trip3", phase_trip3), ("forest_chain", phase_forest_chain), ("forest_nav", phase_forest_nav), ("explore", phase_explore), ("story_chain", phase_story_chain), ("trip3_end", phase_trip3_end), ("trip4", phase_trip4), ("well_boss", phase_well_boss), ("boss_arena", phase_boss_arena), ("boss", phase_boss), ("chase", phase_chase), ("chase_after", phase_chase_after), ("day4", phase_day4), ("day4_trip", phase_day4_trip), ("tomb", phase_tomb), ("tomb_cid", phase_tomb_cid), ("tank_start", phase_tank_start), ("tank_battle", phase_tank_battle), ("tank_won", phase_tank_won), ("day5", phase_day4), ("websy", phase_websy), ("websy_battle", phase_tank_battle), ("websy_storm", phase_storm), ("workshop", phase_workshop), ("tomb2", phase_tomb2), ("feathers", phase_feathers), ("tomb2_home", phase_tomb2_home), ("day6", phase_day4), ("tomb3", phase_tomb3), ("pickles", phase_pickles), ("tomb3_home", phase_tomb3_home), ("day7", phase_day4), ("pass_days", phase_pass_days), ("return_home", phase_return_home)]
 
 
 def main():

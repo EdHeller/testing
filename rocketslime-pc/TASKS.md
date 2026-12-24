@@ -750,4 +750,12 @@ Everything below is done with real inputs from tools/real_bot.py `well_boss` (fr
 - Home: phase `tomb2_home` walks back to room 88 and out west ('Return to town?'), ~9,000 frames. Then day 6 (flag 342), town with 8 slimes.
 - Battle bot now takes the nearest ammo and throws faster; Schleiman battle and Websy replayed, both still won (Websy with 59 HP left instead of 9).
 - Self-check in 8 new places (98, 99, 101, battle, ring after the win, 88, home): 0 differences.
-- [ ] Hooly is still captive. Island map hint (Rollo): follow the cactiball. After the win the map shows a red target in room 101 near (53,110); standing on it does nothing. Rope 258 and stage 3 626 still not set.
+- The red target on the map only marks a ring that was won; walking in again starts the same battle again.
+
+### Third Tomb visit (day 6): Bunny, Pickles
+- Room 99 (phase `tomb3`): cannon cart sent over the lake by a normal dash (24 frames; 60 only bounces it back), dash down round the bend to (584,204), bomb thrown in from above -> east mound gone, Bunny free.
+- Room 97: two cannons ride round the rail loop pointing left (0.75 px a frame, stop while they fire). Loaded on the bottom row (y 576) -> west mound gone (flag 316) -> room 109. Two mounds left there: (312-335,192-247), and (272-327,496-551) with a chest.
+- Room 109: Pickles, tank battle 4 (70 HP). Won with waits of 0, 37 and 151 frames; stormed twice (37, 151). Flags 517, 950; 14 slimes to go. Phases `pickles`, `tomb3_home`, `day7`.
+- A raider can carry Rocket out of his own door onto the field (map 128x24, battle goes on): the battle phase now walks back in.
+- Self-check in 5 new places: 0 differences.
+- [ ] Hooly is still captive. Rope 258 and stage 3 626 still not set.
