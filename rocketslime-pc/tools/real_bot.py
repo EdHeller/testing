@@ -168,7 +168,7 @@ def phase_leaf(run):
     r = run.real
     x0 = r.pos()
     f0 = r.f
-    mash(run.real, 600)                                       # the challenge's intro (Hooly's lines, the countdown): A
+    mash(run.real, int(os.environ.get("RSPC_LEAF_MASH", "600")))                                       # the challenge's intro (Hooly's lines, the countdown): A
     while r.pos() == x0 and r.f - f0 < 1500:
         r.frame({pygame.K_RIGHT})                              # until the pad answers: the first frame he moves is the first of the shadow
     run.say("control at frame", r.f, "pos", r.pos())

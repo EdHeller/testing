@@ -708,3 +708,11 @@ Everything below is done with real inputs from tools/real_bot.py `well_boss` (fr
 - Room 91: heap 0x71 (57..61, 46..49) with bomb 48 (482,374); mound 1 (35..41, 39..44) in front of the pyramid door, mound 2 (68..72, 38..44) cuts the east part (cannons class 22 at (696,344) and (760,304)); exits: top (x 648..711) leads to room 92 (map 140x72, arrival (683,557)), west (x 0..15, y 64..215), east (x 784..799, y 320..383).
 - Room 92 (140x72): the part reachable from the arrival is the east half; the heap 0x71 (46..50, 27..30) with bomb 48 (394,222) and the cannons (496,272) and (248,136) are in the west half; the big mound 0x70 (62..87, 14..19) blocks the top exit (71..78, 0..1); cannon 10 (695,264) is on the reachable side (a throw at it from (695,320) facing up would fire north into the mound, if it has a bomb): the bomb must come from the west half (reached through room 91's west exit?). NOT solved yet.
 - Per-room walk planner pitfalls: `_goto` needs waypoints around big walls; after a carried item is thrown the planner may pick the item up again (state 138 on slot 4 = the freed slime).
+
+## AUTOMATIC PORT (recomp/): the whole game by static recompilation - see recomp/README.md
+- [x] gen.py translates all ARM9 code (281,805 instructions) in ~3 s; build ~1 min; boots, intro, title, name entry, leaf challenge, garden, town, forest entry played with real inputs by the unchanged tools/real_bot.py.
+- [x] Self-check: 2,520 entry points used from boot to name entry compared with the interpreter, 0 differences; the final picture after 3,600 frames is the same in both modes.
+- [x] Leaf challenge: cleared in 963 frames, the same count as in the emulator runs. The countdown ends 24 frames earlier relative to the first control state, so use RSPC_LEAF_MASH=576 on the port (600 in the emulator).
+- [ ] Run every bot phase on the port (tomb included), self-check on through later chapters, compare pictures with the emulator.
+- [ ] Check in-game saving (save chip type / size), sound capture, tank battles; try it on Windows.
+- The hand-written Python remake stays as the reference for extracted data and notes; new scenes no longer need to be ported by hand.
