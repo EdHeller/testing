@@ -735,3 +735,16 @@ Everything below is done with real inputs from tools/real_bot.py `well_boss` (fr
 - HP (u16): own 0x0213B3FC, enemy 0x0213B574 (maximum in the next u16). Ammo = class 30, rock bombs class 24, state 0 on the floor, 138 on Rocket's head (3 at most), dash to pick up, B to throw. Cannons: stand at (205,150) or (215,190) in room 32, hold right, throw.
 - First battle (Tomb): enemy 50 HP does not shoot; ends at 0. Second (Websy, tank yard room 56, ring (264,116)): the enemy shoots; at 0 HP its door opens: own lower deck, right door -> field -> enemy tank -> right door -> engine room -> dashes through the pipes and into the heart (phase storm). Own HP keeps falling meanwhile, do not wait.
 - Self-check inside the tank: 919 + 484 + 318 entries, 0 differences, no unknown hardware access, no 3D commands.
+
+### After Websy (day 5 on)
+- Chest in the yard (448,112): charged dash, Flantenna is free -> results -> Ducktor Cid's workshop (room 8). His menu: Rocket state 29; opens in 'Add ammo'; B back, DOWN DOWN A = 'Leave it to me', yes; DOWN x4 A = Quit, yes; then DOWN A = Quit (phase workshop). Workshop exit = bottom left.
+- Island map now shows Flantenna's hints: next goal = rescue Hooly from the Tomb (icon 2; arrival room 88 at (200,176)). Flags 258 (rope) and 626 (stage 3) are still not set.
+- Self-check in ten new places (cart room, field, enemy tank, engine room, yard, menu, workshop, town, Tomb): 4,459 entries, 0 differences.
+- _goto: plays scenes that start on the way, gives up after 800 frames without progress, stops when the room changes.
+- [ ] Next: Hooly in the Tomb with the loaded tank.
+
+### Second Tomb visit and Feathers (day 5)
+- Route: 88 -> 89 -> 90 -> 91 -> 97 -> 98 -> 99 -> 101 (phase `tomb2`, passes on its own). Room 98: the water is only cleared by a fully charged dash (60 frames; 24 or 40 fall short). Room 99: round the lake along its top edge.
+- Room 101: the ring, Feathers, tank battle 3 (60 HP). Won once and stormed (flags 324, 340, 341, 947 set). The bot does **not** win reliably: phase `feathers` replays a lost battle from its start and logs each try.
+- A lost battle ends at home in bed (map 32x56) with the gold halved; `phase_storm` counts only a return to the ring as a win.
+- Open: the way home from the ring and the next day.
