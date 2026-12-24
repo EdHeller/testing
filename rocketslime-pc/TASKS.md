@@ -766,5 +766,11 @@ Everything below is done with real inputs from tools/real_bot.py `well_boss` (fr
 - Ammo: bombshell (actor class 24) 8 damage, boulder (class 30) 3. Cid wants exactly 30 pieces. A bomb thrown into a smiley cart comes home as one more bombshell.
 - `pyjamas` was reached from a save WITHOUT Pickles' win; the main line (day 7, Pickles beaten, Bunny home) still has to walk there.
 - Self-check: 0 differences in bunny, 97, 97 after the shot, Pickles' battle and ring, 97 terrace, 92 west, 98, Pyjamas' battle. Room 102 had 0 entries checked, so it says nothing.
-- [ ] Next: a phase for room 92 west; gold and parts for tank HP; where the cactiball is; room 102's north exit; the captive at (400,285) in room 92.
+- [x] Phase `tomb4` (town -> Tomb -> room 97 top mound -> room 92 west -> 102 -> 107): bombs are lost to passing smiley carts or raiders now and then, so both shots are retried; the second half passed from room 97's terrace, whole phase from the town still being re-run.
+- Main line: Pyjamas beaten and Slimechanic's hint heard (12 slimes to go).
+- Tank battles: the loader now steers under ammo that is knocked up and catches it (misses 6-17 -> 1-2 per 9,000 frames). Pyjamas' battle and storm won from the first three waits tried with it (30, 60, 90); Websy, Feathers and Pickles re-run and won.
+- Engine room 57: only a full charge (60 frames) breaks a bar with every dash; 24 frames works every second time. Ammo carried by raiders is no longer taken for Rocket's own.
+- Beyond room 102 (day 8, by hand-driven script): north exit -> 103 -> (770,100) right -> 104 -> north 105, south 106. Room 102 and 106: the cactiball (Spine Les) shows up and runs off. Room 106: east exit -> 108, another tank ring; south exit -> 93.
+- Self-check: 0 differences in 103, 104, 105, 106, the terrace and Pyjamas' storm (1,896 entries).
+- [ ] Next: room 108; gold and parts for tank HP; the captive at (400,285) in room 92.
 - [ ] Hooly is still captive. Rope 258 and stage 3 626 still not set.
