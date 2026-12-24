@@ -779,5 +779,13 @@ Everything below is done with real inputs from tools/real_bot.py `well_boss` (fr
 - [x] Phase `mountain`: stage 3, Mt. Krakatroda, room 112, 18 slimes to go. Next room east: 113.
 - Self-check: 0 differences in seven new places (3,277 entries): Duckles' battle, his engine room, the ring after the win, king, crew menu, workshop, mountain.
 - Mt. Krakatroda scouted: 112 -> 113 (rails along y 488 carry Rocket off; east exit (780,340)) -> 114 (mushrooms from (400,250) to (540,390) stop him, tank ring in the upper half on the map; two exits east). Flags 752-754 = rooms seen.
-- [ ] Next: explore Mt. Krakatroda; what the crew does in a battle; the 11 slimes left in the Tomb; gold and parts for tank HP.
+- [x] Phase `mountain2` (112 -> 113 -> 114 -> 115 -> 116 -> 115 -> 117): passed unattended from four start times (1, 40, 70, 95 frames later), 19,000-26,000 frames; the final version was run from 40 only, the others with slightly earlier versions. Two slimes home (Kworry, Dragory). Building blocks: `_steps` (route language), `_carry` (same with a load, picks it up again after a hit), `_fetch`, `_free_slime`, `_into_cart`.
+  - Frozen slime chests (113 slot 20, flag 361; 115 slot 34, flag 362) break only when the 1000 t weight of the room is thrown at them. Smiley carts take the weight or Rocket along: cross the rail in a gap.
+  - Ledges: walking does not climb or leave them, a dash straight at the edge does, also with a load.
+  - 115: the rubble rock (cells 0x54) at (440..510, 80..170) wants the bomb from the top ledge of 116 (slot 21, on a second visit slot 1). Ice crystals (0x6a, 113 upper level) cannot be broken yet, says the game itself.
+  - A carried thing stays on his head from room to room; a room remembers only the last batch of things brought in.
+- 117: ledge at (240,330), stairs, plateau with a big locked gate at (420,70); east -> 118, west -> 129 (lift ropes, slime chest at (456,104)). 118: rubble at the top of the stairs (570..640,165..255), bombs at (48,296), (48,336); north -> 133 (Rocky's chest at (64,72)), east -> 119 (Bitsy's chest at (320,528), rail y 440, a scale that lowers a bridge).
+- The scale in 119: the statue on the left bowl is Rocket with a fork raider, a sleeping bomb and the 1000 t weight on his head. New pick-ups go on top of the pile, B throws the lowest. Phase `scale` builds that pile in 118 - in work, not beaten yet.
+- Self-check: 0 differences in rooms 113, 114, 115, 116, 117, 118, 119, 129, 133.
+- [ ] Next: finish the scale in 119, then the rest of Mt. Krakatroda (129, 133, gate); what the crew does in a battle; the 11 slimes left in the Tomb; gold and parts for tank HP.
 - [ ] Rope 258 still not set.
