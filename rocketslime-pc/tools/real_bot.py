@@ -1735,6 +1735,9 @@ def phase_storm(run):
     K = pygame
     u = r.emu.memory.unsigned
     story_control(run, "enemy tank is open", limit=4000, skip=300, every=60)
+    if mapsig(r) == (128, 24):                                    # thrown out on the field: 'YOU LOSE!' (the own engine was smashed first)
+        run.say("storm: already lost, own engine gone")
+        return False
     if _room_id(r) == 32:
         _goto(run, 158, 280)
         _cross(run, K.K_DOWN, 30)
@@ -1966,8 +1969,8 @@ def phase_tomb2(run):
     return _room_id(r) in (31, 32)
 
 
-def phase_feathers(run, waits=(0, 37, 90, 151, 211, 263)):
-    """Feathers' tank (60 HP, faster than Websy's): the bot does not win this every time, so a lost battle is played again from its start, after another wait. Each try is logged."""
+def phase_feathers(run, waits=(151, 0, 37, 90, 211, 263)):
+    """Feathers' tank (60 HP, faster than Websy's): the bot does not win this every time, so a lost battle is played again from its start, after another wait. Each try is logged. 151 comes first because it won here; 0, 37 and 90 lost."""
     r = run.real
     if _room_id(r) not in (31, 32):                               # the enemy HP word keeps the last battle's 0
         run.say("Feathers: not in the tank", _room_id(r), r.pos())
@@ -1982,6 +1985,37 @@ def phase_feathers(run, waits=(0, 37, 90, 151, 211, 263)):
         ok = phase_tank_battle(run) and phase_storm(run)
         run.say("Feathers, try", n + 1, "of", len(waits), "won" if ok else "lost")
         if ok:
+            return True
+    return False
+
+
+def phase_tomb2_home(run):
+    """From the ring (room 101) back through the Tomb to the first room and out west: 'Return to town?' -> results -> home. ~8,000 frames, waiting for the night takes > 28,000."""
+    r = run.real
+    K = pygame
+    D, R_ = K.K_DOWN, K.K_RIGHT
+    for room, legs, key in ((101, ((405, 170),), D), (99, ((775, 60), (570, 74), (540, 72), (350, 72), (150, 76), (120, 250), (86, 318)), D), (98, ((84, 240), (180, 215), (385, 106)), R_),
+                            (97, ((110, 150), (120, 300), (340, 640), (530, 616)), R_), (91, ((120, 300), (296, 420)), D), (90, ((418, 415),), D), (89, ((601, 320),), D)):
+        if _room_id(r) != room:
+            run.say("tomb2_home: room", _room_id(r), "instead of", room, r.pos())
+            return False
+        if room == 98:                                            # the water again: full charge
+            _goto(run, 84, 108, radius=2)
+            for _ in range(60):
+                r.frame({K.K_z, D})
+            _hold(r, {D}, 120, lambda: False)
+        for p in legs:
+            _goto(run, *p)
+        _cross(run, key, 20)
+    for _ in range(60):
+        r.frame(())
+    _goto(run, 440, 60)
+    _goto(run, 200, 176)
+    _hold(r, {K.K_LEFT}, 300, lambda: _actor_pos(r, 0)[2] == 157)
+    for i in range(9000):
+        r.frame({K.K_z} if r.f % 24 < 3 else set())
+        if i > 400 and i % 60 == 0 and mapsig(r) == (32, 56) and has_control(r):
+            run.checkpoint("home")
             return True
     return False
 
@@ -2016,7 +2050,7 @@ def phase_day4_trip_to_map(run):
     return True
 
 
-PHASES = [("boot", phase_boot), ("leaf", phase_leaf), ("garden_free", phase_garden_free), ("garden_town", phase_garden_town), ("town_to_forest", phase_town_to_forest), ("forest_play", phase_forest_play), ("forest_puzzles1", phase_forest_puzzles1), ("forest_puzzles2", phase_forest_puzzles2), ("forest_puzzles3", phase_forest_puzzles3), ("day2", phase_day2), ("day2_trip", phase_day2_trip), ("trip2", phase_trip2), ("room4", phase_room4), ("back", phase_back), ("day3", phase_day3), ("trip3", phase_trip3), ("forest_chain", phase_forest_chain), ("forest_nav", phase_forest_nav), ("explore", phase_explore), ("story_chain", phase_story_chain), ("trip3_end", phase_trip3_end), ("trip4", phase_trip4), ("well_boss", phase_well_boss), ("boss_arena", phase_boss_arena), ("boss", phase_boss), ("chase", phase_chase), ("chase_after", phase_chase_after), ("day4", phase_day4), ("day4_trip", phase_day4_trip), ("tomb", phase_tomb), ("tomb_cid", phase_tomb_cid), ("tank_start", phase_tank_start), ("tank_battle", phase_tank_battle), ("tank_won", phase_tank_won), ("day5", phase_day4), ("websy", phase_websy), ("websy_battle", phase_tank_battle), ("websy_storm", phase_storm), ("workshop", phase_workshop), ("tomb2", phase_tomb2), ("feathers", phase_feathers), ("pass_days", phase_pass_days), ("return_home", phase_return_home)]
+PHASES = [("boot", phase_boot), ("leaf", phase_leaf), ("garden_free", phase_garden_free), ("garden_town", phase_garden_town), ("town_to_forest", phase_town_to_forest), ("forest_play", phase_forest_play), ("forest_puzzles1", phase_forest_puzzles1), ("forest_puzzles2", phase_forest_puzzles2), ("forest_puzzles3", phase_forest_puzzles3), ("day2", phase_day2), ("day2_trip", phase_day2_trip), ("trip2", phase_trip2), ("room4", phase_room4), ("back", phase_back), ("day3", phase_day3), ("trip3", phase_trip3), ("forest_chain", phase_forest_chain), ("forest_nav", phase_forest_nav), ("explore", phase_explore), ("story_chain", phase_story_chain), ("trip3_end", phase_trip3_end), ("trip4", phase_trip4), ("well_boss", phase_well_boss), ("boss_arena", phase_boss_arena), ("boss", phase_boss), ("chase", phase_chase), ("chase_after", phase_chase_after), ("day4", phase_day4), ("day4_trip", phase_day4_trip), ("tomb", phase_tomb), ("tomb_cid", phase_tomb_cid), ("tank_start", phase_tank_start), ("tank_battle", phase_tank_battle), ("tank_won", phase_tank_won), ("day5", phase_day4), ("websy", phase_websy), ("websy_battle", phase_tank_battle), ("websy_storm", phase_storm), ("workshop", phase_workshop), ("tomb2", phase_tomb2), ("feathers", phase_feathers), ("tomb2_home", phase_tomb2_home), ("day6", phase_day4), ("pass_days", phase_pass_days), ("return_home", phase_return_home)]
 
 
 def main():

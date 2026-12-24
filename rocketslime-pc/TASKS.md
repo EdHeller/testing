@@ -745,6 +745,9 @@ Everything below is done with real inputs from tools/real_bot.py `well_boss` (fr
 
 ### Second Tomb visit and Feathers (day 5)
 - Route: 88 -> 89 -> 90 -> 91 -> 97 -> 98 -> 99 -> 101 (phase `tomb2`, passes on its own). Room 98: the water is only cleared by a fully charged dash (60 frames; 24 or 40 fall short). Room 99: round the lake along its top edge.
-- Room 101: the ring, Feathers, tank battle 3 (60 HP). Won once and stormed (flags 324, 340, 341, 947 set). The bot does **not** win reliably: phase `feathers` replays a lost battle from its start and logs each try.
-- A lost battle ends at home in bed (map 32x56) with the gold halved; `phase_storm` counts only a return to the ring as a win.
-- Open: the way home from the ring and the next day.
+- Room 101: the ring, Feathers, tank battle 3 (60 HP). Flags 324, 340, 341, 947. Not a reliable win: from the ring's start with waits of 0, 37 and 90 frames the bot lost, with 151 it won; phase `feathers` therefore tries 151 first, replays a lost battle from its start and logs each try. (Won unattended with 151.)
+- A lost battle: 'YOU LOSE!' on the field or home in bed (map 32x56) with the gold halved; `phase_storm` counts only a return to the ring as a win.
+- Home: phase `tomb2_home` walks back to room 88 and out west ('Return to town?'), ~9,000 frames. Then day 6 (flag 342), town with 8 slimes.
+- Battle bot now takes the nearest ammo and throws faster; Schleiman battle and Websy replayed, both still won (Websy with 59 HP left instead of 9).
+- Self-check in 8 new places (98, 99, 101, battle, ring after the win, 88, home): 0 differences.
+- [ ] Hooly is still captive. Island map hint (Rollo): follow the cactiball. After the win the map shows a red target in room 101 near (53,110); standing on it does nothing. Rope 258 and stage 3 626 still not set.
