@@ -766,11 +766,17 @@ Everything below is done with real inputs from tools/real_bot.py `well_boss` (fr
 - Ammo: bombshell (actor class 24) 8 damage, boulder (class 30) 3. Cid wants exactly 30 pieces. A bomb thrown into a smiley cart comes home as one more bombshell.
 - `pyjamas` was reached from a save WITHOUT Pickles' win; the main line (day 7, Pickles beaten, Bunny home) still has to walk there.
 - Self-check: 0 differences in bunny, 97, 97 after the shot, Pickles' battle and ring, 97 terrace, 92 west, 98, Pyjamas' battle. Room 102 had 0 entries checked, so it says nothing.
-- [x] Phase `tomb4` (town -> Tomb -> room 97 top mound -> room 92 west -> 102 -> 107): bombs are lost to passing smiley carts or raiders now and then, so both shots are retried; the second half passed from room 97's terrace, whole phase from the town still being re-run.
+- [x] Phase `tomb4` (town -> Tomb -> room 97 top mound -> room 92 west -> 102 -> 107): bombs are lost to passing smiley carts or raiders now and then, so both shots are retried and a room whose bomb is gone is re-entered. Actor +0xec = place in the pile on Rocket's head, lowest on top and thrown first. Second half: 3 of 3 starts.
 - Main line: Pyjamas beaten and Slimechanic's hint heard (12 slimes to go).
 - Tank battles: the loader now steers under ammo that is knocked up and catches it (misses 6-17 -> 1-2 per 9,000 frames). Pyjamas' battle and storm won from the first three waits tried with it (30, 60, 90); Websy, Feathers and Pickles re-run and won.
 - Engine room 57: only a full charge (60 frames) breaks a bar with every dash; 24 frames works every second time. Ammo carried by raiders is no longer taken for Rocket's own.
 - Beyond room 102 (day 8, by hand-driven script): north exit -> 103 -> (770,100) right -> 104 -> north 105, south 106. Room 102 and 106: the cactiball (Spine Les) shows up and runs off. Room 106: east exit -> 108, another tank ring; south exit -> 93.
 - Self-check: 0 differences in 103, 104, 105, 106, the terrace and Pyjamas' storm (1,896 entries).
-- [ ] Next: room 108; gold and parts for tank HP; the captive at (400,285) in room 92.
-- [ ] Hooly is still captive. Rope 258 and stage 3 626 still not set.
+- [x] Phase `tomb5`: workshop -> Tomb -> 102 -> 103 -> 104 -> 106 -> ring 108 -> Duckles' Golem tank (150 HP, iron balls 26 damage).
+- [x] Phase `duckles`: beaten on the main line (gap=12 between throws, 61,000 frames in all, room 51 = L-shaped engine room). Not a sure win: with gap 20 lost 3 of 3; from tomb5's own start the first try was lost.
+- Tank decks have their own walker (`_tank_walk`): 1.9 px a frame instead of 1.0, 18 shots instead of 8 in 5,400 frames. Websy, Feathers, Pickles, Pyjamas re-run with it: all won. `phase_storm` retries when a raider stops Rocket before the door.
+- [x] Phase `hooly`: Hooly is free (flags 219, 220, 221, 350), stage 3 appears (flag 626), Cid's crew menu (flag 167): Hooly, Swotsy, Blubba.
+- [x] Phase `mountain`: stage 3, Mt. Krakatroda, room 112, 18 slimes to go. Next room east: 113.
+- Self-check: 0 differences in seven new places (3,277 entries): Duckles' battle, his engine room, the ring after the win, king, crew menu, workshop, mountain.
+- [ ] Next: explore Mt. Krakatroda; what the crew does in a battle; the 11 slimes left in the Tomb; gold and parts for tank HP.
+- [ ] Rope 258 still not set.
