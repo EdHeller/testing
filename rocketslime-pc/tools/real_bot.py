@@ -1832,7 +1832,7 @@ def phase_storm(run):
     K = pygame
     u = r.emu.memory.unsigned
     story_control(run, "enemy tank is open", limit=4000, skip=300, every=60)
-    if mapsig(r) == (128, 24):                                    # thrown out on the field: 'YOU LOSE!' (the own engine was smashed first)
+    if mapsig(r) == (128, 24) and _actor_pos(r, 0)[2] in (23, 26):        # thrown out on the field: 'YOU LOSE!' (the own engine was smashed first)
         run.say("storm: already lost, own engine gone")
         return False
     for t in range(8):                                            # raiders carry him off or knock him down on the way to the door
@@ -1853,7 +1853,9 @@ def phase_storm(run):
     for _ in range(40):
         r.frame(())
     run.say("on the field", r.pos(), "own HP", u.read_short(TANK_HP))
-    for x, y in ((300, 100), (590, 105), (880, 110)):
+    for x, y in ((300, 100), (590, 105), (800, 105), (880, 110)):
+        if mapsig(r) == (128, 24) and r.pos()[0] > x + 20:        # already further (phase_tank_siege waits at the enemy's ramp)
+            continue
         _goto(run, x, y, patience=2)
         if mapsig(r) == (128, 24) and _actor_pos(r, 0)[2] in (23, 26):       # 'YOU LOSE!'
             run.say("storm: the enemy was faster", r.pos())
@@ -2189,7 +2191,10 @@ def phase_tank_raid(run, limit=60000, up=32, down=31, load=3, gap=6, swords=16, 
                     r.frame(keys)
             continue
         if sig == (128, 24):                                       # the field: over to him with empty hands, home with a load
-            _hold(r, ({K.K_LEFT} if got else {K.K_RIGHT}) | ({K.K_UP} if r.pos()[1] > 100 else set()), 30, lambda: mapsig(r) != sig)
+            x, y = r.pos()                                         # the ramps end at y 90-130; the shot lands anywhere, also at the upper edge (y 18), where the tank's side stops him
+            _hold(r, ({K.K_LEFT} if got else {K.K_RIGHT}) | ({K.K_UP} if y > 100 else {K.K_DOWN} if y < 88 and (x < 840 or got) else set()), 30, lambda: mapsig(r) != sig)
+            if mapsig(r) == sig and y < 88 and x >= 840 and not got:
+                _goto(run, 800, 105, patience=2)
         elif mine() and room == up and got:
             x, y, n = guns[shots % 2]
             _tank_walk(run, x, y)
@@ -3486,7 +3491,87 @@ def phase_gate(run):
     return ok and _room_id(r) != 121
 
 
-PHASES = [("boot", phase_boot), ("leaf", phase_leaf), ("garden_free", phase_garden_free), ("garden_town", phase_garden_town), ("town_to_forest", phase_town_to_forest), ("forest_play", phase_forest_play), ("forest_puzzles1", phase_forest_puzzles1), ("forest_puzzles2", phase_forest_puzzles2), ("forest_puzzles3", phase_forest_puzzles3), ("day2", phase_day2), ("trip2", phase_trip2), ("room4", phase_room4), ("back", phase_back), ("day3", phase_day3), ("trip3", phase_trip3), ("well_boss", phase_well_boss), ("boss_arena", phase_boss_arena), ("boss", phase_boss), ("rescue", phase_rescue), ("chase", phase_chase), ("chase_after", phase_chase_after), ("day4", phase_day4), ("to_tomb", phase_to_tomb), ("tomb", phase_tomb), ("tomb_cid", phase_tomb_cid), ("tank_start", phase_tank_start), ("tank_battle", phase_tank_battle), ("tank_won", phase_tank_won), ("day5", phase_day4), ("websy", phase_websy), ("websy_battle", phase_tank_battle), ("websy_storm", phase_storm), ("workshop", phase_workshop), ("tomb2", phase_tomb2), ("feathers", phase_feathers), ("tomb2_home", phase_tomb2_home), ("day6", phase_day4), ("tomb3", phase_tomb3), ("pickles", phase_pickles), ("tomb3_home", phase_tomb3_home), ("day7", phase_day4), ("tomb4", phase_tomb4), ("pyjamas", phase_pyjamas), ("slimechanic", phase_slimechanic), ("tomb5", phase_tomb5), ("duckles", phase_duckles), ("hooly", phase_hooly), ("mountain", phase_mountain), ("mountain2", phase_mountain2), ("scale", phase_scale), ("slival_ring", phase_slival_ring), ("slival", phase_slival), ("gate", phase_gate)]
+def phase_fango(run):
+    """From room 132 (knight on his head, raiders do not stop him) up to 135; a dash into the west gate of the ring starts Dan Fango's scene, the flute calls the tank. Ends in control inside the tank (180 HP against our 130)."""
+    r = run.real
+    if _room_id(r) != 132 or not _steps(run, "g:90,150 g:200,125 g:300,125 g:430,105 g:600,110 g:705,90 x:U"):
+        return False
+    for _ in range(4):
+        _goto(run, 186, 118, patience=2)
+        _dash(r, pygame.K_RIGHT)
+        for _ in range(60):
+            r.frame(())
+        if _actor_pos(r, 0)[2] in (157, 28):
+            break
+    calm = 0
+    for _ in range(9000):
+        inside = _room_id(r) in (31, 32)
+        calm = calm + 1 if inside and _actor_pos(r, 0)[2] in (0, 2) else 0
+        if calm > 30:
+            run.checkpoint("fango_battle")
+            return True
+        r.frame({pygame.K_z} if r.f % 24 < 3 and not inside else set())
+    return False
+
+
+def phase_tank_siege(run, limit=60000, up=32, down=31):
+    """Tank battle won by the crew: Rocket has himself shot over and waits at the upper edge of the field beside the enemy's ramp, where nobody looks for him; Hooly, Swotsy and Blubba keep firing.
+    Our tank may stand at 0 for a long time; the moment the enemy is at 0 too, Rocket is already at his door with nearly all his hearts (phase_storm)."""
+    r = run.real
+    u = r.emu.memory.unsigned
+    f0, hp = r.f, None
+    while r.f - f0 < limit and u.read_short(FOE_HP) > 0:
+        room, st, sig = _room_id(r), _actor_pos(r, 0)[2], mapsig(r)
+        now = (u.read_short(TANK_HP), u.read_short(FOE_HP))
+        if hp is None or abs(sum(now) - sum(hp)) > 9:
+            run.say("siege: own %d enemy %d, frame %d, hearts %d" % (now + (r.f - f0, _actor_pos(r, 0)[3])))
+            hp = now
+        if st in (23, 26, 117) or sig not in ((118, 64), (48, 44), (44, 36), (128, 24)):
+            run.say("siege: lost", st, sig)
+            return False
+        x, y = r.pos()
+        if st not in (0, 2, 138):
+            r.frame(())
+        elif sig == (128, 24):
+            r.frame(({pygame.K_RIGHT} if x < 853 else set()) | ({pygame.K_UP} if y > 20 and (x < 800 or y < 60) else {pygame.K_LEFT} if y > 20 else set()))
+        elif room == up:
+            _raid_launch(run)
+        elif room == down:
+            if not (632 < x < 676 and y < 210):
+                _tank_walk(run, 654.0, 196.0, radius=8.0)
+            _hold(r, {pygame.K_UP}, 200, lambda: _room_id(r) != room)
+        else:                                                      # carried into the enemy's tank: out by the door on the left
+            _tank_walk(run, 24.0, 330.0, radius=8.0)
+            _hold(r, {pygame.K_LEFT}, 100, lambda: _room_id(r) != room)
+    run.say("siege over: own %d enemy %d, %d frames" % (u.read_short(TANK_HP), u.read_short(FOE_HP), r.f - f0))
+    return u.read_short(FOE_HP) == 0
+
+
+def phase_fango_tank(run):
+    """Dan Fango's tank (180 HP, ours 130): loading at home loses clearly (151 left), in his tank Rocket faints; the siege wins."""
+    return phase_feathers(run, waits=(1, 260, 40, 150, 310, 90), battle=phase_tank_siege)
+
+
+def phase_web122(run):
+    """From Dan Fango's ring (135, a dead end) back to 121, the slime knight again, west to 122: he cuts the web of the north-west corridor -> room 123."""
+    r = run.real
+    if _room_id(r) == 135 and not _steps(run, "g:112,140 x:D"):
+        return False
+    if _room_id(r) == 132 and not _steps(run, "g:600,110 g:430,105 g:300,125 g:200,125 g:90,150 g:64,250 x:D"):
+        return False
+    for _ in range(4):
+        if _room_id(r) == 122:                                    # lost the knight there: he stands on his plate again
+            _steps(run, "g:429,300 x:R")
+        if _room_id(r) != 121:
+            return False
+        if (_steps(run, "g:317,230 g:317,175") and _fetch(run, 9) and _carry(run, "g:200,120 g:40,125 x:L g:112,268") and _cut_web(run, 17, tries=8)
+                and _carry(run, "g:112,140 x:L")):
+            break
+    run.checkpoint("room123")
+    return _room_id(r) == 123
+
+
+PHASES = [("boot", phase_boot), ("leaf", phase_leaf), ("garden_free", phase_garden_free), ("garden_town", phase_garden_town), ("town_to_forest", phase_town_to_forest), ("forest_play", phase_forest_play), ("forest_puzzles1", phase_forest_puzzles1), ("forest_puzzles2", phase_forest_puzzles2), ("forest_puzzles3", phase_forest_puzzles3), ("day2", phase_day2), ("trip2", phase_trip2), ("room4", phase_room4), ("back", phase_back), ("day3", phase_day3), ("trip3", phase_trip3), ("well_boss", phase_well_boss), ("boss_arena", phase_boss_arena), ("boss", phase_boss), ("rescue", phase_rescue), ("chase", phase_chase), ("chase_after", phase_chase_after), ("day4", phase_day4), ("to_tomb", phase_to_tomb), ("tomb", phase_tomb), ("tomb_cid", phase_tomb_cid), ("tank_start", phase_tank_start), ("tank_battle", phase_tank_battle), ("tank_won", phase_tank_won), ("day5", phase_day4), ("websy", phase_websy), ("websy_battle", phase_tank_battle), ("websy_storm", phase_storm), ("workshop", phase_workshop), ("tomb2", phase_tomb2), ("feathers", phase_feathers), ("tomb2_home", phase_tomb2_home), ("day6", phase_day4), ("tomb3", phase_tomb3), ("pickles", phase_pickles), ("tomb3_home", phase_tomb3_home), ("day7", phase_day4), ("tomb4", phase_tomb4), ("pyjamas", phase_pyjamas), ("slimechanic", phase_slimechanic), ("tomb5", phase_tomb5), ("duckles", phase_duckles), ("hooly", phase_hooly), ("mountain", phase_mountain), ("mountain2", phase_mountain2), ("scale", phase_scale), ("slival_ring", phase_slival_ring), ("slival", phase_slival), ("gate", phase_gate), ("fango", phase_fango), ("fango_tank", phase_fango_tank), ("web122", phase_web122)]
 # measuring tools, no chapters: only by name (OUT NAME NAME), never part of a run over several phases
 TOOLS = [("forest_chain", phase_forest_chain), ("forest_nav", phase_forest_nav), ("explore", phase_explore), ("story_chain", phase_story_chain),
          ("trip3_end", phase_trip3_end), ("trip4", phase_trip4), ("day4_trip", phase_day4_trip), ("pass_days", phase_pass_days), ("return_home", phase_return_home), ("day2_trip", phase_day2_trip)]   # the last six: detours of single days, parts of other phases

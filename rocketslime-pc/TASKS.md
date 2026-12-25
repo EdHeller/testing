@@ -806,5 +806,19 @@ Everything below is done with real inputs from tools/real_bot.py `well_boss` (fr
 - Self-check over 77 phase starts of these runs: 0 differences.
 - `tomb_cid` used to report ok although the bomb had been lost on the way: it now looks at the sand (plane 1 0x70) and fetches another bomb.
 - Bombs: `_under` runs along under a flying bomb (he catches it) and keeps clear of a lit one; `f:K` in the route language throws and runs.
-- [ ] Slival with 130 tank HP: three battles lost, 125 / 147 / 177 of his 200 HP left (both cannons / lower / upper). The next upgrade 'A Little HP' costs 100 G and parts (3 + 4).
+- [x] (beaten since, see below) Slival with 130 tank HP: three battles lost, 125 / 147 / 177 of his 200 HP left (both cannons / lower / upper). The next upgrade 'A Little HP' costs 100 G and parts (3 + 4).
 - [ ] The scale still needs about one phase repeat per playthrough (raiders, hearts); why `hooly` needed a repeat is not looked into.
+
+### Mt. Krakatroda, second half: Slival, slime knights, Dan Fango
+- [x] Phase `slival`: beaten in a continuous run from `tomb5` on, at the 7th of 8 tries; another run lost 8 of 8, so it is NOT reliable. Way: raids (`phase_tank_raid`) - shot over by the upper cannon, his own swords (28 damage) carried home and fired. Two of the lost tries had him at 0 HP and our tank at 33 and 36: Rocket fainted in the engine room (he came in with 3 half hearts).
+- Measured with our tank HP set by hand to 180 (a test, not play): 2 of 4 raids emptied his tank, 1 of 4 battles won. More HP alone does not make it safe.
+- Ammo is told by actor slot, not class: 30-39 ours, 42-51 the enemy's.
+- Red chests (actor class 28) pay 26-50 G once when dashed at; standing again after a room change they are empty. Mountain: 113 (208,656), 115 (192,160), 119 (384,336), 132 two (64 -> 150 G in one round). The upgrade 'A Lot of HP' costs 150 G + 1 steel girder (we have it): not bought yet, the way home and back is missing.
+- [x] Phase `gate`: chest in Slival's ring, Flanpa opens the gate of 117 (flags 368, 370), room 121.
+- Webs: springs. Dashes, bombs and thrown things hang in them, held directions sling Rocket sideways or down, never up. Only a SLIME KNIGHT cuts them: the armour on the green plate (121 slot 9), dash, catch, Y = sword stroke (`_cut_web`, web state 22). The bot had no X and Y keys until now.
+- [x] Phase `fango`: 121 north -> 132 (raiders do not stop him) -> 135, dash into the ring from the west: Dan Fango, tank 180 HP.
+- [x] Phase `fango_tank`: won by `phase_tank_siege`: Rocket is shot over and waits at the upper edge of the field beside the enemy's ramp, the crew fires alone, then the storm with nearly all hearts. 2 of 3 tries won, the one in the continuous run (starting right after Slival) at once. Our tank stands at 0 for up to 10,000 frames without being taken. Does not work on Slival (swords too strong, two tries lost). 14 slimes to go.
+- `phase_storm` took 'Rocket is on the field' for 'lost'; only states 23 / 26 are.
+- [x] Phase `web122`: 135 is a dead end; back to 121, knight, 122, web of the north-west corridor cut -> room 123 (70x68; exits north, east, south-west). Two of two start times.
+- Self-check: 0 differences in 13 new places (rooms 121, 122, 123, 132, 135, both sides of Fango's battle, Slival's engine room). Unit tests: 27 of 27 files pass.
+- [ ] Next: room 123 and on to Krak Pot; Merc in 122 (`_free_slime(run, 8)`, not yet sent home); the HP upgrade; Slival more reliable (hearts before the storm).
