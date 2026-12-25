@@ -3736,7 +3736,123 @@ def phase_statues(run):
     return bool(open_())
 
 
-PHASES = [("boot", phase_boot), ("leaf", phase_leaf), ("garden_free", phase_garden_free), ("garden_town", phase_garden_town), ("town_to_forest", phase_town_to_forest), ("forest_play", phase_forest_play), ("forest_puzzles1", phase_forest_puzzles1), ("forest_puzzles2", phase_forest_puzzles2), ("forest_puzzles3", phase_forest_puzzles3), ("day2", phase_day2), ("trip2", phase_trip2), ("room4", phase_room4), ("back", phase_back), ("day3", phase_day3), ("trip3", phase_trip3), ("well_boss", phase_well_boss), ("boss_arena", phase_boss_arena), ("boss", phase_boss), ("rescue", phase_rescue), ("chase", phase_chase), ("chase_after", phase_chase_after), ("day4", phase_day4), ("to_tomb", phase_to_tomb), ("tomb", phase_tomb), ("tomb_cid", phase_tomb_cid), ("tank_start", phase_tank_start), ("tank_battle", phase_tank_battle), ("tank_won", phase_tank_won), ("day5", phase_day4), ("websy", phase_websy), ("websy_battle", phase_tank_battle), ("websy_storm", phase_storm), ("workshop", phase_workshop), ("tomb2", phase_tomb2), ("feathers", phase_feathers), ("tomb2_home", phase_tomb2_home), ("day6", phase_day4), ("tomb3", phase_tomb3), ("pickles", phase_pickles), ("tomb3_home", phase_tomb3_home), ("day7", phase_day4), ("tomb4", phase_tomb4), ("pyjamas", phase_pyjamas), ("slimechanic", phase_slimechanic), ("tomb5", phase_tomb5), ("duckles", phase_duckles), ("hooly", phase_hooly), ("mountain", phase_mountain), ("mountain2", phase_mountain2), ("scale", phase_scale), ("slival_ring", phase_slival_ring), ("slival", phase_slival), ("gate", phase_gate), ("fango", phase_fango), ("fango_tank", phase_fango_tank), ("web122", phase_web122), ("well", phase_well), ("statues", phase_statues)]
+def phase_pot_belly(run):
+    """125 north (spikes down) -> 126: the statue there fills all hearts, door opens -> 127, Pot Belly (actor slot 32, 14 hits). He throws bombs (type 5), wings (48) and cannons about and mostly hits himself: keeping clear of him and of
+    whatever lies near is enough (3 of 3 tries, the one that only dodged was the fastest: 11,078 frames, no heart lost). Never call has_control in the doorway: it presses keys and walks him back out."""
+    r = run.real
+    K = pygame
+    if _room_id(r) == 125:
+        _over_ledge(run, 167, 120)
+        _goto(run, 164, 78, patience=2)
+    last, idle = None, 0
+    for i in range(9000):                                         # up through 126 and the talk before the fight
+        room, st = _room_id(r), _actor_pos(r, 0)[2]
+        idle = idle + 1 if room == 127 and st in (0, 2, 4, 10) else 0
+        if idle > 40:
+            break
+        r.frame(({K.K_z} if r.f % 24 < 3 else set()) if st == 157 else set() if room == 127 else {K.K_UP})
+    if _room_id(r) != 127:
+        return False
+    run.checkpoint("pot_belly")
+
+    def away(x, y):
+        mx, my = r.pos()
+        dx, dy, keys = mx - x, my - y, set()
+        if abs(dx) >= abs(dy) or my < 230 or my > 455:
+            keys.add(K.K_RIGHT if (dx >= 0 and mx < 320) or mx < 64 else K.K_LEFT)
+        if abs(dy) >= abs(dx) or mx < 64 or mx > 320:
+            keys.add(K.K_DOWN if (dy >= 0 and my < 455) or my < 225 else K.K_UP)
+        for _ in range(2):
+            r.frame(keys)
+    start = r.f
+    while r.f - start < 40000:
+        me, boss, mine = r.pos(), _actor_pos(r, 32), _actor_pos(r, 0)
+        if boss[3] != last:
+            run.say("Pot Belly", boss[3], "hearts", mine[3])
+            last = boss[3]
+        if boss[3] <= 0 or mine[2] in (157, 117, 30) or _room_id(r) != 127:
+            break
+        if mine[2] not in (0, 2, 4, 10):
+            r.frame(set())
+            continue
+        if _pile(run):
+            _throw_all(run, K.K_DOWN)
+            continue
+        near = [p for p in (_actor_pos(r, k) for k in range(8, 20) if _type(r, k) in (5, 22)) if abs(p[0] - me[0]) + abs(p[1] - me[1]) < 64]
+        if near:
+            away(*near[0][:2])
+        elif abs(boss[0] - me[0]) + abs(boss[1] - me[1]) < 70:
+            away(*boss[:2])
+        else:
+            r.frame(set())
+    if _actor_pos(r, 32)[3] > 0:
+        return False
+    idle = 0
+    for i in range(6000):                                         # his last words, Krak Pot asks to be carried home
+        st = _actor_pos(r, 0)[2]
+        idle = idle + 1 if i > 300 and st in (0, 2, 4, 10) else 0
+        if idle > 60:
+            break
+        r.frame({K.K_z} if st not in (0, 2, 4, 10) and r.f % 24 < 3 else set())
+    run.checkpoint("krak_pot")
+    return bool(r.flag(382))
+
+
+def phase_krak_home(run):
+    """The coins, then Krak Pot (actor slot 60) on the head and onto the round plate in the middle (192,376): both are home, end of the mountain."""
+    r = run.real
+    for p in ((160, 262), (180, 282), (200, 300), (165, 300), (150, 280), (230, 300), (230, 275)):
+        _goto(run, *p, patience=1)
+    if not _fetch(run, 60):
+        return False
+    _goto(run, 192, 320, patience=2)
+    if _room_id(r) == 127:
+        _goto(run, 192, 376, patience=2)
+    for _ in range(900):                                          # the plate asks first: A
+        if _room_id(r) != 127:
+            break
+        r.frame({pygame.K_z} if _actor_pos(r, 0)[2] == 157 and r.f % 24 < 3 else set())
+    ok = _room_id(r) != 127 and story_control(run, "home", limit=12000, skip=300, every=120)
+    run.checkpoint("krak_home")
+    return bool(ok) and _room_id(r) == 6
+
+
+def phase_alchemy(run):
+    """Leaving the house after Krak Pot came home starts the alchemy tutorial by itself (room 57, his waggon): A makes the iron shield, then the list has to be closed with B alone (A opens it again). Flags 222, 223."""
+    r = run.real
+    _out_of_bed(run)
+    idle = 0
+    for i in range(12000):
+        st = _actor_pos(r, 0)[2]
+        idle = idle + 1 if i > 200 and r.flag(223) and _room_id(r) != 57 and st in (0, 2, 4, 10) else 0
+        if idle > 60:
+            break
+        back = r.flag(222) and _room_id(r) == 57 and i % 1500 > 700
+        r.frame(set() if st in (0, 2, 4, 10) or r.f % 24 >= 3 else {pygame.K_x} if back else {pygame.K_z})
+    run.checkpoint("alchemy")
+    return bool(r.flag(223)) and mapsig(r) == (120, 76)
+
+
+def phase_backwoods(run):
+    """East bridge: Bo's letter (flags 224-226, 627 'Stage 4 Appears'), then the island map and stage 4 (icon 4)."""
+    r = run.real
+    for _ in range(3):
+        phase_day4_trip_to_map(run)
+        if mapsig(r) != (120, 76):
+            break
+        story_control(run, "letter", limit=8000, skip=200, every=60)
+        if _actor_pos(r, 0)[2] == 31:
+            break
+    if not r.flag(627):
+        return False
+    island_map_to_icon(run, "backwoods", 4)
+    ok = story_control(run, "Backwoods", limit=6000, skip=300, every=120)
+    run.checkpoint("backwoods")
+    run.say("Backwoods room", _room_id(r))
+    return bool(ok) and bool(r.flag(635))
+
+
+PHASES = [("boot", phase_boot), ("leaf", phase_leaf), ("garden_free", phase_garden_free), ("garden_town", phase_garden_town), ("town_to_forest", phase_town_to_forest), ("forest_play", phase_forest_play), ("forest_puzzles1", phase_forest_puzzles1), ("forest_puzzles2", phase_forest_puzzles2), ("forest_puzzles3", phase_forest_puzzles3), ("day2", phase_day2), ("trip2", phase_trip2), ("room4", phase_room4), ("back", phase_back), ("day3", phase_day3), ("trip3", phase_trip3), ("well_boss", phase_well_boss), ("boss_arena", phase_boss_arena), ("boss", phase_boss), ("rescue", phase_rescue), ("chase", phase_chase), ("chase_after", phase_chase_after), ("day4", phase_day4), ("to_tomb", phase_to_tomb), ("tomb", phase_tomb), ("tomb_cid", phase_tomb_cid), ("tank_start", phase_tank_start), ("tank_battle", phase_tank_battle), ("tank_won", phase_tank_won), ("day5", phase_day4), ("websy", phase_websy), ("websy_battle", phase_tank_battle), ("websy_storm", phase_storm), ("workshop", phase_workshop), ("tomb2", phase_tomb2), ("feathers", phase_feathers), ("tomb2_home", phase_tomb2_home), ("day6", phase_day4), ("tomb3", phase_tomb3), ("pickles", phase_pickles), ("tomb3_home", phase_tomb3_home), ("day7", phase_day4), ("tomb4", phase_tomb4), ("pyjamas", phase_pyjamas), ("slimechanic", phase_slimechanic), ("tomb5", phase_tomb5), ("duckles", phase_duckles), ("hooly", phase_hooly), ("mountain", phase_mountain), ("mountain2", phase_mountain2), ("scale", phase_scale), ("slival_ring", phase_slival_ring), ("slival", phase_slival), ("gate", phase_gate), ("fango", phase_fango), ("fango_tank", phase_fango_tank), ("web122", phase_web122), ("well", phase_well), ("statues", phase_statues), ("pot_belly", phase_pot_belly), ("krak_home", phase_krak_home), ("alchemy", phase_alchemy), ("backwoods", phase_backwoods)]
 # measuring tools, no chapters: only by name (OUT NAME NAME), never part of a run over several phases
 TOOLS = [("forest_chain", phase_forest_chain), ("forest_nav", phase_forest_nav), ("explore", phase_explore), ("story_chain", phase_story_chain),
          ("trip3_end", phase_trip3_end), ("trip4", phase_trip4), ("day4_trip", phase_day4_trip), ("pass_days", phase_pass_days), ("return_home", phase_return_home), ("day2_trip", phase_day2_trip)]   # the last six: detours of single days, parts of other phases

@@ -813,7 +813,7 @@ Everything below is done with real inputs from tools/real_bot.py `well_boss` (fr
 - [x] Phase `slival`: beaten in a continuous run from `tomb5` on, at the 7th of 8 tries; another run lost 8 of 8, so it is NOT reliable. Way: raids (`phase_tank_raid`) - shot over by the upper cannon, his own swords (28 damage) carried home and fired. Two of the lost tries had him at 0 HP and our tank at 33 and 36: Rocket fainted in the engine room (he came in with 3 half hearts).
 - Measured with our tank HP set by hand to 180 (a test, not play): 2 of 4 raids emptied his tank, 1 of 4 battles won. More HP alone does not make it safe.
 - Ammo is told by actor slot, not class: 30-39 ours, 42-51 the enemy's.
-- Red chests (actor class 28) pay 26-50 G once when dashed at; standing again after a room change they are empty. Mountain: 113 (208,656), 115 (192,160), 119 (384,336), 132 two (64 -> 150 G in one round). The upgrade 'A Lot of HP' costs 150 G + 1 steel girder (we have it): not bought yet, the way home and back is missing.
+- Red chests (actor class 28) pay 26-50 G once when dashed at; standing again after a room change they are empty. Mountain: 113 (208,656), 115 (192,160), 119 (384,336), 132 two (64 -> 150 G in one round). The upgrade 'A Lot of HP' costs 150 G + 1 steel girder; we do NOT have the girder (tried with 226 G: the Slimechanic refuses). Gold alone buys only 'Muscly HP', 400 G.
 - [x] Phase `gate`: chest in Slival's ring, Flanpa opens the gate of 117 (flags 368, 370), room 121.
 - Webs: springs. Dashes, bombs and thrown things hang in them, held directions sling Rocket sideways or down, never up. Only a SLIME KNIGHT cuts them: the armour on the green plate (121 slot 9), dash, catch, Y = sword stroke (`_cut_web`, web state 22). The bot had no X and Y keys until now.
 - [x] Phase `fango`: 121 north -> 132 (raiders do not stop him) -> 135, dash into the ring from the west: Dan Fango, tank 180 HP.
@@ -828,3 +828,11 @@ Everything below is done with real inputs from tools/real_bot.py `well_boss` (fr
 - [x] Phase `statues`: bed -> map -> 112, HOVER over the well's rim (one level high, a dash bounces off: 18 of 18 dashes failed) -> 125. The three spikes before the boss door go down (flag 363 '3N Spikes Open') when none of the actor slots 11-13 is a living statue (rule in ARM9 0x0209a720). Statues take no damage from sword, dash or weight; a chimaera wing thrown at one takes it home (`_wing`). 3 of 3 start times, 3-7 half hearts left.
 - Flag names: msgdata[114] has TEN names per page, flag = page * 10 + line (257 'Defeated First Boss', 258 '1D Rope'). Mountain 352-385, stage 4 from 386, stage 5 from 407.
 - Room 125 has a one-level ledge at y 160-175: hover across it (`_over_ledge`).
+- [x] Phase `pot_belly`: 126 (statue there fills all hearts) -> 127. Actor slot 32, 14 hits. He is hit by his own bombs; the bot only keeps clear of him: 5 of 5 fights won, 8-10 half hearts left. Compared with the interpreter during the fight: 0 differences.
+- [x] Phase `krak_home`: coins (up to 226 G), Krak Pot (slot 60) onto the round plate at (192,376), A at its question. Flag 382 'Beat Stage 3 Boss'. The mountain chapter is finished; 14 slimes are still up there.
+- [x] Phase `alchemy`: tutorial (flags 222, 223), leave the list with B only.
+
+### Stage 4, Backwoods
+- [x] Phase `backwoods`: Bo's letter on the east bridge (flag 627), island map icon 4, room 137.
+- Room 138 = hub: three exits on the right to the versus arenas, door with three spikes at the top (flags 386-388, one per tank battle 4D / 4E / 4F), two smiley carts, a leaf bed.
+- Workshop door in the town: up into (416,240). Slimechanic: stand at (93,162), B.
