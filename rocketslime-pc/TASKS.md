@@ -721,7 +721,7 @@ Everything below is done with real inputs from tools/real_bot.py `well_boss` (fr
 - Forest room 1 on the port and in the emulator: box, carry and throw agree to within 3 frames; room 2 reached at frame 7,703 (emulator 7,681).
 - [x] The port opens emulator save states (recomp/dst.c): 148 saves from every chapter so far tested for 240 frames each with input: 0 wrong blocks, 0 unknown hardware accesses, no 3D commands; checkpoint pictures equal the emulator's apart from camera offsets of a frame or two.
 - [x] On the port with real inputs: leaf, garden, town, forest rooms 1-2, boss (4,939 frames), chase (2,323 frames, same as the emulator), chase_after (2,657, same), day 4, Tomb rooms 89-91. _room_id had the same loop-cursor bug as mapsig (fixed).
-- [ ] forest_puzzles3 from a fresh run loops at the way into room 3 (blind script after the cart).
+- [x] forest_puzzles3 from a fresh run: the way into room 3 leads through room 2's east exit (600,805) -> RIGHT; the gate story is reached BELOW the rail (y 140), no A presses on the way.
 - New tool tools/room_map.py: draws the loaded terrain, exits, heaps, mounds and actors of any state.
 
 ### Tomb rooms 92-96 (found on the port)
@@ -790,3 +790,12 @@ Everything below is done with real inputs from tools/real_bot.py `well_boss` (fr
 - Self-check: 0 differences in rooms 113, 114, 115, 116, 117, 118, 119, 129, 133.
 - [ ] Next: beat Slival (120), gate in 117, the rest of Mt. Krakatroda (129, 133); `scale` should look after Rocket's hearts; what the crew does in a battle; the 11 slimes left in the Tomb; gold and parts for tank HP.
 - [ ] Rope 258 still not set.
+
+## WHOLE-GAME TEST (bot, real inputs, from power-on)
+- `real_bot.py OUT boot slival_ring --retry 3`: every phase in story order; a failed phase is played again from its own start (37 frames later each time) and the repeat is logged. Measuring tools and detours moved from PHASES to TOOLS (by name only).
+- Found and fixed by the test: leaf game stuck on lines that clear nothing; way into forest room 3; carts at the gate story; `day2_trip` played twice; `day3` waited 200,000 frames on the island map (Rocket state 31 = map); `trip2` goal outside room 2; `back` bounced in the doorway; second try for missed bombs in the well; phase `rescue` (arena top -> room 75 -> box) was missing between boss and chase; `chase_after` ends in the house now; phase `to_tomb`; ice room 115: weight lost while waiting for the carts; 116: an empty chest (class 28) was taken for the bomb (class 24).
+- Gold: the boss leaves 100 G in the full run. The Slimechanic's 'HP Taster' costs 50 G = tank HP 130 instead of 100 (bought by phase `slimechanic`). The next upgrades need parts.
+- Rocket can be shot over: upper cannon (205,150), RIGHT + A held -> field (room 2) -> on foot into the enemy tank (52 lower deck, 53 gun deck) during the battle. Its loader (3 HP) and guard (4 HP) are back ~400 frames after a knock-out, so it did not lower the enemy's fire.
+- Unit tests: 27 of 27 files pass (`python -m unittest tests/test_x.py` from the project folder, PYTHONPATH = project folder; 1 skipped, 1 expected failure).
+- Self-check over all 469 saved states (240 frames each): 0 differences.
+- Detours that fail on their own and are not needed: `trip3_end` (the day does not end within 30,000 frames), `pass_days` (does not find the way out of the Tomb's first room).

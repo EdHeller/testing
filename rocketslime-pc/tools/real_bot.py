@@ -609,9 +609,9 @@ def phase_day2_trip(run):
     """East out of the town (x >= 792, the bridge), the island map with Swotsy's hint, the cursor onto the Forewood icon and A."""
     r = run.real
     mapsig_town = mapsig(r)
-    ok = walk_real(run, (820.0, 436.0), radius=10.0, timeout=3500, seg=100, until=lambda: mapsig(r) != mapsig_town)
+    ok = walk_real(run, (820.0, 436.0), radius=10.0, timeout=3500, seg=100, until=lambda: mapsig(r) != mapsig_town or _actor_pos(r, 0)[2] == 31)
     for _ in range(200):                                    # the exit tile (x >= 792): the island map; the cursor (free, ~2 px a frame) starts on the house
-        if mapsig(r) != mapsig_town:
+        if mapsig(r) != mapsig_town or _actor_pos(r, 0)[2] == 31:
             break
         r.frame({pygame.K_RIGHT})
     run.say("day2: island map at", r.pos(), "map", mapsig(r))
@@ -635,7 +635,7 @@ def phase_day2_trip(run):
 def phase_trip2(run):
     """The second forest trip: rooms 1-3 are open already (port policies walk_to(700,8), (650,800), (948,0)); the real game's first room-1 box scene etc. do not repeat."""
     r = run.real
-    for name, goal, rad, push, want in (("room1", (699.5, 20.0), 6.0, pygame.K_UP, (144, 32)), ("room2", (650.0, 800.0), 8.0, pygame.K_UP, (80, 136)), ("room3", (948.0, 8.0), 8.0, pygame.K_UP, (136, 86))):
+    for name, goal, rad, push, want in (("room1", (699.5, 20.0), 6.0, pygame.K_UP, (144, 32)), ("room2", (600.0, 805.0), 8.0, pygame.K_RIGHT, (80, 136)), ("room3", (948.0, 8.0), 8.0, pygame.K_UP, (136, 86))):
         for _ in range(150):                                # no pad probes here: on arrival he stands on the exit back (a DOWN probe walks out again)
             r.frame(())
         sig = mapsig(r)
@@ -737,6 +737,8 @@ def phase_back(run):
                 r.frame({push})
             if mapsig(r) != sig:
                 break
+        for _ in range(40 if mapsig(r) != sig else 0):      # on into the new room: the next control probe would walk him back out of the door
+            r.frame({push})
         run.say("back", name, "->", mapsig(r), r.pos(), "frame", r.f)
         run.checkpoint("back_" + name)
     story_control(run, "back home", limit=9000, skip=0, every=240)
@@ -767,9 +769,9 @@ def phase_day3(run):
     run.checkpoint("day3_town")
     town = mapsig(r)
     for step in range(10):
-        ok = walk_real(run, (820.0, 436.0), radius=10.0, timeout=3000, seg=100, until=lambda: mapsig(r) != town)
+        ok = walk_real(run, (820.0, 436.0), radius=10.0, timeout=3000, seg=100, until=lambda: mapsig(r) != town or _actor_pos(r, 0)[2] == 31)
         run.say("day3 walk", step, "ok" if ok else "no", r.pos(), mapsig(r), "frame", r.f)
-        if mapsig(r) != town or ok:
+        if mapsig(r) != town or ok or _actor_pos(r, 0)[2] == 31:          # 31 = on the island map (the room record still says town)
             break
         story_control(run, "day3 story %d" % step, limit=16000, skip=200, every=240)
     run.checkpoint("day3_east")
@@ -2606,6 +2608,18 @@ def phase_slimechanic(run):
     run.layer, run.layer_sig = 0, sig0
     walk_real(run, (124.0, 436.0), radius=4.0, timeout=3000, seg=100)
     _hold(r, {K.K_DOWN}, 120, lambda: mapsig(r) != sig0)
+    if run.real.gold() >= 50 and u.read_short(TANK_HP + 2) == 100:      # 'HP Taster' (50 G, 30 more HP for the tank), the first line of the wares: the list opens on the second line
+        for _ in range(900):
+            r.frame({K.K_z} if r.f % 24 < 3 else set())
+        for _ in range(250):
+            r.frame(())
+        for key, gap in ((K.K_x, 60), (K.K_UP, 40), (K.K_z, 200), (K.K_UP, 60), (K.K_z, 200), (K.K_z, 200)):
+            _press(r, (key,), gap=gap)
+        for _ in range(2000):
+            if u.read_short(TANK_HP + 2) != 100 or r.gold() >= 100:
+                break
+            r.frame({K.K_z} if r.f % 24 < 3 else set())
+        run.say("slimechanic: tank HP", u.read_short(TANK_HP + 2), "gold", r.gold())
     calm = 0                                                      # Rocket's record is empty (state 0, x 0) for some frames while the wares fade out
     for _ in range(9000):
         free = u.read_byte(0x0213B260 + 27) & 2 and _actor_pos(r, 0)[2] in (0, 2) and r.pos()[0] > 0      # flag 217: the hint is over
@@ -2871,13 +2885,24 @@ def _mt_dragory(run):
     if not _steps(run, "g:470,350 g:740,340 x:R g:420,338 d:R d:R g:502,338 d:U g:560,250 g:620,235 x:R"):
         return False
     run.checkpoint("m115")
-    if not _steps(run, "g:185,585 d:R g:430,560 g:520,470 g:384,350 g:440,290 g:560,200"):
+    way = "g:185,585 d:R g:430,560 g:520,470 g:384,350 g:440,290 g:560,200"
+    if not _steps(run, way):
         return False
-    for _ in range(4):
+    for _ in range(10):
         if r.emu.memory.unsigned.read_byte(0x213B260 + 45) >> 2 & 1:    # flag 362: ice broken
             break
+        if _actor_pos(r, 13)[2] == 141:                    # a cart has the weight and rides off with it: out of the room and in again puts it back
+            back = _steps(run, "g:430,560 d:L g:185,585 g:45,590 x:L w:60 x:R")
+            run.say("the cart took the weight: room again", back, _actor_pos(r, 13)[:3], r.pos(), _actor_pos(r, 0)[2:])
+            if not (back and _steps(run, way)):
+                return False
         ok = _fetch(run, 13) and _steps(run, ("g:530,215 g:440,290 " if r.pos()[1] < 300 else "") + "g:320,365")
-        _hold(r, set(), 900, lambda: not any(c[1] < 425 and 205 < c[0] < 390 for c in (_actor_pos(r, 8), _actor_pos(r, 9))))   # a cart on the rail (y 408) would take him or the weight along
+        _hold(r, set(), 900, lambda: _actor_pos(r, 13)[2] != 138 or not any(c[1] < 425 and 205 < c[0] < 390 for c in (_actor_pos(r, 8), _actor_pos(r, 9))))   # a cart on the rail (y 408) would take him or the weight along
+        if _actor_pos(r, 13)[2] != 138:                    # a hit while waiting: the weight fell, get it before a cart does
+            run.say("weight lost while waiting", _actor_pos(r, 13)[:3], r.pos())
+            for _ in range(60):
+                r.frame(())
+            continue
         _hold(r, {pygame.K_DOWN}, 90, lambda: r.pos()[1] > 445)   # straight across, no path finding near the rail
         ok = ok and _steps(run, "g:308,480")
         run.say("weight at the chest", ok, _actor_pos(run.real, 13)[:3])
@@ -2901,12 +2926,17 @@ def _mt_bomb(run):
     r = run.real
     if not _steps(run, "g:600,400 x:R g:60,200 g:60,285 g:200,290 g:275,285 h:R,40 d:R w:30 g:350,240 h:R,40 d:R h:U,40 d:U"):
         return False
-    for _ in range(5):
-        if _load(run) is not None:                                # the bomb: slot 21, on a second visit slot 1
+    cls = lambda k: r.emu.memory.unsigned.read_short(0x2143b20 + k * 0x11c + 0x18)
+    for n in range(10):
+        k = _load(run)                                            # the bomb: slot 21, on a second visit slot 1, class 24; next to it lies an empty chest (class 28)
+        if k is not None and cls(k) == 24:
             break
+        if k is not None:
+            run.say("that is a chest, not the bomb", k, _actor_pos(r, k)[:3])
+            _steps(run, "b:%s w:60" % "RD"[n % 2])
         _steps(run, "g:400,215 d:U w:20")
     run.checkpoint("m_bomb")
-    if _load(run) is None:
+    if _load(run) is None or cls(_load(run)) != 24:
         run.say("no bomb", _actor_pos(r, 21))
         return False
     return True
@@ -2915,7 +2945,7 @@ def _mt_bomb(run):
 def _mt_gate(run):
     r = run.real
     for i in range(4):
-        _steps(run, "h:D,80 d:D g:350,286 h:L,60 d:L g:200,290 g:70,286 g:62,200 g:62,100 g:30,98 x:L g:384,350 g:440,290 g:530,215 g:545,130 h:L,3 b:L w:120")
+        _steps(run, "h:D,80 d:D g:350,286 h:L,60 d:L g:200,290 g:70,286 g:62,200 g:62,100 g:30,98 x:L g:384,350 g:440,290 g:530,215 g:%d,%d h:L,3 b:L w:120" % ((545, 130), (536, 126), (530, 122), (540, 118))[i])   # the bomb lands close to him, the rock is just within its reach: another spot each time
         if _room_id(r) == 115 and _steps(run, "g:410,120"):
             break
         run.say("the rock still stands: another bomb", _room_id(r), r.pos())
@@ -3096,10 +3126,10 @@ def phase_slival_ring(run):
     return _room_id(r) in (31, 32)
 
 
-PHASES = [("boot", phase_boot), ("leaf", phase_leaf), ("garden_free", phase_garden_free), ("garden_town", phase_garden_town), ("town_to_forest", phase_town_to_forest), ("forest_play", phase_forest_play), ("forest_puzzles1", phase_forest_puzzles1), ("forest_puzzles2", phase_forest_puzzles2), ("forest_puzzles3", phase_forest_puzzles3), ("day2", phase_day2), ("day2_trip", phase_day2_trip), ("trip2", phase_trip2), ("room4", phase_room4), ("back", phase_back), ("day3", phase_day3), ("trip3", phase_trip3), ("well_boss", phase_well_boss), ("boss_arena", phase_boss_arena), ("boss", phase_boss), ("rescue", phase_rescue), ("chase", phase_chase), ("chase_after", phase_chase_after), ("day4", phase_day4), ("to_tomb", phase_to_tomb), ("tomb", phase_tomb), ("tomb_cid", phase_tomb_cid), ("tank_start", phase_tank_start), ("tank_battle", phase_tank_battle), ("tank_won", phase_tank_won), ("day5", phase_day4), ("websy", phase_websy), ("websy_battle", phase_tank_battle), ("websy_storm", phase_storm), ("workshop", phase_workshop), ("tomb2", phase_tomb2), ("feathers", phase_feathers), ("tomb2_home", phase_tomb2_home), ("day6", phase_day4), ("tomb3", phase_tomb3), ("pickles", phase_pickles), ("tomb3_home", phase_tomb3_home), ("day7", phase_day4), ("tomb4", phase_tomb4), ("pyjamas", phase_pyjamas), ("slimechanic", phase_slimechanic), ("tomb5", phase_tomb5), ("duckles", phase_duckles), ("hooly", phase_hooly), ("mountain", phase_mountain), ("mountain2", phase_mountain2), ("scale", phase_scale), ("slival_ring", phase_slival_ring)]
+PHASES = [("boot", phase_boot), ("leaf", phase_leaf), ("garden_free", phase_garden_free), ("garden_town", phase_garden_town), ("town_to_forest", phase_town_to_forest), ("forest_play", phase_forest_play), ("forest_puzzles1", phase_forest_puzzles1), ("forest_puzzles2", phase_forest_puzzles2), ("forest_puzzles3", phase_forest_puzzles3), ("day2", phase_day2), ("trip2", phase_trip2), ("room4", phase_room4), ("back", phase_back), ("day3", phase_day3), ("trip3", phase_trip3), ("well_boss", phase_well_boss), ("boss_arena", phase_boss_arena), ("boss", phase_boss), ("rescue", phase_rescue), ("chase", phase_chase), ("chase_after", phase_chase_after), ("day4", phase_day4), ("to_tomb", phase_to_tomb), ("tomb", phase_tomb), ("tomb_cid", phase_tomb_cid), ("tank_start", phase_tank_start), ("tank_battle", phase_tank_battle), ("tank_won", phase_tank_won), ("day5", phase_day4), ("websy", phase_websy), ("websy_battle", phase_tank_battle), ("websy_storm", phase_storm), ("workshop", phase_workshop), ("tomb2", phase_tomb2), ("feathers", phase_feathers), ("tomb2_home", phase_tomb2_home), ("day6", phase_day4), ("tomb3", phase_tomb3), ("pickles", phase_pickles), ("tomb3_home", phase_tomb3_home), ("day7", phase_day4), ("tomb4", phase_tomb4), ("pyjamas", phase_pyjamas), ("slimechanic", phase_slimechanic), ("tomb5", phase_tomb5), ("duckles", phase_duckles), ("hooly", phase_hooly), ("mountain", phase_mountain), ("mountain2", phase_mountain2), ("scale", phase_scale), ("slival_ring", phase_slival_ring)]
 # measuring tools, no chapters: only by name (OUT NAME NAME), never part of a run over several phases
 TOOLS = [("forest_chain", phase_forest_chain), ("forest_nav", phase_forest_nav), ("explore", phase_explore), ("story_chain", phase_story_chain),
-         ("trip3_end", phase_trip3_end), ("trip4", phase_trip4), ("day4_trip", phase_day4_trip), ("pass_days", phase_pass_days), ("return_home", phase_return_home)]   # the last five: detours of single days
+         ("trip3_end", phase_trip3_end), ("trip4", phase_trip4), ("day4_trip", phase_day4_trip), ("pass_days", phase_pass_days), ("return_home", phase_return_home), ("day2_trip", phase_day2_trip)]   # the last six: detours of single days, parts of other phases
 
 
 def main():
