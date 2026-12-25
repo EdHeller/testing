@@ -821,4 +821,10 @@ Everything below is done with real inputs from tools/real_bot.py `well_boss` (fr
 - `phase_storm` took 'Rocket is on the field' for 'lost'; only states 23 / 26 are.
 - [x] Phase `web122`: 135 is a dead end; back to 121, knight, 122, web of the north-west corridor cut -> room 123 (70x68; exits north, east, south-west). Two of two start times.
 - Self-check: 0 differences in 13 new places (rooms 121, 122, 123, 132, 135, both sides of Fango's battle, Slival's engine room). Unit tests: 27 of 27 files pass.
-- [ ] Next: room 123 and on to Krak Pot; Merc in 122 (`_free_slime(run, 8)`, not yet sent home); the HP upgrade; Slival more reliable (hearts before the storm).
+- [ ] Open: Merc in 122 (`_free_slime(run, 8)`, not yet sent home); the HP upgrade; Slival more reliable (hearts before the storm).
+
+### Mt. Krakatroda, the way to Pot Belly
+- [x] Phase `well`: 123 -> 124 (river runs clockwise; charged dash up-right from the left bank (180,243) lands on the north platform) -> well -> 125, left wall and ledge -> second well -> 112 -> home by the town gate. 2 of 2 start times.
+- [x] Phase `statues`: bed -> map -> 112, HOVER over the well's rim (one level high, a dash bounces off: 18 of 18 dashes failed) -> 125. The three spikes before the boss door go down (flag 363 '3N Spikes Open') when none of the actor slots 11-13 is a living statue (rule in ARM9 0x0209a720). Statues take no damage from sword, dash or weight; a chimaera wing thrown at one takes it home (`_wing`). 3 of 3 start times, 3-7 half hearts left.
+- Flag names: msgdata[114] has TEN names per page, flag = page * 10 + line (257 'Defeated First Boss', 258 '1D Rope'). Mountain 352-385, stage 4 from 386, stage 5 from 407.
+- Room 125 has a one-level ledge at y 160-175: hover across it (`_over_ledge`).

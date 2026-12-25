@@ -3461,6 +3461,72 @@ def _cut_web(run, slot, tries=6):
     return False
 
 
+def _type(r, k):
+    """Actor type byte (+0xb4) of a slot, as in the spawn lists; 0 = empty."""
+    return r.emu.memory.unsigned.read_byte(0x2143b20 + k * 0x11c + 0xb4)
+
+
+def _over_ledge(run, ledge, y):
+    """A one-level ledge runs across the room at height `ledge`; when `y` is on its other side, glide over it."""
+    r = run.real
+    for _ in range(4):
+        me = r.pos()
+        if ledge is None or (me[1] < ledge) == (y < ledge):
+            return True
+        up = y < ledge
+        _goto(run, me[0], ledge + (18 if up else -20), patience=1)
+        _hover(r, pygame.K_UP if up else pygame.K_DOWN)
+        for _ in range(20):
+            r.frame(())
+    return False
+
+
+def _wing(run, wings, target, tries=6, ledge=None):
+    """A chimaera wing flies home with whatever it is thrown at (a living statue nobody can hurt, a freed slime far from any cart). Fetch one of these wings, get in line with actor `target`, throw. True when the target is gone."""
+    r = run.real
+    kind, room = _type(r, target), _room_id(r)
+    gone = lambda: _type(r, target) != kind
+    for _ in range(tries):
+        if gone() or _room_id(r) != room or _actor_pos(r, 0)[2] in (117, 30):
+            break
+        if not any(k in wings for k in _pile(run)):
+            if _pile(run):
+                _throw_all(run, pygame.K_DOWN)
+            me = r.pos()
+            left = sorted((k for k in wings if _type(r, k) == 48), key=lambda k: abs(_actor_pos(r, k)[0] - me[0]) + abs(_actor_pos(r, k)[1] - me[1]))
+            if not left or not any(_over_ledge(run, ledge, _actor_pos(r, k)[1]) and _fetch(run, k, tries=2) for k in left):
+                run.say("no wing", left)
+                continue
+        _over_ledge(run, ledge, _actor_pos(r, target)[1])
+        for _ in range(500):                                      # in line with the target, 30-75 px away
+            if _actor_pos(r, 0)[2] == 157:                        # the first wing explains itself
+                r.frame({pygame.K_z} if r.f % 24 < 3 else set())
+                continue
+            x, y = _actor_pos(r, target)[:2]
+            dx, dy = x - r.pos()[0], y - r.pos()[1]
+            wide = abs(dx) > abs(dy)
+            along, across = (dx, dy) if wide else (dy, dx)
+            key = (pygame.K_RIGHT if dx > 0 else pygame.K_LEFT) if wide else (pygame.K_DOWN if dy > 0 else pygame.K_UP)
+            side = (pygame.K_DOWN if dy > 0 else pygame.K_UP) if wide else (pygame.K_RIGHT if dx > 0 else pygame.K_LEFT)
+            if abs(across) < 8 and abs(along) < 75:
+                for _ in range(2):
+                    r.frame({key})
+                for _ in range(3):
+                    r.frame({pygame.K_x, key})
+                break
+            if abs(dx) + abs(dy) > 160:
+                _goto(run, x - (60 if dx > 0 else -60), y, patience=1)
+                if not _pile(run):
+                    break
+                continue
+            r.frame(({side} if abs(across) >= 6 else set()) | ({key} if abs(along) > 60 else set()))
+            if not _pile(run) and _actor_pos(r, 0)[2] != 157:
+                break
+        _hold(r, set(), 150, gone)
+    run.say("wing at", target, "gone" if gone() else "still there", "hearts", _actor_pos(r, 0)[3])
+    return gone()
+
+
 def phase_gate(run):
     """Slival's chest: Flanpa with the key; the big gate of 117 opens (flags 368, 370) -> room 121. The slime knight from the green plate cuts the web before the north exit."""
     r = run.real
@@ -3571,7 +3637,106 @@ def phase_web122(run):
     return _room_id(r) == 123
 
 
-PHASES = [("boot", phase_boot), ("leaf", phase_leaf), ("garden_free", phase_garden_free), ("garden_town", phase_garden_town), ("town_to_forest", phase_town_to_forest), ("forest_play", phase_forest_play), ("forest_puzzles1", phase_forest_puzzles1), ("forest_puzzles2", phase_forest_puzzles2), ("forest_puzzles3", phase_forest_puzzles3), ("day2", phase_day2), ("trip2", phase_trip2), ("room4", phase_room4), ("back", phase_back), ("day3", phase_day3), ("trip3", phase_trip3), ("well_boss", phase_well_boss), ("boss_arena", phase_boss_arena), ("boss", phase_boss), ("rescue", phase_rescue), ("chase", phase_chase), ("chase_after", phase_chase_after), ("day4", phase_day4), ("to_tomb", phase_to_tomb), ("tomb", phase_tomb), ("tomb_cid", phase_tomb_cid), ("tank_start", phase_tank_start), ("tank_battle", phase_tank_battle), ("tank_won", phase_tank_won), ("day5", phase_day4), ("websy", phase_websy), ("websy_battle", phase_tank_battle), ("websy_storm", phase_storm), ("workshop", phase_workshop), ("tomb2", phase_tomb2), ("feathers", phase_feathers), ("tomb2_home", phase_tomb2_home), ("day6", phase_day4), ("tomb3", phase_tomb3), ("pickles", phase_pickles), ("tomb3_home", phase_tomb3_home), ("day7", phase_day4), ("tomb4", phase_tomb4), ("pyjamas", phase_pyjamas), ("slimechanic", phase_slimechanic), ("tomb5", phase_tomb5), ("duckles", phase_duckles), ("hooly", phase_hooly), ("mountain", phase_mountain), ("mountain2", phase_mountain2), ("scale", phase_scale), ("slival_ring", phase_slival_ring), ("slival", phase_slival), ("gate", phase_gate), ("fango", phase_fango), ("fango_tank", phase_fango_tank), ("web122", phase_web122)]
+def _out_of_bed(run):
+    """From Rocket's bed (house 32x56) out into the town (120x76)."""
+    r = run.real
+    K, sig0 = pygame, mapsig(r)
+    if sig0 != (32, 56):
+        return sig0 == (120, 76)
+    run.layer, run.layer_sig = 1, sig0
+    walk_real(run, (211.0, 150.0), radius=4.0, timeout=3000, seg=100)
+    _hold(r, {K.K_DOWN}, 500, lambda: r.pos()[1] > 360.0)
+    run.layer, run.layer_sig = 0, sig0
+    walk_real(run, (124.0, 436.0), radius=4.0, timeout=3000, seg=100)
+    _hold(r, {K.K_DOWN}, 120, lambda: mapsig(r) != sig0)
+    story_control(run, "town", limit=4000, skip=100, every=60)
+    return mapsig(r) == (120, 76)
+
+
+def _home_to_stage(run, icon, room):
+    """Bed -> town -> east bridge -> island map -> stage (icon as in island_map_to_icon); True on arrival in its first room."""
+    r = run.real
+    if not _out_of_bed(run):
+        return False
+    phase_day4_trip_to_map(run)
+    island_map_to_icon(run, "stage", icon)
+    return story_control(run, "arrival", limit=6000, skip=300, every=120) and _room_id(r) == room
+
+
+def _gate_home(run, walk):
+    """Out of a stage by its town gate: `walk` = route to it and the direction; results -> bed with all hearts. True at home in control."""
+    r = run.real
+    _steps(run, walk)
+    for i in range(9000):
+        if i > 200 and i % 60 == 0 and mapsig(r) == (32, 56) and has_control(r):
+            run.checkpoint("home")
+            return True
+        r.frame({pygame.K_z} if r.f % 24 < 3 else set())
+    return False
+
+
+def phase_well(run):
+    """123 north -> 124: the river runs clockwise round the block; from the left bank (180,243) a charged dash up-right crosses it to the north platform. The well (dash in from below) -> 125: along the
+    left wall, up the ledge, the second well -> 112, right beside the town gate. From now on 112 and 125 are one hover apart. Home: ten half hearts again, the gold stays."""
+    r = run.real
+    K = pygame
+    if _room_id(r) == 123 and not _steps(run, "g:280,460 g:280,300 g:280,190 g:220,60 g:280,30 x:U"):
+        return False
+    for _ in range(5):
+        if _room_id(r) != 124:
+            break
+        if r.pos()[1] > 160:
+            _steps(run, "g:150,700 g:180,600 g:180,300 g:180,243")
+            for keys, n in (({K.K_z, K.K_UP, K.K_RIGHT}, 60), ({K.K_UP, K.K_RIGHT}, 60), ((), 60)):
+                for _ in range(n):
+                    r.frame(keys)
+        if r.pos()[1] < 160:
+            _steps(run, "g:280,125 h:U,40 d:U w:60")
+    if _room_id(r) != 125:
+        return False
+    run.checkpoint("room125")
+    for _ in range(5):
+        if _room_id(r) != 125 or _actor_pos(r, 0)[2] in (117, 30):
+            break
+        if r.pos()[1] > 160:
+            _steps(run, "g:62,250 g:62,195 d:U")
+        if r.pos()[1] < 165:
+            _steps(run, "g:225,140 g:272,150 h:U,10 d:U w:60")
+    if _room_id(r) != 112:
+        return False
+    run.checkpoint("room112")
+    return _gate_home(run, "g:200,250 h:L,120")
+
+
+def phase_statues(run):
+    """Back to 125 with all hearts (town, map, 112, well). Its north door has three spikes; the game's own rule (ARM9 0x0209a720): they go down (flag 363) when none of the slots 11-13 holds a living statue. Three chimaera wings lie there: each takes one home."""
+    r = run.real
+    if _room_id(r) == 6 and not _home_to_stage(run, 3, 112) or _room_id(r) == 112 and not _steps(run, "g:300,250 g:424,250"):
+        return False
+    for _ in range(6):                                            # the rim is one level high: glide over it (a dash bounces off)
+        if _room_id(r) == 112:
+            _goto(run, 424, 178, patience=2)
+            _hover(r, pygame.K_UP)
+            _hold(r, set(), 90, lambda: _room_id(r) != 112)
+    for _ in range(60):
+        r.frame(())
+    if _room_id(r) != 125:
+        return False
+    left = [11, 12, 13]
+    for _ in range(8):
+        left = [k for k in left if _type(r, k) == 52]
+        if not left or _room_id(r) != 125 or _actor_pos(r, 0)[2] in (117, 30):
+            break
+        me = r.pos()
+        _wing(run, (14, 15, 16), min(left, key=lambda k: abs(_actor_pos(r, k)[0] - me[0]) + abs(_actor_pos(r, k)[1] - me[1])), ledge=167)
+    open_ = lambda: r.emu.memory.unsigned.read_byte(FLAGS + (363 >> 3)) >> (363 & 7) & 1
+    story_control(run, "spikes", limit=1500, skip=60, every=60)
+    run.checkpoint("spikes")
+    run.say("statues left", left, "spikes open", open_())
+    return bool(open_())
+
+
+PHASES = [("boot", phase_boot), ("leaf", phase_leaf), ("garden_free", phase_garden_free), ("garden_town", phase_garden_town), ("town_to_forest", phase_town_to_forest), ("forest_play", phase_forest_play), ("forest_puzzles1", phase_forest_puzzles1), ("forest_puzzles2", phase_forest_puzzles2), ("forest_puzzles3", phase_forest_puzzles3), ("day2", phase_day2), ("trip2", phase_trip2), ("room4", phase_room4), ("back", phase_back), ("day3", phase_day3), ("trip3", phase_trip3), ("well_boss", phase_well_boss), ("boss_arena", phase_boss_arena), ("boss", phase_boss), ("rescue", phase_rescue), ("chase", phase_chase), ("chase_after", phase_chase_after), ("day4", phase_day4), ("to_tomb", phase_to_tomb), ("tomb", phase_tomb), ("tomb_cid", phase_tomb_cid), ("tank_start", phase_tank_start), ("tank_battle", phase_tank_battle), ("tank_won", phase_tank_won), ("day5", phase_day4), ("websy", phase_websy), ("websy_battle", phase_tank_battle), ("websy_storm", phase_storm), ("workshop", phase_workshop), ("tomb2", phase_tomb2), ("feathers", phase_feathers), ("tomb2_home", phase_tomb2_home), ("day6", phase_day4), ("tomb3", phase_tomb3), ("pickles", phase_pickles), ("tomb3_home", phase_tomb3_home), ("day7", phase_day4), ("tomb4", phase_tomb4), ("pyjamas", phase_pyjamas), ("slimechanic", phase_slimechanic), ("tomb5", phase_tomb5), ("duckles", phase_duckles), ("hooly", phase_hooly), ("mountain", phase_mountain), ("mountain2", phase_mountain2), ("scale", phase_scale), ("slival_ring", phase_slival_ring), ("slival", phase_slival), ("gate", phase_gate), ("fango", phase_fango), ("fango_tank", phase_fango_tank), ("web122", phase_web122), ("well", phase_well), ("statues", phase_statues)]
 # measuring tools, no chapters: only by name (OUT NAME NAME), never part of a run over several phases
 TOOLS = [("forest_chain", phase_forest_chain), ("forest_nav", phase_forest_nav), ("explore", phase_explore), ("story_chain", phase_story_chain),
          ("trip3_end", phase_trip3_end), ("trip4", phase_trip4), ("day4_trip", phase_day4_trip), ("pass_days", phase_pass_days), ("return_home", phase_return_home), ("day2_trip", phase_day2_trip)]   # the last six: detours of single days, parts of other phases
