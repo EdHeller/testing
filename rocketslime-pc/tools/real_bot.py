@@ -1176,7 +1176,11 @@ def _bomb_throw(run, bomb_slot, catch_from, dash_dir, stand, face, via=()):
             for _ in range(25):
                 if walk_real(run, wp, radius=4.0 if t == 0 else 2.0, timeout=100, seg=100):
                     break
+        if _room_id(r) != 71 or _actor_pos(r, 0)[2] in (30, 117):      # no hearts left: the phase starts over
+            run.say("bomb", bomb_slot, "Rocket is down or gone, room", _room_id(r))
+            return False
         drive(r, view, B.dash_dir(dash_dir, charge=24, fly=60), 150)
+        _under(run, bomb_slot)
         for _ in range(60):
             r.frame(())
         u = r.emu.memory.unsigned
@@ -2775,7 +2779,7 @@ def _off_cart(run):
 
 
 def _steps(run, text):
-    """Small route language for the mountain: g:x,y walk there | d:K dash | h:K,n hold a direction n frames | b:K throw what he carries | w:n wait | x:K cross into the next room. False when a walk ends far off."""
+    """Small route language for the mountain: g:x,y walk there | d:K dash | h:K,n hold a direction n frames | b:K throw what he carries | f:K the same with a bomb, and run | w:n wait | x:K cross into the next room. False when a walk ends far off."""
     r, keys = run.real, dict(U=pygame.K_UP, D=pygame.K_DOWN, L=pygame.K_LEFT, R=pygame.K_RIGHT)
     here = _room_id(r)
     for step in text.split():
@@ -2803,6 +2807,11 @@ def _steps(run, text):
                 r.frame({pygame.K_x, keys[a]})
             for _ in range(50):
                 r.frame(())
+        elif k == "f":                                            # throw a bomb and run the other way
+            for _ in range(3):
+                r.frame({pygame.K_x, keys[a]})
+            for i in range(90):
+                r.frame({keys[dict(U="D", D="U", L="R", R="L")[a]]} if i > 6 else ())
         elif k == "w":
             for _ in range(int(a)):
                 r.frame(())
@@ -2833,7 +2842,30 @@ def _fetch(run, slot, tries=6):
         _goto(run, x + dx, y + dy, patience=2)
         if abs(r.pos()[0] - x - dx) + abs(r.pos()[1] - y - dy) < 20:
             _dash(r, key)
+            _under(run, slot)
     return _actor_pos(r, slot)[2] == 138
+
+
+def _under(run, slot):
+    """After a dash the thing flies on (state 128): run along under it, it lands on his head. A lit bomb (class 24, states 1 and 3): away from it until it has gone off."""
+    r = run.real
+    bomb = r.emu.memory.unsigned.read_short(0x2143b20 + slot * 0x11c + 0x18) == 24
+    for _ in range(400):
+        x, y, state = _actor_pos(r, slot)[:3]
+        if state not in ((1, 3, 128) if bomb else (128,)):
+            break
+        dx, dy = x - r.pos()[0], y - r.pos()[1]
+        if state != 128:
+            if state == 3 or abs(dx) + abs(dy) > 110:
+                r.frame(())
+                continue
+            dx, dy = -dx or 1, -dy or 1
+        keys = set()
+        if abs(dx) > 2:
+            keys.add(pygame.K_RIGHT if dx > 0 else pygame.K_LEFT)
+        if abs(dy) > 2:
+            keys.add(pygame.K_DOWN if dy > 0 else pygame.K_UP)
+        r.frame(keys)
 
 
 def _free_slime(run, slot, tries=6):
@@ -2971,7 +3003,7 @@ def _mt_bomb(run):
 def _mt_gate(run):
     r = run.real
     for i in range(4):
-        _steps(run, "h:D,80 d:D g:350,286 h:L,60 d:L g:200,290 g:70,286 g:62,200 g:62,100 g:30,98 x:L g:384,350 g:440,290 g:530,215 g:%d,%d h:L,3 b:L w:120" % ((545, 130), (536, 126), (530, 122), (540, 118))[i])   # the bomb lands close to him, the rock is just within its reach: another spot each time
+        _steps(run, "h:D,80 d:D g:350,286 h:L,60 d:L g:200,290 g:70,286 g:62,200 g:62,100 g:30,98 x:L g:384,350 g:440,290 g:530,215 g:%d,%d h:L,3 f:L w:120" % ((545, 130), (536, 126), (530, 122), (540, 118))[i])   # the bomb lands close to him, the rock is just within its reach: another spot each time
         if _room_id(r) == 115 and _steps(run, "g:410,120"):
             break
         run.say("the rock still stands: another bomb", _room_id(r), r.pos())
@@ -3010,7 +3042,12 @@ LO, HI = 22, 60
 def _catch_raider(run, slots, tries=14):
     """Get one of these raiders alone on Rocket's head: walk near the nearest one, hold the charge towards him and let go when he stands in line."""
     r = run.real
+    everyone = slots
     for _ in range(tries):
+        slots = [n for n in everyone if _actor_pos(r, n)[3] > 0]    # hp 0 = beaten, no use dashing at him
+        if not slots or _actor_pos(r, 0)[2] in (117, 23, 26, 30):
+            break
+
         def nearest():
             p = r.pos()
             return min(slots, key=lambda n: abs(_actor_pos(r, n)[0] - p[0]) + abs(_actor_pos(r, n)[1] - p[1]))
@@ -3029,6 +3066,14 @@ def _catch_raider(run, slots, tries=14):
             r.frame({key})
         for i in range(170):                                      # hit, he flies on in an arc for some 100 frames: run along under him
             x, y, state = _actor_pos(r, k)[:3]
+            if state == 138:                                      # got him: away from the other one at once, he knocks everything off Rocket's head
+                for _ in range(150):
+                    o = [_actor_pos(r, n) for n in slots if n != k and _actor_pos(r, n)[2] not in (138, 152)]
+                    if not o or abs(o[0][0] - r.pos()[0]) + abs(o[0][1] - r.pos()[1]) > 140:
+                        break
+                    dx, dy = r.pos()[0] - o[0][0], r.pos()[1] - o[0][1]
+                    r.frame({pygame.K_RIGHT if dx > 0 and r.pos()[0] < 480 else pygame.K_LEFT, pygame.K_DOWN if dy > 0 else pygame.K_UP})
+                break
             if state != 128 and i > 45:
                 break
             dx, dy = x - r.pos()[0], y - r.pos()[1]
@@ -3041,6 +3086,9 @@ def _catch_raider(run, slots, tries=14):
         for _ in range(20):
             r.frame(())
         pile = _pile(run)
+        if len(pile) == 2 and set(pile) <= set(slots):            # both: B throws the lowest
+            _steps(run, "b:U w:20")
+            pile = _pile(run)
         if len(pile) == 1 and pile[0] in slots:
             return pile[0]
         _throw_all(run, pygame.K_UP)
@@ -3058,7 +3106,7 @@ def phase_scale(run):
     for _ in range(4):
         if _steps(run, "g:85,300") and _fetch(run, 11):
             _carry(run, "g:200,310 g:470,300 g:545,222 g:560,205")
-            _steps(run, "h:R,4 b:R w:120")
+            _steps(run, "h:R,4 f:R w:120")
         if _steps(run, "g:640,150"):
             break
         run.say("the rubble still stands")
