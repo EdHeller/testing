@@ -846,12 +846,17 @@ Everything below is done with real inputs from tools/real_bot.py `well_boss` (fr
 ### Bo's tank, Callmigh, and the way to 50 rescued slimes (real inputs)
 - [x] Slival's second tank (149) beaten and Callmigh reached. NOT reliable: about 1 of 12-15 battles won.
 - The Goonin Spy Hole (palace gardens, room 1) opens at 50 rescued slimes. Count at 0x022143a9, list from 0x02214345. Captives are actors of type 9; spawn param +0xfa = which slime.
-- [x] Bot phases so far: `cap_bluff`, `cap_tomb`, `cap_tomb2`, `cap_mount`, `cap_mount2`, `cap_mount3`, `cap_forest`: 40 slimes home on the main line. `cap_forest2` (43, 44) and `cap_mount4` (50) are written; their routes worked step by step on a test line.
+- [x] 50 SLIMES ON THE MAIN LINE. Phases: `cap_bluff`, `cap_tomb`, `cap_tomb2`, `cap_tomb3`, `cap_mount` ... `cap_mount5`, `cap_forest`, `cap_forest2`, `cap_well`, `cap_wood`. Not every trip succeeds each time (`cap_forest2` failed in 78 in one of two runs of its last version); they can be repeated.
+- Riding home: a rolling cart runs Rocket over when he stands on the rail and takes him in when he hops just before (it hits from 33 px away, takes him in from 40). In the cart no A until everything stands still: that is the town question.
+- A rope is only caught from right below it (within about 4 px).
+- 138: a hidden path behind the trees at the upper left -> exit 14 -> 139 (slimes 49, 58).
+- 124: a dash east from the north platform, then DOWN+LEFT = ashore on the east bank (slime 80). 122: the corridor's web flings the slime off his head: stop right behind it.
 - The rope of flag 258 is solved: ropes (type 12) are climbed by HOVERING from right below; seen in 66 and 67. The flag is set once Rocket is upstairs. Walking onto a tied rope's top lowers it.
 - Smiley-cart bridges: Rocket slides back, only carts cross. One plain hop beside a PARKED cart = he sits in it, every press of Left/Right speeds it up (route word `r:cart,x,y`). A dash pushes a parked cart.
 - A captive's chest on a cart falls off when its cart is destroyed by another one (79: flags 276, 277).
 - Statue riddles: three things on the head, bottom to top, in the middle of the pad; table at ARM9 0x0212cac8 (room 65: bunicorn, ball, red chest -> flag 273). Starting a tank battle sends the slimes on his head home.
 - The two wells of 65 are joined: hover into the upper one to come out beside the smiley carts.
 - Low ledges and log walls: hover over them (`v:U`, `v:D`).
-- [ ] Captives still open: 76 (18, 20; no way in found yet), 100 (51), 103 (40), 104 (48), 116 (87), 129 (65), 130 (34), 139 (49, 58), 153 (73), 154 (47).
+- [ ] Captives still open: 76 (18, 20; no way in found yet), 100 (51), 103 (40), 129 (65), 130 (34), 153 (73), 154 (47).
+- Self-check in 65, 79, 113, 116, 122, 139: 0 differences.
 - [ ] Optional tanks: 81, 82, 83 (83 is Boiglar, by exit 12 of room 78).
