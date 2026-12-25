@@ -860,3 +860,14 @@ Everything below is done with real inputs from tools/real_bot.py `well_boss` (fr
 - [ ] Captives still open: 76 (18, 20; no way in found yet), 100 (51), 103 (40), 129 (65), 130 (34), 153 (73), 154 (47).
 - Self-check in 65, 79, 113, 116, 122, 139: 0 differences.
 - [ ] Optional tanks: 81, 82, 83 (83 is Boiglar, by exit 12 of room 78).
+
+### The Goonin Trials, the Master Blast, the top of Callmigh Bluff (stage 5)
+- [x] Phase `goonins` (2 of 2 start times): hole in the palace garden (room 1, (104,340)): hover in. 52 = Goonin Spy Hole; dash through the paper walls at x 122 / 168 / 216.
+  - Mind (53): wood hides in eleven objects (type 40, slots 10-20; free again when their state is 157). Dash, it lands on his head, three at a time into the fire: B without a direction from (256,290).
+  - Skill (54): Gooshido and 20 doubles (type 164, state 161 alive, 162 gone); they stand still while out of sight. All of them were hit before the scene came. y > 414 = the way out.
+  - Body (55): Tokyo Tom is behind the flag with stars and stripes: dash up at (192,120).
+  - Way out of 52: hover onto the net (one step high).
+- The town planner keeps the floor of the house (`run.layer`): set it to 0 when Rocket comes out of the front door.
+- [x] Way to the top (phase `summit`): level 4 of 154, crystal in the lower left corner (any dash breaks it now) -> level 5, slime 47 -> 153 y < 200 -> 155 -> ring 156.
+- [ ] Ring 156: tank with 430 HP against our 160.
+- Slimechanic, page 1/2/3: A Little HP 100 G + 3 red balls + 4 red chests; Good Revamp 200 G + 2 red balls + 3 green things; Straightforward 100 G + 10 blue slimes + 1; Muscly 400 G; Zingy 200 G; Smart 60 G + 3 weights. Things come home in the smiley carts.
