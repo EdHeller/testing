@@ -799,3 +799,6 @@ Everything below is done with real inputs from tools/real_bot.py `well_boss` (fr
 - Unit tests: 27 of 27 files pass (`python -m unittest tests/test_x.py` from the project folder, PYTHONPATH = project folder; 1 skipped, 1 expected failure).
 - Self-check over all 469 saved states (240 frames each): 0 differences.
 - Detours that fail on their own and are not needed: `trip3_end` (the day does not end within 30,000 frames), `pass_days` (does not find the way out of the Tomb's first room).
+- [x] Phase `duckles` with 130 tank HP and gap=6, bombs=80 (quick throws, bombshells first): won from the main line at the first try (65 HP left). Of three different battles one was a clear win, two emptied his tank but lost the race to the engine with 0 HP left; hence six tries. The old limit of 90,000 frames had cut off a battle that was being won.
+- Slival with the same setting and 100 HP: 120 of his 200 HP left (before: 158-168).
+- A smiley cart takes Rocket along too: at the end of the line it asks 'Return to town?'; the bot answers No (DOWN, A) and hops off (`_off_cart`).

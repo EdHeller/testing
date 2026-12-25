@@ -2669,7 +2669,8 @@ def phase_tomb5(run):
 
 def phase_duckles(run):
     """Duckles' Golem tank (150 HP, iron balls for 26): a long battle, 20,000-45,000 frames; short gaps between the throws keep his shots away. Then the engine room 51 round its corner."""
-    return phase_feathers(run, waits=((90, dict(gap=12)), (30, dict(gap=12)), (151, dict(gap=12)), (200, dict(gap=12)), (60, dict(gap=8)), (0, dict(gap=12))))
+    best = dict(gap=6, bombs=80, limit=250000)                       # quick throws, bombshells first: the only setting that stayed ahead (with 130 tank HP); a battle lasts up to 100,000 frames
+    return phase_feathers(run, waits=tuple((w, best) for w in (90, 30, 0, 60, 230, 170)))
 
 
 def phase_hooly(run):
@@ -2751,12 +2752,35 @@ def _carry(run, text, tries=6):
     return True
 
 
+def _off_cart(run):
+    """Rocket himself on a cart (state 141): at the end of the line it asks 'Return to town?' - No, and he hops off."""
+    r = run.real
+    if _actor_pos(r, 0)[2] != 141:
+        return
+    still, last = 0, None
+    for _ in range(1500):
+        if _actor_pos(r, 0)[2] != 141 or still > 90:
+            break
+        still, last = (still + 1 if r.pos() == last else 0), r.pos()
+        r.frame(())
+    if _actor_pos(r, 0)[2] == 141:
+        _press(r, (pygame.K_DOWN, pygame.K_z), gap=30)
+        for _ in range(300):
+            if _actor_pos(r, 0)[2] in (0, 2):
+                break
+            r.frame(())
+        for _ in range(120):
+            r.frame(())
+    run.say("off the cart, not to town", r.pos(), _actor_pos(r, 0)[2:])
+
+
 def _steps(run, text):
     """Small route language for the mountain: g:x,y walk there | d:K dash | h:K,n hold a direction n frames | b:K throw what he carries | w:n wait | x:K cross into the next room. False when a walk ends far off."""
     r, keys = run.real, dict(U=pygame.K_UP, D=pygame.K_DOWN, L=pygame.K_LEFT, R=pygame.K_RIGHT)
     here = _room_id(r)
     for step in text.split():
         k, _, a = step.partition(":")
+        _off_cart(run)
         if k == "g" and _room_id(r) == here:
             x, y = map(float, a.split(","))
             for _ in range(3):
@@ -2799,6 +2823,7 @@ def _steps(run, text):
 def _fetch(run, slot, tries=6):
     """Dash at a weight or bomb (actor `slot`) where it lies, until Rocket carries it."""
     r = run.real
+    _off_cart(run)
     for i in range(tries):
         if _actor_pos(r, slot)[2] == 138:
             return True
@@ -2814,6 +2839,7 @@ def _fetch(run, slot, tries=6):
 def _free_slime(run, slot, tries=6):
     """Dash at the slime's chest (actor `slot`) where it lies now, from the side that can be reached, until the slime is on Rocket's head."""
     r = run.real
+    _off_cart(run)
     u = r.emu.memory.unsigned
     for i in range(tries):
         x, y = _actor_pos(r, slot)[:2]
