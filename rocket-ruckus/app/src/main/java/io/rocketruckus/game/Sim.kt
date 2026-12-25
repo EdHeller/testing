@@ -235,6 +235,7 @@ class Sim(val level: Level, val mods: Mods = Mods()) {
         shotsFired++
         cooldown = 0.35f
         idleFor = 0f
+        quiet = 0f
         val m = muzzle(angle)
         val v = speed(power)
         val shot = Thing(Kind.SHOT, 0.15f, 0.15f)
@@ -255,13 +256,27 @@ class Sim(val level: Level, val mods: Mods = Mods()) {
     /** Advances one tick. [scale] below 1 gives slow motion. */
     fun step(scale: Float = 1f) = oneAtATime.withLock { tick(scale) }
 
+    private var quiet = 0f
+    /** Looser than [calm]: resting things can flicker at one tick of gravity (0.23). Anything falling is faster at once. */
+    private val still get() = things.none {
+        it.kind == Kind.SHOT || it.kind == Kind.BOMBLET || it.fuse > 0 ||
+            it.body.type == BodyType.DYNAMIC && (it.body.linearVelocity.length() > 0.3f || abs(it.body.angularVelocity) > 0.3f)
+    }
+
     private fun tick(scale: Float) {
         val dt = DT * scale
         cooldown -= dt
         for (t in things) if (t.kind == Kind.SHOT && t.weapon == Weapon.VORTEX && t.touched) pull(t)
         // Brutes brace themselves, so it takes more than a nudge to topple one.
         for (t in things) if (t.kind == Kind.BRUTE && abs(t.angle) > 0.02f && abs(t.angle) < 0.7f) t.body.applyTorque(-t.angle * 45f)
-        world.step(dt, 8, 4)
+        // Piles creep ever so slowly, and some would topple while the player thinks. So once everything
+        // has been still for a while, it stays put until the next shot, or until some rubble vanishes.
+        quiet = if (still) quiet + dt else 0f
+        if (quiet < 3f) world.step(dt, 8, 4)
+        else for (t in things) if (t.body.type == BodyType.DYNAMIC) {
+            t.body.linearVelocity = Vec2()
+            t.body.angularVelocity = 0f
+        }
 
         for (t in things.toList()) {
             t.age += dt
@@ -327,6 +342,7 @@ class Sim(val level: Level, val mods: Mods = Mods()) {
     }
 
     private fun remove(t: Thing) {
+        quiet = 0f
         ropes.removeAll { it.ball === t }
         world.destroyBody(t.body)
         things.remove(t)

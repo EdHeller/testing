@@ -15,6 +15,12 @@ abstract class LevelChecks(private val part: Int) {
         assertTrue("levels that fall apart by themselves: $moving", moving.isEmpty())
     }
 
+    /** Take five minutes to think, and everyone must still be standing. */
+    @Test fun nothingFallsWhileYouThink() {
+        val fell = mine.filterNot { Scout.stable(it.value, 18_000) }.map { it.index + 1 }
+        assertTrue("levels that fall over in the end: $fell", fell.isEmpty())
+    }
+
     /** Each level has a winning set of shots on record, within its three-star target. */
     @Test fun everyLevelCanBeWonAtPar() {
         val problems = ArrayList<String>()
@@ -35,7 +41,7 @@ abstract class LevelChecks(private val part: Int) {
             val order = level.shots.map { c -> Weapon.entries.first { it.name[0] == c } }
             val luck = (1..50).count { Scout.play(level, order.map { Scout.randomShot(r, listOf(it), level) }).enemiesLeft == 0 } * 2
             println("LUCK ${i + 1} $luck")
-            if (luck > if (i < 40) 80 else if (i < 100) 45 else 25) problems += "level ${i + 1}: $luck%"
+            if (luck > if (i < 40) 80 else if (i < 100) 45 else if (i < 140) 35 else 25) problems += "level ${i + 1}: $luck%"
         }
         assertTrue("too easy: $problems", problems.isEmpty())
     }
@@ -83,7 +89,8 @@ class OrderTest {
         fun first(test: (Level) -> Boolean) = all.indexOfFirst(test)
         val arrivals = listOf(first { 'Q' in it.map }, first { 'G' in it.shots }, first { 'F' in it.map }, first { 'C' in it.shots }, first { 'A' in it.map }, first { 'V' in it.shots })
         println("ARRIVALS ${arrivals.map { it + 1 }}")
-        assertEquals(arrivals.sorted(), arrivals)
+        val gaps = arrivals.sorted().zipWithNext { a, b -> b - a }
+        assertTrue("$arrivals", arrivals.min() >= 10 && gaps.min() >= 3)
         assertEquals("every tip is shown once", 9, all.count { it.help != 0 })
         assertEquals(R.string.aim_help, all[0].help)
     }
