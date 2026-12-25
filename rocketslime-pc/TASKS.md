@@ -802,3 +802,9 @@ Everything below is done with real inputs from tools/real_bot.py `well_boss` (fr
 - [x] Phase `duckles` with 130 tank HP and gap=6, bombs=80 (quick throws, bombshells first): won from the main line at the first try (65 HP left). Of three different battles one was a clear win, two emptied his tank but lost the race to the engine with 0 HP left; hence six tries. The old limit of 90,000 frames had cut off a battle that was being won.
 - Slival with the same setting and 100 HP: 120 of his 200 HP left (before: 158-168).
 - A smiley cart takes Rocket along too: at the end of the line it asks 'Return to town?'; the bot answers No (DOWN, A) and hops off (`_off_cart`).
+- [x] ONE RUN FROM POWER-ON TO SLIVAL: 51 of 51 phases, 688,637 frames, nobody touching it (`boot slival_ring --retry 3`). Phases played again from their start: chase, tomb4, hooly, scale (once each); Duckles won at the third try. A second playthrough (put together from two runs, 395,837 frames in its second part) got there too.
+- Self-check over 77 phase starts of these runs: 0 differences.
+- `tomb_cid` used to report ok although the bomb had been lost on the way: it now looks at the sand (plane 1 0x70) and fetches another bomb.
+- Bombs: `_under` runs along under a flying bomb (he catches it) and keeps clear of a lit one; `f:K` in the route language throws and runs.
+- [ ] Slival with 130 tank HP: three battles lost, 125 / 147 / 177 of his 200 HP left (both cannons / lower / upper). The next upgrade 'A Little HP' costs 100 G and parts (3 + 4).
+- [ ] The scale still needs about one phase repeat per playthrough (raiders, hearts); why `hooly` needed a repeat is not looked into.
