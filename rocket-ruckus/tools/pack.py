@@ -1,61 +1,103 @@
 #!/usr/bin/env python3
-"""Turns the curator's output into LevelPack.kt and solutions.txt. Usage: pack.py CURATED_DIR [LEVELS]"""
-import glob, os, random, sys
+"""Puts the output of the Curator tests into the game. See tools/curate.sh.
 
-src, want = sys.argv[1], int(sys.argv[2]) if len(sys.argv) > 2 else 80
+pack.py add DIR     adds the levels in DIR/part*.txt to the end of LevelPack.kt
+pack.py record DIR  replaces recorded wins with those in DIR/solved*.txt
+pack.py order DIR   sorts the campaign by the ratings in DIR/rated*.txt
+"""
+import glob, os, random, re, sys
+
+command, src = sys.argv[1:]
 root = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "app", "src")
+code = os.path.join(root, "main/java/io/rocketruckus/game")
+PACK, ORDER = os.path.join(code, "LevelPack.kt"), os.path.join(code, "LevelOrder.kt")
+WINS, RATINGS = os.path.join(root, "test/resources/solutions.txt"), os.path.join(root, "test/resources/ratings.txt")
+LEVEL = re.compile(r'Level\("([^"]+)", "(\w+)", (\d+), """(.*?)"""', re.S)
+
 FIRST = """Rusty Creaky Crooked Lofty Wobbly Dusty Hollow Lonely Rowdy Sleepy Grumpy Sunken Tilted Hidden Narrow Broken Lucky
 Nervous Stubborn Leaning Windy Shaky Smoky Quiet Crowded Borrowed Spare Double Humble Patchy""".split()
 LAST = """Gantry Balcony Scaffold Pantry Outpost Lookout Cellar Depot Parapet Trestle Loft Kennel Bridge Garage Attic Pier
 Quarry Silo Corner Barracks Gallery Hangar Foundry Veranda Arcade Station Workshop Landing Turret Warehouse""".split()
 
-chapters = {}
-for path in sorted(glob.glob(os.path.join(src, "audited*.txt"))):
-    for line in open(path):
-        index, shots, par, luck, forgiving, solution, grid = line.rstrip("\n").split("|")
-        chapters.setdefault(int(index), {})[grid] = (shots, int(par), int(luck), int(forgiving), solution, grid)
 
-# Fill evenly from every chapter, most forgiving first, then order each chapter from easy to hard.
-pools = {k: sorted(v.values(), key=lambda l: -l[3]) for k, v in sorted(chapters.items())}
-take = {k: 0 for k in pools}
-while sum(take.values()) < want:
-    open_ = [k for k in pools if take[k] < len(pools[k])]
-    if not open_:
-        sys.exit(f"only {sum(take.values())} levels available")
-    for k in sorted(open_, key=lambda k: (take[k], k)):
-        if sum(take.values()) < want:
-            take[k] += 1
-levels = [l for k in pools for l in sorted(pools[k][:take[k]], key=lambda l: (l[1], -l[2], -l[3]))]
+def lines(pattern):
+    return [l.rstrip("\n").split("|") for p in sorted(glob.glob(os.path.join(src, pattern))) for l in open(p)]
 
-rng = random.Random(4)
-names = [f"{a} {b}" for a in FIRST for b in LAST]
-rng.shuffle(names)
-used_first, chosen = [], []
-for n in names:  # no word twice within a stretch of levels
-    a, b = n.split()
-    if len(chosen) < want and not any(a in c or b in c for c in chosen[-12:]):
-        chosen.append(n)
 
-helps = {"A": "R.string.brute_help", "F": "R.string.floater_help"}
-out = ["package io.rocketruckus.game\n", "/** Generated levels that passed curation. Made by tools/curate.sh, so do not edit by hand. */",
-       "object LevelPack {", "    val all = listOf("]
-handmade = 20
-for name, (shots, par, luck, forgiving, solution, grid) in zip(chosen, levels):
-    tip = next((h for c, h in helps.items() if c in grid), None)
-    if tip:
-        helps = {c: h for c, h in helps.items() if h != tip}
-    out.append(f'        Level("{name}", "{shots}", {par}, """')
-    out.append("\n".join(" " * 12 + row for row in grid.split("/")) + '"""' + (f", {tip}" if tip else "") + "),")
-out += ["    )", "}", ""]
-open(os.path.join(root, "main/java/io/rocketruckus/game/LevelPack.kt"), "w").write("\n".join(out))
+def stored():
+    """(name, shots, par, map) of every level, by id."""
+    text = open(os.path.join(code, "Levels.kt")).read() + open(PACK).read()
+    return [(n, s, int(p), "/".join(r.strip() for r in m.strip().split("\n"))) for n, s, p, m in LEVEL.findall(text)]
 
-solutions = {}
-for path in glob.glob(os.path.join(src, "solved*.txt")):
-    for line in open(path):
-        i, s = line.rstrip("\n").split("|")
-        solutions[int(i)] = s
-for i, l in enumerate(levels):
-    solutions[handmade + i] = l[4]
-os.makedirs(os.path.join(root, "test/resources"), exist_ok=True)
-open(os.path.join(root, "test/resources/solutions.txt"), "w").write("".join(f"{i}|{solutions[i]}\n" for i in sorted(solutions)))
-print(f"{len(levels)} generated levels, {len(solutions)} solutions; per chapter {list(take.values())}")
+
+def wins():
+    return {int(l.split("|")[0]): l.rstrip("\n").split("|")[1] for l in open(WINS)}
+
+
+def save_wins(w):
+    open(WINS, "w").write("".join(f"{i}|{w[i]}\n" for i in sorted(w)))
+
+
+def add():
+    have = stored()
+    names, maps, w = {l[0] for l in have}, {l[3] for l in have}, wins()
+    free = [f"{a} {b}" for a in FIRST for b in LAST if f"{a} {b}" not in names]
+    random.Random(len(have)).shuffle(free)
+    text, added = [], 0
+    for tier, shots, par, solution, grid in sorted(lines("part*.txt"), key=lambda f: int(f[0])):
+        if grid in maps:
+            continue
+        maps.add(grid)
+        body = "\n".join(" " * 12 + row for row in grid.split("/"))
+        text.append(f'        Level("{free.pop()}", "{shots}", {par}, """\n{body}"""),\n')
+        w[len(have) + added] = solution
+        added += 1
+    old = open(PACK).read()
+    end = old.rindex("    )\n}")
+    open(PACK, "w").write(old[:end] + "".join(text) + old[end:])
+    save_wins(w)
+    print(f"added {added}, now {len(have) + added}")
+
+
+def record():
+    w = wins()
+    for i, s in lines("solved*.txt"):
+        if s == "NONE":
+            sys.exit(f"level id {i} can no longer be won in par: change it or raise its par")
+        w[int(i)] = s
+    save_wins(w)
+
+
+# The first campaign position at which each thing may appear, so that players meet them one at a time.
+GATES = [
+    (6, lambda l: "Q" in l[3]), (10, lambda l: "G" in l[1]), (18, lambda l: "F" in l[3]),
+    (26, lambda l: "C" in l[1]), (34, lambda l: "A" in l[3]), (42, lambda l: "V" in l[1]),
+]
+
+
+def order():
+    levels = stored()
+    rating = {int(i): int(r) for i, r in lines("rated*.txt")}
+    assert len(rating) == len(levels), "rate every level first"
+    left = sorted(rating, key=lambda i: (-rating[i], levels[i][3].translate({ord(c): None for c in "./.=I"}).__len__(), i))
+    ids = []
+    while left:
+        ok = [i for i in left if all(len(ids) >= at or not test(levels[i]) for at, test in GATES)]
+        ids.append((ok or left)[0])
+        left.remove(ids[-1])
+    rows = "\n".join("        " + ", ".join(map(str, ids[i:i + 20])) + "," for i in range(0, len(ids), 20))
+    open(ORDER, "w").write(f"""package io.rocketruckus.game
+
+/** Level ids from easiest to hardest, as rated by a clumsy bot. Made by tools/curate.sh, so do not edit by hand. */
+object LevelOrder {{
+    val ids = listOf(
+{rows}
+    )
+}}
+""")
+    open(RATINGS, "w").write("".join(f"{i}|{rating[i]}\n" for i in sorted(rating)))
+    print("clumsy win rate by twenty:", [sum(rating[i] for i in ids[a:a + 20]) // len(ids[a:a + 20]) for a in range(0, len(ids), 20)])
+    print("first twenty:", [(levels[i][0], rating[i]) for i in ids[:20]])
+
+
+{"add": add, "record": record, "order": order}[command]()

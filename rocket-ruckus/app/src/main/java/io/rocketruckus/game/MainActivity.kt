@@ -103,9 +103,9 @@ class MainActivity : Activity() {
 
     // ---- Progress ----
 
-    private fun stars(i: Int) = prefs.getInt("stars$i", 0)
+    private fun stars(i: Int) = prefs.getInt("stars${Levels.all[i].id}", 0)
     private fun firstUnsolved() = Levels.all.indices.firstOrNull { stars(it) == 0 } ?: Levels.all.lastIndex
-    private fun unlocked(i: Int) = i == 0 || stars(i - 1) > 0
+    private fun unlocked(i: Int) = i == 0 || stars(i - 1) > 0 || stars(i) > 0
     private var coins
         get() = prefs.getInt("coins", 0)
         set(value) = prefs.edit().putInt("coins", value).apply()
@@ -131,7 +131,7 @@ class MainActivity : Activity() {
         val earned = if (!won) 0 else (3 - (used - target.par).coerceAtLeast(0)).coerceAtLeast(1)
         val fresh = (earned - stars(level)).coerceAtLeast(0)
         if (fresh > 0) {
-            prefs.edit().putInt("stars$level", earned).apply()
+            prefs.edit().putInt("stars${target.id}", earned).apply()
             coins += fresh * COINS_PER_STAR
         }
         if (page != Page.NONE) return // the player opened the menu before the dust settled

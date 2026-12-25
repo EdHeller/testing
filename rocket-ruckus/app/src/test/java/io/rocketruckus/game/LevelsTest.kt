@@ -17,11 +17,9 @@ abstract class LevelChecks(private val part: Int) {
 
     /** Each level has a winning set of shots on record, within its three-star target. */
     @Test fun everyLevelCanBeWonAtPar() {
-        val solutions = javaClass.getResource("/solutions.txt")!!.readText().trim().lines()
-            .associate { l -> l.substringBefore('|').toInt() to l.substringAfter('|').split(";").map(Shot::parse) }
         val problems = ArrayList<String>()
         for ((i, level) in mine) {
-            val shots = solutions[i]
+            val shots = Solutions.all[level.id]
             if (shots == null) problems += "level ${i + 1} has no solution"
             else if (shots.size > level.par) problems += "level ${i + 1} par ${level.par}, solution ${shots.size}"
             else if (Scout.play(level, shots).enemiesLeft > 0) problems += "level ${i + 1} solution fails"
@@ -29,7 +27,7 @@ abstract class LevelChecks(private val part: Int) {
         assertTrue(problems.joinToString("; "), problems.isEmpty())
     }
 
-    /** Random shooting must not be a strategy, least of all later on. */
+    /** Random shooting may work on the gentle first levels, but not later on. */
     @Test fun luckIsNotEnough() {
         val problems = ArrayList<String>()
         for ((i, level) in mine) {
@@ -37,7 +35,7 @@ abstract class LevelChecks(private val part: Int) {
             val order = level.shots.map { c -> Weapon.entries.first { it.name[0] == c } }
             val luck = (1..50).count { Scout.play(level, order.map { Scout.randomShot(r, listOf(it), level) }).enemiesLeft == 0 } * 2
             println("LUCK ${i + 1} $luck")
-            if (luck > if (i < 3) 40 else if (i < 40) 30 else 20) problems += "level ${i + 1}: $luck%"
+            if (luck > if (i < 40) 80 else if (i < 100) 45 else 25) problems += "level ${i + 1}: $luck%"
         }
         assertTrue("too easy: $problems", problems.isEmpty())
     }
@@ -51,6 +49,45 @@ class LevelsETest : LevelChecks(4)
 class LevelsFTest : LevelChecks(5)
 class LevelsGTest : LevelChecks(6)
 class LevelsHTest : LevelChecks(7)
+
+/** The campaign must start gently and get harder from there. */
+class OrderTest {
+    private val ratings = javaClass.getResource("/ratings.txt")!!.readText().trim().lines()
+        .associate { it.substringBefore('|').toInt() to it.substringAfter('|').toInt() }
+
+    @Test fun everyLevelAppearsOnce() = assertEquals(Levels.stored.indices.toList(), LevelOrder.ids.sorted())
+
+    /** Saved stars are tied to ids, so the first hundred levels must keep theirs. */
+    @Test fun oldLevelsKeepTheirIds() {
+        assertEquals("First Blast", Levels.stored[0].name)
+        assertEquals("Grand Finale", Levels.stored[19].name)
+        assertEquals(-1968485209, Levels.stored.take(100).joinToString { it.name }.hashCode())
+    }
+
+    @Test fun getsHarder() {
+        val blocks = Levels.all.chunked(25).filter { it.size == 25 }.map { b -> b.map { ratings.getValue(it.id) }.average() }
+        println("CLUMSY win rate by 25 levels: ${blocks.map { it.toInt() }}")
+        for ((a, b) in blocks.zipWithNext()) assertTrue("$blocks", b <= a + 1)
+        assertTrue("$blocks", blocks.first() >= 80 && blocks.last() <= 30)
+    }
+
+    /** Plays the opening again with other random numbers than the rating used. */
+    @Test fun openingIsEasyForAClumsyPlayer() {
+        val rates = Levels.all.take(20).map { l -> val r = Random(l.id * 31L + 5); (1..20).count { Scout.attempt(l, r, 3) != null } * 5 }
+        println("OPENING $rates")
+        assertTrue("$rates", rates.all { it >= 60 } && rates.average() >= 80)
+    }
+
+    @Test fun newThingsArriveOneByOne() {
+        val all = Levels.all
+        fun first(test: (Level) -> Boolean) = all.indexOfFirst(test)
+        val arrivals = listOf(first { 'Q' in it.map }, first { 'G' in it.shots }, first { 'F' in it.map }, first { 'C' in it.shots }, first { 'A' in it.map }, first { 'V' in it.shots })
+        println("ARRIVALS ${arrivals.map { it + 1 }}")
+        assertEquals(arrivals.sorted(), arrivals)
+        assertEquals("every tip is shown once", 9, all.count { it.help != 0 })
+        assertEquals(R.string.aim_help, all[0].help)
+    }
+}
 
 class SimTest {
     private fun shoot(map: String, mods: Mods = Mods(), angle: Float = 0f, power: Float = 1f, shots: String = "R"): Sim {

@@ -13,7 +13,7 @@ enum class Weapon { ROCKET, GRENADE, CLUSTER, VORTEX }
  *
  * Shots: one letter per shot, R rocket, G grenade, C cluster, V vortex.
  */
-class Level(val name: String, val shots: String, val par: Int, val map: String, val help: Int = 0)
+class Level(val name: String, val shots: String, val par: Int, val map: String, val help: Int = 0, val id: Int = -1)
 
 object Levels {
     /** Made by hand. The rest come from [LevelPack]. */
@@ -21,7 +21,7 @@ object Levels {
         Level("First Blast", "RR", 1, """
             ........E...
             ........W...
-            P.......W..E""", R.string.aim_help),
+            P.......W..E"""),
         Level("The Porch", "RR", 1, """
             .........E..
             ........===.
@@ -36,12 +36,12 @@ object Levels {
             ......E...E.
             ......=====.
             ......I...I.
-            P...E.I.TEI.""", R.string.tnt_help),
+            P...E.I.TEI."""),
         Level("Over the Wall", "RR", 2, """
             .....#......
             .....#......
             .....#..E...
-            P..E.#.EWE..""", R.string.steel_help),
+            P..E.#.EWE.."""),
         Level("Wrecking Ball", "RR", 2, """
             ......#####.
             ............
@@ -51,13 +51,13 @@ object Levels {
             ......E.E.E.
             ......-----.
             ......#...#.
-            P...E.#...#.""", R.string.rope_help),
+            P...E.#...#."""),
         Level("Bounce House", "GG", 2, """
             .......E....
             ....#######.
             ..........#.
             ..........#.
-            P......EE.#.""", R.string.grenade_help),
+            P......EE.#."""),
         Level("High Rise", "RG", 1, """
             ......E.E...
             ......===...
@@ -80,7 +80,7 @@ object Levels {
             ##..===..I.I
             ##..IEI..IEI"""),
         Level("Picnic", "CR", 1, """
-            P...E.E#E.EE""", R.string.cluster_help),
+            P...E.E#E.EE"""),
         Level("Stone Age", "RRG", 2, """
             .......E....
             ......SSS...
@@ -99,7 +99,7 @@ object Levels {
             ......IEEI..
             ......====..
             ......#..#..
-            P..E..#EE#..""", R.string.vortex_help),
+            P..E..#EE#.."""),
         Level("Two Up, Two Down", "RRV", 3, """
             .....E...E..
             ....===.===.
@@ -150,5 +150,31 @@ object Levels {
             P..E..#EEE#E"""),
     )
 
-    val all = handmade + LevelPack.all
+    /**
+     * Every level in the order it was added. A level's position here is its id, which saved stars refer to,
+     * so only ever add to the end.
+     */
+    val stored = (handmade + LevelPack.levels).mapIndexed { id, l -> Level(l.name, l.shots, l.par, l.map, 0, id) }
+
+    private val tips = listOf(
+        R.string.aim_help to { _: Level -> true },
+        R.string.steel_help to { l -> "#" in l.map },
+        R.string.tnt_help to { l -> "T" in l.map },
+        R.string.rope_help to { l -> "Q" in l.map },
+        R.string.grenade_help to { l -> "G" in l.shots },
+        R.string.cluster_help to { l -> "C" in l.shots },
+        R.string.vortex_help to { l -> "V" in l.shots },
+        R.string.brute_help to { l -> "A" in l.map },
+        R.string.floater_help to { l -> "F" in l.map },
+    )
+
+    /** The campaign, easiest first. Each tip goes to the first level that needs it. */
+    val all: List<Level> = run {
+        val open = tips.toMutableList()
+        LevelOrder.ids.map { id ->
+            val l = stored[id]
+            val tip = open.firstOrNull { it.second(l) }?.also { open.remove(it) }
+            if (tip == null) l else Level(l.name, l.shots, l.par, l.map, tip.first, id)
+        }
+    }
 }

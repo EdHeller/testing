@@ -1,8 +1,8 @@
 package io.rocketruckus.game
 
-/** Generated levels that passed curation. Made by tools/curate.sh, so do not edit by hand. */
+/** Generated levels that passed curation. tools/curate.sh adds more at the end; never reorder them (see [Levels.stored]). */
 object LevelPack {
-    val all = listOf(
+    val levels = listOf(
         Level("Spare Hangar", "RR", 2, """
             ....E...E...
             ....=====...
@@ -61,7 +61,7 @@ object LevelPack {
             ...===......
             ...IAI....E.
             ...===.#.===
-            P..I.I.#.IEI""", R.string.brute_help),
+            P..I.I.#.IEI"""),
         Level("Stubborn Landing", "RRG", 2, """
             ..........E.
             ..........S.
@@ -84,7 +84,7 @@ object LevelPack {
             ##.====.....
             ##.#EE#.....
             ##.====.....
-            ##.I..I.#EE#""", R.string.floater_help),
+            ##.I..I.#EE#"""),
         Level("Wobbly Veranda", "GGC", 2, """
             .....E...E..
             .....=====..

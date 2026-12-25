@@ -6,101 +6,116 @@ import org.junit.Assume.assumeTrue
 import org.junit.Test
 
 /**
- * Not a check: a tool that fills [LevelPack]. See tools/curate.sh.
- * It generates candidates and keeps those that stand still, cannot be won by luck,
- * can be won by the bot, and forgive slightly imperfect aim.
+ * Not a check: tools that find and rate levels for [LevelPack]. See tools/curate.sh.
+ * Each part does a quarter of the work, so the parts can run in parallel.
  */
 abstract class Curator(private val part: Int) {
-    private class Found(val level: Level, val solution: List<Shot>, val luck: Int, val forgiving: Int)
+    private class Found(val level: Level, val solution: List<Shot>)
 
+    /** What to look for: generator [tier], possible shots, how often luck may win, and how many shots to spare. */
+    private class Goal(val tier: Int, val menu: String, val shots: IntRange, val luck: IntRange, val spare: Int, val wanted: Int)
+
+    private val goals = listOf(
+        Goal(0, "R", 2..3, 25..75, 1, 5),
+        Goal(1, "RRRG", 2..4, 15..60, 1, 6),
+        Goal(2, "RRRG", 3..4, 8..40, 1, 5),
+        Goal(3, "RRRGGC", 3..4, 4..30, 1, 5),
+        Goal(4, "RRRGC", 3..4, 2..22, 1, 4),
+        Goal(5, "RRRRGGCCV", 2..4, 0..16, 0, 4),
+        Goal(6, "RRRRGGCCV", 2..4, 0..13, 0, 4),
+        Goal(7, "RRRRGGCCV", 2..4, 0..12, 0, 4),
+        Goal(8, "RRRRGGCCV", 3..4, 0..10, 0, 4),
+        Goal(9, "RRRRGGCCV", 3..5, 0..10, 0, 4),
+    )
+
+    private fun luck(level: Level, r: Random, tries: Int): Int {
+        val order = level.shots.map { c -> Weapon.entries.first { it.name[0] == c } }
+        return (1..tries).count { Scout.play(level, order.map { Scout.randomShot(r, listOf(it), level) }).enemiesLeft == 0 } * 100 / tries
+    }
+
+    /** Whether slightly wrong aim still wins often enough. */
     private fun forgiving(level: Level, solution: List<Shot>, r: Random) = (1..16).count {
         val near = solution.map { s ->
             Shot(s.weapon, s.angle + (r.nextFloat() - 0.5f) * 0.05f, (s.power * (1 + (r.nextFloat() - 0.5f) * 0.06f)).coerceAtMost(1f))
         }
         Scout.play(level, near).enemiesLeft == 0
-    } * 100 / 16
+    } >= 5
 
-    private fun solve(level: Level, r: Random, tries: Int): List<Shot>? =
-        (1..tries).mapNotNull { Scout.attempt(level, r) }.minByOrNull { it.size }
-
-    private fun judge(level: Level, r: Random, lucky: IntRange): Found? {
+    private fun judge(level: Level, goal: Goal, r: Random): Found? {
         if (!Scout.stable(level)) return null
-        val order = level.shots.map { c -> Weapon.entries.first { it.name[0] == c } }
-        val luck = (1..40).count { Scout.play(level, order.map { Scout.randomShot(r, listOf(it), level) }).enemiesLeft == 0 } * 100 / 40
-        if (luck !in lucky) return null
-        val solution = solve(level, r, 3) ?: return null
-        if (solution.size < 2 && lucky.last < 25) return null
-        val forgiving = forgiving(level, solution, r)
-        return if (forgiving < 30) null else Found(level, solution, luck, forgiving)
+        if (luck(level, r, 30) !in goal.luck) return null
+        val solution = (1..3).mapNotNull { Scout.attempt(level, r) }.minByOrNull { it.size } ?: return null
+        if (solution.size > level.shots.length - goal.spare) return null
+        if (goal.tier >= 5 && solution.size < 2) return null
+        if (!forgiving(level, solution, r)) return null
+        // A second, stricter look at the few that get this far.
+        if (luck(level, r, 100) !in goal.luck || !Scout.stable(level, 1200)) return null
+        return if (Scout.play(level, solution).enemiesLeft == 0) Found(level, solution) else null
     }
-
-    private fun write(out: File, index: Int, f: Found) = out.appendText(
-        listOf(index, f.level.shots, f.solution.size, f.luck, f.forgiving, f.solution.joinToString(";"), f.level.map.replace("\n", "/")).joinToString("|") + "\n")
 
     @Test fun curate() {
         val dir = System.getenv("CURATE")
         assumeTrue(dir != null)
         val out = File(dir, "part$part.txt").apply { writeText("") }
-        val seconds = System.getenv("CURATE_SECONDS")?.toLong() ?: 60
-        var seen = 0
-        for (chapter in listOf(part, part + 4)) {
-            val stop = System.nanoTime() + seconds * 500_000_000L
-            val tier = 2 + chapter
-            val lucky = if (chapter == 0) 3..22 else 0..(18 - chapter * 2)
-            var seed = (1000L + chapter) * 100_000
-            var found = 0
-            while (found < 14 && System.nanoTime() < stop) {
-                seed++
-                seen++
+        val stop = System.nanoTime() + (System.getenv("CURATE_SECONDS")?.toLong() ?: 60) * 1_000_000_000L
+        val base = (System.getenv("CURATE_SEED")?.toLong() ?: 5000L) * 100_000
+        val found = IntArray(goals.size)
+        var n = 0L
+        // Round robin, so that running out of time still leaves an even mix.
+        while (System.nanoTime() < stop && goals.indices.any { found[it] < goals[it].wanted }) {
+            n++
+            for ((g, goal) in goals.withIndex()) {
+                if (found[g] >= goal.wanted) continue
+                val seed = base + (n * 4 + part) * 10 + g
                 val r = Random(seed)
-                val menu = when (chapter) { 0 -> "RRRRG"; 1 -> "RRRGGC"; 2 -> "RRRGC"; else -> "RRRRGGCCV" }
-                val shots = String(CharArray(2 + r.nextInt(if (chapter < 3) 2 else 3)) { menu[r.nextInt(menu.length)] })
-                val level = Generator.level(seed, tier, "", shots.toList().sortedBy { "RGCV".indexOf(it) }.joinToString(""))
-                val f = judge(level, r, lucky) ?: continue
-                write(out, 20 + chapter * 10, f)
-                found++
+                val count = goal.shots.first + r.nextInt(goal.shots.last - goal.shots.first + 1)
+                val shots = List(count) { goal.menu[r.nextInt(goal.menu.length)] }.sortedBy { "RGCV".indexOf(it) }.joinToString("")
+                val f = judge(Generator.level(seed, goal.tier, "", shots), goal, r) ?: continue
+                out.appendText("${goal.tier}|$shots|${f.solution.size}|${f.solution.joinToString(";")}|${f.level.map.replace("\n", "/")}\n")
+                found[g]++
             }
-            println("CURATED chapter $chapter: $found from $seen")
         }
+        println("CURATED part $part: ${found.toList()} after $n rounds")
     }
 
-    /** A second, stricter look at the candidates in CURATE. Repairs solutions, and drops what does not hold up. */
-    @Test fun audit() {
-        val dir = System.getenv("AUDIT")
+    /**
+     * Rates every level by how often a clumsy player wins it: one that imagines only three random shots
+     * each turn and takes the best. Output: id|win percentage.
+     */
+    @Test fun rate() {
+        val dir = System.getenv("RATE")
         assumeTrue(dir != null)
-        val out = File(dir, "audited$part.txt").apply { writeText("") }
-        val all = File(dir).listFiles()!!.filter { it.name.startsWith("part") }.sortedBy { it.name }.flatMap { it.readLines() }
-        for ((n, line) in all.withIndex()) {
-            if (n % 4 != part) continue
-            val f = line.split("|")
-            val level = Level("", f[1], 1, f[6].replace('/', '\n'))
-            val r = Random(n.toLong())
-            val order = level.shots.map { c -> Weapon.entries.first { it.name[0] == c } }
-            val luck = (1..100).count { Scout.play(level, order.map { Scout.randomShot(r, listOf(it), level) }).enemiesLeft == 0 }
-            if (luck > (if (f[0].toInt() < 40) 22 else 13) || !Scout.stable(level, 1200)) continue
-            val recorded = f[5].split(";").map(Shot::parse)
-            fun near() = recorded.map { Shot(it.weapon, Scout.rounded(it.angle + (r.nextFloat() - 0.5f) * 0.05f), Scout.rounded(it.power * (1 + (r.nextFloat() - 0.5f) * 0.06f)).coerceAtMost(1f)) }
-            val solution = (sequenceOf(recorded) + generateSequence { near() }.take(80)).firstOrNull { Scout.play(level, it).enemiesLeft == 0 } ?: continue
-            write(out, f[0].toInt(), Found(level, solution, luck, f[4].toInt()))
+        val out = File(dir, "rated$part.txt").apply { writeText("") }
+        for (level in Levels.stored) {
+            if (level.id % 4 != part) continue
+            val r = Random(level.id + 1L)
+            val wins = (1..60).count { Scout.attempt(level, r, 3) != null }
+            out.appendText("${level.id}|${wins * 100 / 60}\n")
         }
     }
 
-    /** Finds winning shots for the levels already in the game that have none on record. */
+    /** Finds new winning shots for levels whose recorded ones no longer work. Output: id|shots. */
     @Test fun record() {
         val dir = System.getenv("RECORD")
         assumeTrue(dir != null)
         val out = File(dir, "solved$part.txt").apply { writeText("") }
-        Levels.all.take(20).forEachIndexed { i, level ->
-            if (i % 4 != part) return@forEachIndexed
+        val old = Solutions.all
+        for (level in Levels.stored) {
+            if (level.id % 4 != part) continue
+            val known = old[level.id]
+            if (known != null && known.size <= level.par && Scout.play(level, known).enemiesLeft == 0) continue
             val r = Random(7)
-            var best: List<Shot>? = null
-            for (t in 1..40) {
-                val s = Scout.attempt(level, r)
-                if (s != null && s.size < (best?.size ?: 99)) best = s
-                if (best != null && best.size <= level.par) break
-            }
-            out.appendText("$i|${best?.joinToString(";")}\n")
+            val best = generateSequence { Scout.attempt(level, r) ?: emptyList() }.take(60).firstOrNull { it.size in 1..level.par }
+            out.appendText("${level.id}|${best?.joinToString(";") ?: "NONE"}\n")
         }
+    }
+}
+
+object Solutions {
+    /** Recorded wins by level id. */
+    val all: Map<Int, List<Shot>> by lazy {
+        javaClass.getResource("/solutions.txt")!!.readText().trim().lines()
+            .associate { l -> l.substringBefore('|').toInt() to l.substringAfter('|').split(";").map(Shot::parse) }
     }
 }
 
