@@ -523,7 +523,12 @@ def phase_forest_puzzles3(run):
     r = run.real
     import bot as B
     story_control(run, "cart", limit=4000, skip=0, every=240)
-    walk_real(run, (650.0, 800.0), radius=10.0, timeout=2000)
+    for _ in range(6):                                     # room 2's east exit (x 624..640, y 780..840): the goal has to lie inside the room
+        if _room_id(r) != 65:
+            break
+        _goto(run, 600.0, 805.0, radius=6.0)
+        _hold(r, {pygame.K_RIGHT}, 200, lambda: _room_id(r) != 65)
+    run.say("room3: arrived in room", _room_id(r), r.pos())
     story_control(run, "into room 3", limit=4000, skip=200, every=240)
     for att in range(5):                                   # the look story (flag 0x126)
         if r.flag(0x126):
@@ -531,10 +536,20 @@ def phase_forest_puzzles3(run):
         advance(run, (190.0, 460.0), radius=10.0, timeout=2000, label="room3 look", until=lambda: r.flag(0x126))
         story_control(run, "room3 settle", limit=8000, skip=0, every=240)
     run.say("room3: flag 126", "set" if r.flag(0x126) else "CLEAR", "pos", r.pos())
-    for att in range(6):                                   # the gate story (flag 0x125): from the look spot (190, 500) the path runs up the mound and east along the open rows (not via the rail cart lane)
+    for att in range(11):                                   # the gate story (flag 0x125): from the look spot (190, 500) the path runs up the mound and east along the open rows (not via the rail cart lane)
         if r.flag(0x125):
             break
-        advance(run, (594.0, 102.0), radius=4.0, timeout=2400, label="room3 gate", until=lambda: r.flag(0x125))
+        if att < 9:                                        # below the rail (y 104, the carts push him back): along y 142 into the zone (x 592..608, y < 256); no A here, it keeps him on the rail
+            _hold(r, {pygame.K_DOWN}, 400, lambda: r.pos()[1] >= 138 or r.pos()[0] > 588)
+            for p in ((240.0, 250.0), (240.0, 142.0), (420.0, 140.0), (588.0, 140.0)):
+                if r.pos()[0] < p[0] + 8 and not r.flag(0x125) and (p[1] < 200 or r.pos()[1] > 260):
+                    _goto(run, *p, radius=5.0)
+            _hold(r, {pygame.K_RIGHT}, 60, lambda: r.flag(0x125))
+            if not r.flag(0x125):
+                run.say("room3: gate not reached", r.pos(), "state", _actor_pos(r, 0)[2])
+                continue
+        else:
+            advance(run, (594.0, 102.0), radius=4.0, timeout=2400, label="room3 gate", until=lambda: r.flag(0x125))
         for _ in range(60):                                # the path ends at x ~589, just short of the zone (x >= 592): step in before a rail cart pushes him back west along the lane
             if r.flag(0x125):
                 break
@@ -1154,16 +1169,21 @@ def _bomb_throw(run, bomb_slot, catch_from, dash_dir, stand, face, via=()):
     r = run.real
     view = run.view("forest_room4")
     p0 = bytes(RealScene(r).plane)
-    for wp in tuple(via) + (catch_from,):
-        for _ in range(25):
-            if walk_real(run, wp, radius=4.0, timeout=100, seg=100):
-                break
-    drive(r, view, B.dash_dir(dash_dir, charge=24, fly=60), 150)
-    for _ in range(60):
-        r.frame(())
-    u = r.emu.memory.unsigned
-    carried = u.read_byte(0x2143b20 + bomb_slot * 0x11c + 0xb6) == 138
-    run.say("bomb", bomb_slot, "carried", carried)
+    for t in range(6):                                                  # a missed bomb goes off and comes back at its place: again, a little higher or lower
+        for wp in tuple(via) + ((catch_from[0], catch_from[1] + (0, 0, -4, 4, -8, 8)[t]),):
+            for _ in range(25):
+                if walk_real(run, wp, radius=4.0 if t == 0 else 2.0, timeout=100, seg=100):
+                    break
+        drive(r, view, B.dash_dir(dash_dir, charge=24, fly=60), 150)
+        for _ in range(60):
+            r.frame(())
+        u = r.emu.memory.unsigned
+        carried = u.read_byte(0x2143b20 + bomb_slot * 0x11c + 0xb6) == 138
+        run.say("bomb", bomb_slot, "carried", carried, "try", t + 1, _actor_pos(r, bomb_slot), "Rocket", _actor_pos(r, 0))
+        if carried:
+            break
+        for _ in range(400):
+            r.frame(())
     if not carried:
         return False
     # path used in room 71: east along the north chamber, then south to the wall row, then east/west to the throwing spot
@@ -1220,9 +1240,9 @@ def phase_well_boss(run):
         run.say("well_boss: did not drop into the well")
         return False
     run.checkpoint("well_cave")
-    if not _bomb_throw(run, 31, (490.0, 184.0), 2, (762.0, 361.0), pygame.K_RIGHT):
+    if not any(_bomb_throw(run, 31, (490.0, 184.0), 2, (762.0, 361.0), pygame.K_RIGHT) for _ in range(3)):
         return False
-    if not _bomb_throw(run, 34, (618.0, 184.0), 2, (1151.0, 361.0), pygame.K_RIGHT, via=((800.0, 250.0), (700.0, 100.0))):
+    if not any(_bomb_throw(run, 34, (618.0, 184.0), 2, (1151.0, 361.0), pygame.K_RIGHT, via=((800.0, 250.0), (700.0, 100.0))) for _ in range(4)):
         return False
     run.checkpoint("well_walls")
     for _ in range(25):
@@ -1338,6 +1358,39 @@ def phase_boss_arena(run):
     return False
 
 
+def phase_rescue(run):
+    """From the beaten Bough Beater (flag 257) out of the arena's top into room 75: the prisoner's box (64,152), dash at it from (150,152); then the scenes up to the escape from the tank (room 85)."""
+    r = run.real
+    if not story_control(run, "after the boss", limit=9000, skip=0, every=120):
+        return False
+    for _ in range(4):
+        if _room_id(r) == 74:
+            _goto(run, 128.0, 60.0)
+            _hold(r, {pygame.K_UP}, 300, lambda: _room_id(r) != 74)
+    for _ in range(120):
+        r.frame(())
+    run.say("rescue: room", _room_id(r), r.pos())
+    run.checkpoint("rescue75")
+    if _room_id(r) != 75:
+        return False
+    for _ in range(4):
+        _goto(run, 150.0, 152.0, patience=2)
+        _dash(r, pygame.K_LEFT)
+        for i in range(9000):
+            r.frame({pygame.K_z} if r.f % 24 < 3 and _actor_pos(r, 0)[2] not in (0, 2) else set())
+            if _room_id(r) == 85 and _actor_pos(r, 0)[2] in (0, 2) and _actor_pos(r, 0)[3] > 0:
+                return True
+            if i > 200 and _room_id(r) == 75 and _actor_pos(r, 0)[2] in (0, 2):
+                break
+    run.say("rescue: no chase", _room_id(r), _actor_pos(r, 0))
+    return False
+
+
+def phase_to_tomb(run):
+    """Town -> east bridge -> island map -> Tootinschleiman's Tomb."""
+    return phase_day4_trip_to_map(run) and phase_trip4(run)
+
+
 def phase_chase(run, limit=6000, radius=55.0):
     """The escape from the tank (stages 85 / 86, after the rescue; flag 301). Rocket auto-carries the rescued friend (actor slot 8, state 138), walks 1.5 px/frame and has 2 hearts (slot 0 s16 +0xb8).
     Hazards are the class-24 mines (hit points 1; states 4 / 6 sit still, 5 roll west along y ~108 at ~2 px/frame) and the class-32 chaser (slot 16, hit points 32, drifts west at 0.5 px/frame), all with a
@@ -1391,7 +1444,7 @@ def phase_chase(run, limit=6000, radius=55.0):
     return False
 
 
-def phase_chase_after(run, limit=4000):
+def phase_chase_after(run, limit=20000):
     """A presses through the Platypunk scene and what follows until Rocket has control (logs map changes)."""
     r = run.real
     last = None
@@ -1402,7 +1455,7 @@ def phase_chase_after(run, limit=4000):
         if s != last:
             run.say("after chase: map", s, "pos", r.pos())
             last = s
-        if t > 20 and t % 10 == 0 and has_control(r):
+        if t > 20 and t % 10 == 0 and s == (32, 56) and has_control(r):       # the house, the next morning
             run.say("after chase: control", s, r.pos())
             run.checkpoint("chase_after")
             return True
@@ -3043,21 +3096,40 @@ def phase_slival_ring(run):
     return _room_id(r) in (31, 32)
 
 
-PHASES = [("boot", phase_boot), ("leaf", phase_leaf), ("garden_free", phase_garden_free), ("garden_town", phase_garden_town), ("town_to_forest", phase_town_to_forest), ("forest_play", phase_forest_play), ("forest_puzzles1", phase_forest_puzzles1), ("forest_puzzles2", phase_forest_puzzles2), ("forest_puzzles3", phase_forest_puzzles3), ("day2", phase_day2), ("day2_trip", phase_day2_trip), ("trip2", phase_trip2), ("room4", phase_room4), ("back", phase_back), ("day3", phase_day3), ("trip3", phase_trip3), ("forest_chain", phase_forest_chain), ("forest_nav", phase_forest_nav), ("explore", phase_explore), ("story_chain", phase_story_chain), ("trip3_end", phase_trip3_end), ("trip4", phase_trip4), ("well_boss", phase_well_boss), ("boss_arena", phase_boss_arena), ("boss", phase_boss), ("chase", phase_chase), ("chase_after", phase_chase_after), ("day4", phase_day4), ("day4_trip", phase_day4_trip), ("tomb", phase_tomb), ("tomb_cid", phase_tomb_cid), ("tank_start", phase_tank_start), ("tank_battle", phase_tank_battle), ("tank_won", phase_tank_won), ("day5", phase_day4), ("websy", phase_websy), ("websy_battle", phase_tank_battle), ("websy_storm", phase_storm), ("workshop", phase_workshop), ("tomb2", phase_tomb2), ("feathers", phase_feathers), ("tomb2_home", phase_tomb2_home), ("day6", phase_day4), ("tomb3", phase_tomb3), ("pickles", phase_pickles), ("tomb3_home", phase_tomb3_home), ("day7", phase_day4), ("pass_days", phase_pass_days), ("return_home", phase_return_home), ("tomb4", phase_tomb4), ("pyjamas", phase_pyjamas), ("slimechanic", phase_slimechanic), ("tomb5", phase_tomb5), ("duckles", phase_duckles), ("hooly", phase_hooly), ("mountain", phase_mountain), ("mountain2", phase_mountain2), ("scale", phase_scale), ("slival_ring", phase_slival_ring)]
+PHASES = [("boot", phase_boot), ("leaf", phase_leaf), ("garden_free", phase_garden_free), ("garden_town", phase_garden_town), ("town_to_forest", phase_town_to_forest), ("forest_play", phase_forest_play), ("forest_puzzles1", phase_forest_puzzles1), ("forest_puzzles2", phase_forest_puzzles2), ("forest_puzzles3", phase_forest_puzzles3), ("day2", phase_day2), ("day2_trip", phase_day2_trip), ("trip2", phase_trip2), ("room4", phase_room4), ("back", phase_back), ("day3", phase_day3), ("trip3", phase_trip3), ("well_boss", phase_well_boss), ("boss_arena", phase_boss_arena), ("boss", phase_boss), ("rescue", phase_rescue), ("chase", phase_chase), ("chase_after", phase_chase_after), ("day4", phase_day4), ("to_tomb", phase_to_tomb), ("tomb", phase_tomb), ("tomb_cid", phase_tomb_cid), ("tank_start", phase_tank_start), ("tank_battle", phase_tank_battle), ("tank_won", phase_tank_won), ("day5", phase_day4), ("websy", phase_websy), ("websy_battle", phase_tank_battle), ("websy_storm", phase_storm), ("workshop", phase_workshop), ("tomb2", phase_tomb2), ("feathers", phase_feathers), ("tomb2_home", phase_tomb2_home), ("day6", phase_day4), ("tomb3", phase_tomb3), ("pickles", phase_pickles), ("tomb3_home", phase_tomb3_home), ("day7", phase_day4), ("tomb4", phase_tomb4), ("pyjamas", phase_pyjamas), ("slimechanic", phase_slimechanic), ("tomb5", phase_tomb5), ("duckles", phase_duckles), ("hooly", phase_hooly), ("mountain", phase_mountain), ("mountain2", phase_mountain2), ("scale", phase_scale), ("slival_ring", phase_slival_ring)]
+# measuring tools, no chapters: only by name (OUT NAME NAME), never part of a run over several phases
+TOOLS = [("forest_chain", phase_forest_chain), ("forest_nav", phase_forest_nav), ("explore", phase_explore), ("story_chain", phase_story_chain),
+         ("trip3_end", phase_trip3_end), ("trip4", phase_trip4), ("day4_trip", phase_day4_trip), ("pass_days", phase_pass_days), ("return_home", phase_return_home)]   # the last five: detours of single days
 
 
 def main():
     a = [x for x in sys.argv[1:] if not x.startswith("--")]
+    retry = 0                                              # --retry N: a failed phase is played again from its start, up to N times, 37 frames later each time (every repeat is logged)
+    if "--retry" in sys.argv:
+        retry = int(sys.argv[sys.argv.index("--retry") + 1])
+        a.remove(str(retry))
     state = sys.argv[sys.argv.index("--state") + 1] if "--state" in sys.argv else None
     if state:
         a.remove(state)
     run = Run(a[0], state)
-    names = [n for n, _ in PHASES]
+    todo = TOOLS if len(a) > 1 and a[1] in dict(TOOLS) else PHASES
+    names = [n for n, _ in todo]
     lo = names.index(a[1]) if len(a) > 1 else 0
     hi = names.index(a[2]) if len(a) > 2 else len(names) - 1
-    for name, fn in PHASES[lo:hi + 1]:
+    for name, fn in todo[lo:hi + 1]:
         run.checkpoint(name + "_start")
-        ok = fn(run)
+        start = os.path.join(run.out, "phase_start.dst")
+        run.real.save(start)
+        for t in range(retry + 1):
+            if t:
+                run.say("phase", name, "REPEAT", t, "from its start")
+                run.real.load(start)
+                run.layer, run.layer_sig = None, None
+                for _ in range(37 * t):
+                    run.real.frame(())
+            ok = fn(run)
+            if ok:
+                break
         run.say("phase", name, "ok" if ok else "FAILED")
         if not ok:
             run.checkpoint(name + "_stuck")

@@ -74,8 +74,11 @@ def leaf_challenge(sc):
     import math
     blocked = B.blocker(sc)
     free = [(sx, sy) for sx in range(16, 250, 8) for sy in range(16, 186, 8) if not blocked(sx, sy)]
+    tried, last = set(), None                                     # lines that cleared nothing: not again before the leaves change
     while not sc.done and not sc.cleared:
         tiles = set(sc.field.leaf_tiles)
+        if tiles != last:
+            tried, last = set(), tiles
         if not tiles:
             yield set()
             continue
@@ -87,6 +90,8 @@ def leaf_challenge(sc):
         best = None
         for sx, sy in free:
             for d in range(8):
+                if (sx, sy, d) in tried:
+                    continue
                 dx, dy = B.DIRS[d]
                 hit = set()
                 for k in range(0, 48, 3):
@@ -103,6 +108,8 @@ def leaf_challenge(sc):
                     if blocked(sx, sy):
                         continue
                     for d in range(8):
+                        if (sx, sy, d) in tried:
+                            continue
                         dx, dy = B.DIRS[d]
                         hit = set()
                         for k in range(0, 48, 2):
@@ -118,6 +125,7 @@ def leaf_challenge(sc):
             yield from dash_dir(random_dir(), charge=20, fly=45)
             continue
         _s, sx, sy, d = best
+        tried.add((sx, sy, d))
         yield from walk(sc, (sx, sy), radius=1.2, timeout=400)      # tile-exact: the line was chosen for this very pixel
         yield from dash_dir(d, charge=20, fly=45)
 
