@@ -10,6 +10,7 @@ The leaf challenge is played by the port bot's policy on a shadow scene that is 
 and the drift is logged), so the two stay in step as long as the port's physics are right - which makes a drift a finding.
 RAM used (measured, docs/forest_notes.md): Rocket's actor x / y (24.8) at 0x02143b20 / 0x02143b24, chapter flags bitmap at 0x0213b260, gold u32 0x0213b0c0.
 Needs: the py-desmume venv (also pygame, numpy, capstone, pillow), RSPC_ROM, SDL dummy drivers."""
+import collections
 import math
 import os, sys, struct, time
 os.environ.setdefault("SDL_VIDEODRIVER", "dummy"); os.environ.setdefault("SDL_AUDIODRIVER", "dummy"); os.environ.setdefault("RSPC_AUDIO", "0")
@@ -3070,8 +3071,40 @@ def _off_cart(run):
     run.say("off the cart, not to town", r.pos(), _actor_pos(r, 0)[2:])
 
 
+def _drive(run, cart, x, y, key=pygame.K_RIGHT, ramp=False):
+    """A parked cart: one plain hop next to it and he sits in it (state 141); every new press of `key` makes it faster. Rides until the town question or until it stands still, then off."""
+    r = run.real
+    for t in range(6):
+        if _actor_pos(r, 0)[2] == 141:
+            break
+        _goto(run, x, y, patience=3)
+        c = _actor_pos(r, cart)
+        if ramp:                                                  # the cart stands on top of a bridge: a dash up the short ramp first (walking he slides down)
+            side = pygame.K_LEFT if c[0] < x else pygame.K_RIGHT
+            for _ in range(24):
+                r.frame({pygame.K_z, side})
+            _hold(r, {side}, 200, lambda: abs(r.pos()[0] - c[0]) < 5)
+        to = pygame.K_UP if c[1] < r.pos()[1] - 6 else pygame.K_DOWN if c[1] > r.pos()[1] + 6 else pygame.K_RIGHT if c[0] > r.pos()[0] else pygame.K_LEFT
+        for i in range(56):
+            r.frame(({pygame.K_z} if i < 4 else set()) | ({to} if i < 30 else set()))
+            if _actor_pos(r, 0)[2] == 141:
+                break
+    if _actor_pos(r, 0)[2] != 141:
+        run.say("not aboard the cart", cart, r.pos(), _actor_pos(r, cart)[:3])
+        return False
+    still, last = 0, None
+    for i in range(3000):
+        r.frame({key} if i % 4 < 2 else set())
+        still, last = (still + 1 if r.pos() == last else 0), r.pos()
+        if still > 60 or _actor_pos(r, 0)[2] != 141:
+            break
+    _off_cart(run)
+    run.say("cart ride to", [round(v) for v in r.pos()])
+    return True
+
+
 def _steps(run, text):
-    """Small route language for the mountain: g:x,y walk there | d:K dash | h:K,n hold a direction n frames | b:K throw what he carries | f:K the same with a bomb, and run | w:n wait | c:n climb a rope up to n hovers, until he gets no higher | x:K cross into the next room. False when a walk ends far off."""
+    """Small route language for the mountain: g:x,y walk there | d:K dash | h:K,n hold a direction n frames | b:K throw what he carries | f:K the same with a bomb, and run | w:n wait | v:K hover once | c:n climb a rope up to n hovers, until he gets no higher | x:K cross into the next room. False when a walk ends far off."""
     r, keys = run.real, dict(U=pygame.K_UP, D=pygame.K_DOWN, L=pygame.K_LEFT, R=pygame.K_RIGHT)
     here = _room_id(r)
     for step in text.split():
@@ -3090,6 +3123,9 @@ def _steps(run, text):
                 return False
         elif k == "d":
             _dash(r, keys[a])
+        elif k == "r":                                            # drive the parked cart: slot, place to hop from
+            q = a.split(",")
+            _drive(run, *map(int, q[:3]), keys[q[3][0]] if q[3:] else pygame.K_RIGHT, ramp=q[3:] and q[3][1:] == "^")
         elif k == "h":
             q, n = a.split(",")
             for _ in range(int(n)):
@@ -3112,6 +3148,8 @@ def _steps(run, text):
                 fails = fails + 1 if abs(r.pos()[1] - y) < 4 else 0
                 if _room_id(r) != here or fails > 3 or y - r.pos()[1] > 150:      # up, out of a well: one more hover and he is down the well again
                     break
+        elif k == "v":                                            # one hover (over a rim one level high, into a well)
+            _hover(r, keys[a], after=60)
         elif k == "w":
             for _ in range(int(a)):
                 r.frame(())
@@ -3130,17 +3168,24 @@ def _steps(run, text):
 
 
 def _fetch(run, slot, tries=6):
-    """Dash at a weight or bomb (actor `slot`) where it lies, until Rocket carries it."""
+    """Dash at a weight, bomb or freed slime (actor `slot`) where it lies, until Rocket carries it. Only from places he can walk to and never out of the room."""
     r = run.real
     _off_cart(run)
-    for i in range(tries):
+    here, n = _room_id(r), 0
+    for i in range(tries * 2):
         if _actor_pos(r, slot)[2] == 138:
-            return True
+            return slot in _pile(run) or _type(r, slot) < 152
+        if n >= tries or _room_id(r) != here:
+            break
         _hold(r, set(), 1500, lambda: _actor_pos(r, slot)[2] not in (140, 141, 15))   # riding a cart or falling: it comes back
         x, y = _actor_pos(r, slot)[:2]
         dx, dy, key = ((-55, 0, pygame.K_RIGHT), (55, 0, pygame.K_LEFT), (0, 50, pygame.K_UP), (0, -50, pygame.K_DOWN))[i % 4]
+        _, _, seen, _ = _floor(r)
+        if seen and ((x + dx) // 8, (y + dy) // 8) not in seen and i < tries * 2 - 4:
+            continue
+        n += 1
         _goto(run, x + dx, y + dy, patience=2)
-        if abs(r.pos()[0] - x - dx) + abs(r.pos()[1] - y - dy) < 20:
+        if _room_id(r) == here and abs(r.pos()[0] - x - dx) + abs(r.pos()[1] - y - dy) < 20:
             _dash(r, key)
             _under(run, slot)
     return _actor_pos(r, slot)[2] == 138
@@ -3168,22 +3213,41 @@ def _under(run, slot):
         r.frame(keys)
 
 
-def _free_slime(run, slot, tries=6):
-    """Dash at the slime's chest (actor `slot`) where it lies now, from the side that can be reached, until the slime is on Rocket's head."""
+def _free_slime(run, slot, tries=9):
+    """Dash at the slime's chest (actor `slot`) where it lies now, from the side that can be reached, until the slime is on Rocket's head. The chest takes up to four hits (state 0..4); a slime knocked off his
+    head by a raider lies about as an actor of its own and is fetched."""
     r = run.real
     _off_cart(run)
     u = r.emu.memory.unsigned
+    here = _room_id(r)
+    inroom = lambda k: u.read_byte(0x2143b20 + k * 0x11c + 0x3e) == here
+    if _actor_pos(r, slot)[2] == 4 and _slimes_on(run):           # one dash can open two chests that stand side by side
+        return True
+    before = {(a[0], _type(r, a[0])) for a in _actors(r) if a[0]}
+    loose = lambda: [a[0] for a in _actors(r) if a[0] and (a[0], _type(r, a[0])) not in before and _type(r, a[0]) >= 152 and inroom(a[0])]      # freed slimes have type 152 + number
     for i in range(tries):
+        if _actor_pos(r, 0)[2] in (117, 30, 23, 26) or _room_id(r) != here:
+            break
+        new = loose()
+        got = [k for k in new if _actor_pos(r, k)[2] == 138]
+        if got:
+            run.say("slime free after", i, "slot", got[0], "pile", _pile(run))
+            return True
+        if new and _actor_pos(r, slot)[2] == 4:
+            _fetch(run, new[0], tries=2)
+            continue
         x, y = _actor_pos(r, slot)[:2]
-        dx, dy, key = ((-45, 0, pygame.K_RIGHT), (0, 45, pygame.K_UP), (45, 0, pygame.K_LEFT))[i % 3]
+        dx, dy, key = ((45, 0, pygame.K_LEFT), (-45, 0, pygame.K_RIGHT), (0, 45, pygame.K_UP))[(i + (r.pos()[0] < x)) % 3]
         _goto(run, x + dx, y + dy, patience=2)
         if abs(r.pos()[0] - x - dx) + abs(r.pos()[1] - y - dy) > 20:
             continue
         _dash(r, key)
-        story_control(run, "slime chest", limit=3000, skip=60, every=120)
-        if any(a[0] and a[4] == 138 and a[3] != 32 and u.read_byte(0x2143b20 + a[0] * 0x11c + 0x3e) == _room_id(r) for a in _actors(r)):
-            run.say("slime free after", i + 1)
-            return True
+        for _ in range(500):
+            if _actor_pos(r, 0)[2] != 157:
+                break
+            r.frame({pygame.K_z} if r.f % 24 < 3 else set())
+    if any(_actor_pos(r, k)[2] == 138 for k in loose()):
+        return True
     run.say("slime still in the chest", _actor_pos(r, slot))
     return False
 
@@ -3339,7 +3403,7 @@ def _throw_all(run, key):
 LO, HI = 22, 60
 
 
-def _catch_raider(run, slots, tries=14):
+def _catch_raider(run, slots, tries=14, keep=False):
     """Get one of these raiders alone on Rocket's head: walk near the nearest one, hold the charge towards him and let go when he stands in line."""
     r = run.real
     everyone = slots
@@ -3386,6 +3450,10 @@ def _catch_raider(run, slots, tries=14):
         for _ in range(20):
             r.frame(())
         pile = _pile(run)
+        if keep:                                                  # on top of what he has already
+            if k in pile:
+                return k
+            continue
         if len(pile) == 2 and set(pile) <= set(slots):            # both: B throws the lowest
             _steps(run, "b:U w:20")
             pile = _pile(run)
@@ -4135,6 +4203,62 @@ def phase_callmigh(run):
     return bool(ok) and bool(r.flag(636))
 
 
+def _saved(run):
+    """The slimes that are home, newest first (0x022143a9 = how many, the list stands before it)."""
+    u = run.real.emu.memory.unsigned
+    return [u.read_byte(0x02214345 + k) for k in range(min(u.read_byte(0x022143a9), 100))]
+
+
+def _slimes_on(run):
+    """Actor slots of the freed slimes on Rocket's head (type 152 + number)."""
+    return [k for k in _pile(run) if _type(run.real, k) >= 152]
+
+
+def _lying(run, far=320):
+    """Freed slimes (type 152 + number) of this room that are not on Rocket's head and not on a cart, near him."""
+    r = run.real
+    u, here, p = r.emu.memory.unsigned, _room_id(r), r.pos()
+    on = _pile(run)
+    return [a[0] for a in _actors(r) if a[0] and a[0] not in on and _type(r, a[0]) >= 152 and u.read_byte(0x2143b20 + a[0] * 0x11c + 0x3e) == here and _actor_pos(r, a[0])[2] not in (141, 140) and
+            abs(a[1] - p[0]) + abs(a[2] - p[1]) < far]
+
+
+def _haul(run, text, want=1):
+    """_steps with freed slimes on his head: before every step what a raider has knocked off is fetched again, and a step that lost something is done again. False when none is left or he fainted."""
+    r = run.real
+    for step in text.split():
+        for _ in range(8):
+            if _actor_pos(r, 0)[2] in (117, 30, 23, 26):
+                return False
+            _hold(r, set(), 200, lambda: _actor_pos(r, 0)[2] in (0, 2, 4, 10))
+            for k in _lying(run):
+                run.say("lies there", k, _type(r, k), _actor_pos(r, k)[:3], "hearts", _actor_pos(r, 0)[3])
+                _fetch(run, k, tries=3)
+            room = _room_id(r)
+            done = _steps(run, step)
+            if _room_id(r) != room:
+                break
+            if done and not _lying(run):
+                break
+    return len(_slimes_on(run)) >= want
+
+
+def _send_all(run, key, carts, stand, tries=8):
+    """At the rail: throw what is on Rocket's head into the carts, one by one; what misses is picked up again. True when nothing is left to send."""
+    r = run.real
+    for _ in range(tries * max(1, len(_pile(run)))):
+        if not _pile(run):
+            lost = _lying(run)
+            if not lost or not _fetch(run, lost[0], tries=3):
+                return not lost
+        _goto(run, *stand, patience=2)
+        _off_cart(run)
+        _into_cart(run, key, carts)
+        if _actor_pos(r, 0)[2] in (117, 30):
+            return False
+    return not _pile(run)
+
+
 def _legs(run, legs, tries=3):
     """Route in legs (text, test): a leg is walked again while its test fails (a raider's hit throws him off the way)."""
     for text, there in legs:
@@ -4198,7 +4322,485 @@ def phase_bluff(run):
     return bool(r.flag(426)) and _room_id(r) == 6
 
 
-PHASES = [("boot", phase_boot), ("leaf", phase_leaf), ("garden_free", phase_garden_free), ("garden_town", phase_garden_town), ("town_to_forest", phase_town_to_forest), ("forest_play", phase_forest_play), ("forest_puzzles1", phase_forest_puzzles1), ("forest_puzzles2", phase_forest_puzzles2), ("forest_puzzles3", phase_forest_puzzles3), ("day2", phase_day2), ("trip2", phase_trip2), ("room4", phase_room4), ("back", phase_back), ("day3", phase_day3), ("trip3", phase_trip3), ("well_boss", phase_well_boss), ("boss_arena", phase_boss_arena), ("boss", phase_boss), ("rescue", phase_rescue), ("chase", phase_chase), ("chase_after", phase_chase_after), ("day4", phase_day4), ("to_tomb", phase_to_tomb), ("tomb", phase_tomb), ("tomb_cid", phase_tomb_cid), ("tank_start", phase_tank_start), ("tank_battle", phase_tank_battle), ("tank_won", phase_tank_won), ("day5", phase_day4), ("websy", phase_websy), ("websy_battle", phase_tank_battle), ("websy_storm", phase_storm), ("workshop", phase_workshop), ("tomb2", phase_tomb2), ("feathers", phase_feathers), ("tomb2_home", phase_tomb2_home), ("day6", phase_day4), ("tomb3", phase_tomb3), ("pickles", phase_pickles), ("tomb3_home", phase_tomb3_home), ("day7", phase_day4), ("tomb4", phase_tomb4), ("pyjamas", phase_pyjamas), ("slimechanic", phase_slimechanic), ("tomb5", phase_tomb5), ("duckles", phase_duckles), ("hooly", phase_hooly), ("mountain", phase_mountain), ("mountain2", phase_mountain2), ("scale", phase_scale), ("slival_ring", phase_slival_ring), ("slival", phase_slival), ("gate", phase_gate), ("fango", phase_fango), ("fango_tank", phase_fango_tank), ("web122", phase_web122), ("well", phase_well), ("statues", phase_statues), ("pot_belly", phase_pot_belly), ("krak_home", phase_krak_home), ("alchemy", phase_alchemy), ("tank_up", phase_tank_up), ("backwoods", phase_backwoods), ("wood1", phase_wood1), ("wood2", phase_wood2), ("wood3", phase_wood3), ("bo_ring", phase_bo_ring), ("slival2", phase_slival2), ("callmigh", phase_callmigh), ("bluff", phase_bluff)]
+def _floor(r):
+    """(cells of 8 px Rocket can walk to from where he stands, exits: code -> [all cells of each group, reachable cells])."""
+    sc = RealScene(r)
+    start = (int(r.pos()[0]) // 8, int(r.pos()[1]) // 8, sc.rocket.layer)
+    done = {(start[0] + a, start[1] + b, start[2]) for a in (-1, 0, 1) for b in (-1, 0, 1) if (a, b) == (0, 0) or not sc.solid((start[0] + a) * 8 + 4, (start[1] + b) * 8 + 4)}      # half in a wall: the cells next to it count as well
+    todo = collections.deque(done)
+    near = ((1, 0), (-1, 0), (0, 1), (0, -1))
+    while todo:                                                   # cells 0x23 / 0x24 / 0x36 (stairs) change the height he walks on
+        x, y, lay = todo.popleft()
+        for lay2 in ((0, 1, 2) if sc.layer_code(x * 8 + 4, y * 8 + 4) in (0x23, 0x24, 0x36) else (lay,)):
+            sc.rocket.layer = lay2
+            for a, b in near:
+                m = (x + a, y + b, lay2)
+                if m not in done and 0 <= m[0] < sc.W and 0 <= m[1] < sc.H and not sc.solid(m[0] * 8 + 4, m[1] * 8 + 4):
+                    done.add(m)
+                    todo.append(m)
+    seen = {(x, y) for x, y, _ in done}
+    cells = collections.defaultdict(set)
+    for k, c in enumerate(sc.plane1):
+        if 0x10 <= c < 0x23:
+            cells[c].add((k % sc.W, k // sc.W))
+    out = {}
+    for c, g in cells.items():
+        out[c] = (g, [q for q in g if q in seen or any((q[0] + a, q[1] + b) in seen for a, b in near)])
+    return sc.W, sc.H, seen, out
+
+
+def _exit(run, code, to=None, tries=8):
+    """Walk through the room's exit `code` (0x10...) into the next room, with whatever freed slimes lie about or sit on his head. True when he got out (into room `to`)."""
+    r = run.real
+    here = _room_id(r)
+    for t in range(tries):
+        if _actor_pos(r, 0)[2] in (117, 30, 23, 26):
+            return False
+        _hold(r, set(), 300, lambda: _actor_pos(r, 0)[2] in (0, 2, 4, 10))
+        if _room_id(r) != here:                                   # the last walk already took him through a door
+            run.say("room", here, "->", _room_id(r), "on the walk")
+            return to is None or _room_id(r) == to
+        for k in _lying(run):
+            _fetch(run, k, tries=3)
+        W, H, seen, out = _floor(r)
+        g, near = out.get(code, ((), []))
+        if not near:
+            run.say("exit %02x of room %d not reachable from" % (code, here), [round(v) for v in r.pos()])
+            _hold(r, set(), 120, lambda: False)
+            _off_cart(run)
+            continue
+        xs, ys = sorted(a for a, _ in near), sorted(b for _, b in near)
+        p = min(near, key=lambda q: abs(q[0] - xs[len(xs) // 2]) + abs(q[1] - ys[len(ys) // 2]))
+        last = r.pos()
+        _goto(run, p[0] * 8 + 4, p[1] * 8 + 4, patience=2)
+        last = r.pos() if _room_id(r) == here else (p[0] * 8, p[1] * 8)
+        _off_cart(run)
+        if _room_id(r) == here and abs(r.pos()[0] - p[0] * 8 - 4) + abs(r.pos()[1] - p[1] * 8 - 4) > 30:
+            continue
+        if _room_id(r) == here and _lying(run):
+            continue
+        edge = {pygame.K_UP: min(b for _, b in g), pygame.K_DOWN: H - 1 - max(b for _, b in g), pygame.K_LEFT: min(a for a, _ in g), pygame.K_RIGHT: W - 1 - max(a for a, _ in g)}
+        for key in sorted(edge, key=edge.get):
+            if _room_id(r) != here:
+                break
+            _hold(r, {key}, 90, lambda: _room_id(r) != here)
+        if _room_id(r) != here:
+            if abs(last[0] - p[0] * 8) + abs(last[1] - p[1] * 8) > 120:
+                run.say("wrong way out of room", here, last, "->", _room_id(r))
+            for i in range(200):
+                r.frame({pygame.K_z} if _actor_pos(r, 0)[2] == 157 and r.f % 24 < 3 else set())
+            run.say("room", here, "->", _room_id(r), "pile", [(k, _type(r, k)) for k in _pile(run)], "hearts", _actor_pos(r, 0)[3])
+            return to is None or _room_id(r) == to
+    return False
+
+
+def _foes(run, far):
+    """Raiders and beasts (hp 1-8, no freed slime) of this room nearer than `far`: [(distance, x, y)]."""
+    r = run.real
+    u, here, p = r.emu.memory.unsigned, _room_id(r), r.pos()
+    out = []
+    for a in _actors(r):
+        if a[0] and a[3] in (18, 20, 22, 24, 26, 28) and _type(r, a[0]) < 152 and a[4] not in (138, 141) and u.read_byte(0x2143b20 + a[0] * 0x11c + 0x3e) == here and 0 < _actor_pos(r, a[0])[3] < 9:
+            d = math.hypot(a[1] - p[0], a[2] - p[1])
+            if d < far:
+                out.append((d, a[1], a[2]))
+    return sorted(out)
+
+
+def _wait(run, n, cond=lambda: False, near=48):
+    """Stand and wait, but not for the raiders: one that comes near is met with a dash away from it (else he is picked up and thrown about for ever)."""
+    r = run.real
+    t0 = r.f
+    while r.f - t0 < n and not cond():
+        if _actor_pos(r, 0)[2] == 139:                            # a cart ran him over (at a rail's end again and again): off the rail sideways as soon as he can move
+            u, here = r.emu.memory.unsigned, _room_id(r)
+            cart = min((a for a in _actors(r) if a[0] and a[3] == 32 and u.read_byte(0x2143b20 + a[0] * 0x11c + 0x3e) == here), key=lambda a: abs(a[1] - r.pos()[0]) + abs(a[2] - r.pos()[1]), default=None)
+            flat = cart is None or abs(cart[2] - r.pos()[1]) < abs(cart[1] - r.pos()[0])
+            _hold(r, set(), 400, lambda: _actor_pos(r, 0)[2] in (0, 2, 141, 159, 117))
+            U, D, L, R_ = pygame.K_UP, pygame.K_DOWN, pygame.K_LEFT, pygame.K_RIGHT
+            W, H, _, _ = _floor(r)                                # a rail ends in a doorway: away from the wall and off the rail at the same time
+            inward = (R_ if r.pos()[0] < W * 4 else L) if flat else (D if r.pos()[1] < H * 4 else U)
+            at = r.pos()
+            for key in ((U, D) if flat else (L, R_)):
+                _hold(r, {key, inward}, 70, lambda: abs(r.pos()[1 if flat else 0] - at[1 if flat else 0]) > 36 or _actor_pos(r, 0)[2] == 139)
+                if abs(r.pos()[1 if flat else 0] - at[1 if flat else 0]) > 25 or _actor_pos(r, 0)[2] == 139:
+                    break
+            continue
+        foe = _foes(run, near) if _actor_pos(r, 0)[2] in (0, 2) else ()
+        if not foe:
+            r.frame(())
+            continue
+        _, x, y = foe[0]
+        _, _, seen, _ = _floor(r)
+        px, py = r.pos()
+        room = lambda kx, ky: sum((int(px + kx * d) // 8, int(py + ky * d) // 8) in seen for d in range(8, 120, 8))
+        ways = [(room(kx, ky) - 8 * ((x - px) * kx + (y - py) * ky > 8), key) for kx, ky, key in ((1, 0, pygame.K_RIGHT), (-1, 0, pygame.K_LEFT), (0, 1, pygame.K_DOWN), (0, -1, pygame.K_UP))]
+        key = max(ways)[1]
+        for _ in range(16):
+            r.frame({pygame.K_z, key})
+        for _ in range(45):
+            r.frame({key})
+    return cond()
+
+
+def _send(run, tries=10):
+    """Find the smiley carts' rail of this room by watching them, stand 50 px beside it, throw every freed slime on his head into a cart. True when all of them ride."""
+    r = run.real
+    _off_cart(run)
+    u, here = r.emu.memory.unsigned, _room_id(r)
+    old = len(_saved(run))
+    want = len(_slimes_on(run)) + len(_lying(run))
+    carts = [a[0] for a in _actors(r) if a[0] and a[3] == 32 and u.read_byte(0x2143b20 + a[0] * 0x11c + 0x3e) == here]
+    track, last = {}, {}
+
+    def look():
+        for k in carts:
+            x, y, st = _actor_pos(r, k)[:3]
+            q = last.get(k)
+            if q and (x != q[0]) != (y != q[1]):
+                track.setdefault("h" if x != q[0] else "v", set()).add((round(x) // 8, round(y) // 8))
+            last[k] = (x, y)
+        return sum(len(c) for c in track.values()) > 110
+    _wait(run, 900, look)
+    _, _, seen, out = _floor(r)
+    seen -= {(a + i, b + j) for g, _ in out.values() for a, b in g for i in range(-6, 7) for j in range(-6, 7)}      # not in a doorway
+    best = []
+    for way, cells in track.items():
+        for a, b in cells:
+            run_ = sum(((a + d, b) if way == "h" else (a, b + d)) in cells for d in range(-5, 6))      # a straight stretch
+            for sign, key in ((-1, pygame.K_DOWN if way == "h" else pygame.K_RIGHT), (1, pygame.K_UP if way == "h" else pygame.K_LEFT)):
+                q = (a, b + sign * 6) if way == "h" else (a + sign * 6, b)
+                if q in seen and all((q[0] + i, q[1] + j) in seen for i in (-1, 0, 1) for j in (-1, 0, 1)) and run_ >= 9 and not any((q[0] + i, q[1] + j) in c for c in track.values() for i in (-3, 0, 3) for j in (-3, 0, 3)):
+                    best.append((abs(q[0] * 8 - r.pos()[0]) + abs(q[1] * 8 - r.pos()[1]), q, key))
+    if not best:
+        run.say("no place beside the rail", {k: len(v) for k, v in track.items()}, carts)
+        return False
+    best.sort(key=lambda z: z[0])
+    for t in range(tries):
+        if len(_saved(run)) >= old + want or _actor_pos(r, 0)[2] in (117, 30, 23, 26) or _room_id(r) != here:
+            break
+        for k in _lying(run):
+            _fetch(run, k, tries=2)
+        if not _slimes_on(run):
+            _hold(r, set(), 400, lambda: len(_saved(run)) >= old + want or bool(_lying(run, 3000)))
+            for k in _lying(run, 3000):                           # flown far, or a raider runs about with it
+                _fetch(run, k, tries=4)
+            if not _slimes_on(run):
+                break
+        _, q, key = best[min(len(best) - 1, (t // 3) * 12)]
+        _goto(run, q[0] * 8 + 4, q[1] * 8 + 4, patience=2)
+        _off_cart(run)
+        _into_cart(run, key, carts)
+    _hold(r, set(), 500, lambda: len(_saved(run)) >= old + want)
+    run.say("room", here, "slimes home:", old, "->", len(_saved(run)), "hearts", _actor_pos(r, 0)[3])
+    return len(_saved(run)) >= old + want
+
+
+def _ride_home(run, tries=10):
+    """Rocket himself on a smiley cart: 'Return to town?' - Yes. True when he stands in his house with all hearts (the gold stays)."""
+    r = run.real
+    u, here = r.emu.memory.unsigned, _room_id(r)
+    carts = [a[0] for a in _actors(r) if a[0] and a[3] == 32 and u.read_byte(0x2143b20 + a[0] * 0x11c + 0x3e) == here]
+    cells, last = collections.Counter(), {}
+
+    def look():
+        for k in carts:
+            q = _actor_pos(r, k)[:2]
+            if q != last.get(k):
+                cells[(round(q[0]) // 8, round(q[1]) // 8)] += 1
+            last[k] = q
+        return len(cells) > 110 or _actor_pos(r, 0)[2] in (141, 159)
+    _wait(run, 900, look)
+    _, _, seen, _ = _floor(r)
+    spots = sorted((c for c in cells if c in seen), key=lambda c: abs(c[0] * 8 - r.pos()[0]) + abs(c[1] * 8 - r.pos()[1]))
+    middle = [c for c in spots if all((c[0] + i, c[1]) in cells for i in range(-6, 7)) or all((c[0], c[1] + i) in cells for i in range(-6, 7))]
+    spots = middle or spots                                       # raiders like to sit at the rail's end
+    if not spots and _actor_pos(r, 0)[2] != 141:
+        run.say("no rail to ride home", carts)
+        return False
+    for t in range(tries):
+        if _actor_pos(r, 0)[2] not in (141, 159) and _room_id(r) == here:
+            foe = [a for a in _actors(r) if a[0] and a[3] in (20, 22, 24, 26, 28) and 0 < _actor_pos(r, a[0])[3] < 9 and _type(r, a[0]) < 152 and u.read_byte(0x2143b20 + a[0] * 0x11c + 0x3e) == here]
+            free = [c for c in spots if not any(abs(a[1] - c[0] * 8) + abs(a[2] - c[1] * 8) < 90 for a in foe)] or spots
+            c = free[min(len(free) - 1, (t % 4) * 5)]
+            _goto(run, c[0] * 8 + 4, c[1] * 8 + 4, patience=2)
+            _wait(run, 700, lambda: _actor_pos(r, 0)[2] in (141, 159, 117) or abs(r.pos()[0] - c[0] * 8 - 4) + abs(r.pos()[1] - c[1] * 8 - 4) > 40)
+        still, old = 0, None
+        for _ in range(9000):                                     # A: 'yes', then the results of the day and the night
+            if _room_id(r) == 6 and _actor_pos(r, 0)[2] == 0:
+                for _ in range(60):
+                    r.frame(())
+                run.checkpoint("home")
+                return True
+            if _room_id(r) == here and _actor_pos(r, 0)[2] not in (141, 157, 159, 31):
+                still += 1
+                if still > 400:
+                    break
+            r.frame({pygame.K_z} if r.f % 24 < 3 and _actor_pos(r, 0)[2] != 0 else set())
+    return False
+
+
+def _get_home(run):
+    """Home from anywhere: on a cart, else (fainted) A until the bed; costs half the gold then."""
+    r = run.real
+    for _ in range(4):
+        if _room_id(r) == 6 and _actor_pos(r, 0)[2] == 0:
+            return True
+        if _actor_pos(r, 0)[2] not in (117, 30, 23, 26) and _actor_pos(r, 0)[3] > 0 and _ride_home(run):
+            return True
+        for _ in range(6000):
+            if _room_id(r) == 6 and _actor_pos(r, 0)[2] == 0:
+                break
+            if _actor_pos(r, 0)[3] > 0 and _room_id(r) not in (0, 4, 6):
+                break
+            r.frame({pygame.K_z} if r.f % 24 < 3 else set())
+        for _ in range(60):
+            r.frame(())
+    return _room_id(r) == 6
+
+
+def _trip(run, icon, text):
+    """A day out for captives: from home (or the first room) to stage `icon`; words of `text`: e:11 = exit 0x11 | s:10 = free the slime in chest slot 10 | cart = send them | home = ride home on a cart | anything else = a word of _steps."""
+    r = run.real
+    if _room_id(r) in (0, 6):
+        if _room_id(r) == 6 and not _steps(run, "g:200,190 g:200,330 g:132,345 g:132,390 x:D w:60"):
+            return False
+        phase_day4_trip_to_map(run)
+        island_map_to_icon(run, "stage", icon)
+        story_control(run, "stage", limit=6000, skip=300, every=120)
+    old = len(_saved(run))
+    for word in text.split():
+        if _actor_pos(r, 0)[2] in (117, 30) or _room_id(r) in (0, 6):
+            _get_home(run)
+            break
+        k, _, a = word.partition(":")
+        ok = _get_home(run) if k == "home" else _exit(run, int(a, 16)) if k == "e" else _free_slime(run, int(a)) if k == "s" else _send(run) if k == "cart" else _haul(run, word, want=0)
+        if not ok:
+            run.say("trip: failed at", word, "room", _room_id(r), [round(v) for v in r.pos()], _actor_pos(r, 0)[2:])
+            if k == "e":
+                if "home" in text:
+                    _get_home(run)
+                break
+    run.say("trip: slimes", old, "->", len(_saved(run)), "room", _room_id(r), "hearts", _actor_pos(r, 0)[3], "gold", r.gold())
+    return len(_saved(run)) > old
+
+
+def _ram(run, cart, key, done, tries=8):
+    """Dash into a parked cart (they only move when hit) in line with it, until done()."""
+    r = run.real
+    for _ in range(tries):
+        if done():
+            return True
+        c = _actor_pos(r, cart)
+        _hold(r, {pygame.K_UP if c[1] < r.pos()[1] else pygame.K_DOWN}, 40, lambda: abs(r.pos()[1] - c[1]) < 5)
+        _dash(r, key)
+        _hold(r, set(), 240, done)
+    return done()
+
+
+def _hall_riddle(run, again=2):
+    """Room 65, the hall behind room 80: the statue shows Rocket with a bunicorn (type 2), a ball (41) and a red chest (37) on his head (table at ARM9 0x0212cac8); standing like that in the middle of the pad opens
+    the trick door (flag 273). The ball comes from 80; the first visit is a scene with two raiders, the second one is quiet."""
+    r = run.real
+    u = r.emu.memory.unsigned
+    kinds = lambda: [_type(r, k) for k in _pile(run)]
+    if r.flag(273):
+        return True
+    here = [k for k in _pile(run) if _type(r, k) >= 152]
+    if not _exit(run, 0x12, to=65):
+        return False
+    story_control(run, "hall", limit=2000, skip=30, every=60)
+    _steps(run, "g:170,130")
+    for _ in range(3):
+        if _pile(run):
+            _steps(run, "b:L w:5")
+    if here:
+        for k in _lying(run):
+            _fetch(run, k, tries=4)
+    if not _exit(run, 0x12, to=80) or not _fetch(run, 13) or not _exit(run, 0x12, to=65):
+        return False
+    _hold(r, set(), 60, lambda: False)
+    for _ in range(6):
+        _steps(run, "g:170,110")
+        for _ in range(4):
+            if _pile(run):
+                _steps(run, "b:L w:20")
+        if _catch_raider(run, [15], tries=4, keep=True) is None or kinds() != [2]:
+            if _actor_pos(r, 15)[3] <= 0:                         # beaten: out and in again
+                run.say("no bunicorn left")
+                return again > 0 and _hall_riddle(run, again - 1)
+            continue
+        ball = [k for k in range(1, 9) if _type(r, k) == 41 and u.read_byte(0x2143b20 + k * 0x11c + 0x3e) == 65]
+        if ball and _fetch(run, ball[0], 4) and _fetch(run, 23, 4) and kinds() == [2, 41, 37]:
+            _goto(run, 384, 162)
+            _hold(r, set(), 700, lambda: r.flag(273))
+            _hold(r, set(), 300, lambda: False)
+            run.say("trick door open", r.flag(273))
+            break
+    if not r.flag(273):
+        return False
+    _steps(run, "g:330,200 b:L b:R b:R w:40")
+    slimes = [k for k in range(1, 9) if _type(r, k) >= 152 and u.read_byte(0x2143b20 + k * 0x11c + 0x3e) == 65]
+    for k in slimes:
+        _fetch(run, k, tries=6)
+    return True
+
+
+def phase_cap_forest(run):
+    """Slimes 54 (67), 19 (69), 21 (80) and 26 (65): the ropes hang now and are climbed by hovering; 69 and 79 are crossed by driving parked carts; in 79 a bomb opens the line and the two captives' carts are
+    brought into place for cap_forest2; the hall's riddle; its well comes out beside the smiley carts."""
+    r = run.real
+    old = len(_saved(run))
+    _trip(run, 1, "w:1")
+    phase_trip2(run)                                              # rooms 64-66, round the rails
+    _hold(r, set(), 150, lambda: False)
+    _trip(run, 1, "g:440,300 g:441,243 c:8 h:L,80 w:30 s:12 e:12 g:408,475 c:10 h:L,60 e:13 g:392,692 c:12 h:R,70 r:9,512,440 s:16 cart e:10 e:14 r:19,967,425,L^")
+    if _room_id(r) != 79:
+        return len(_saved(run)) > old
+    for _ in range(5):                                            # the bomb sleeps at (160,504)
+        if r.flag(271) or not (_steps(run, "g:90,508 d:R w:20") and 24 in _pile(run)):
+            if r.flag(271):
+                break
+            _hold(r, set(), 400, lambda: False)
+            continue
+        _steps(run, "g:150,272 h:R,4 f:R w:200")
+    run.say("line open", r.flag(271))
+    if _steps(run, "g:120,610 d:R"):
+        _ram(run, 17, pygame.K_RIGHT, lambda: r.flag(276))
+        run.say("lower captive off his cart", r.flag(276))
+        if r.pos()[0] > 400:                                      # the dash took him over the bridge: captive 43 lies here, round once more with him
+            _trip(run, 1, "s:32 e:10 e:13 g:392,692 c:12 h:R,70 r:9,512,440 cart e:10 e:14 r:19,967,425,L^ w:30")
+            if _room_id(r) != 79:
+                return len(_saved(run)) > old
+    for _ in range(6):
+        if r.flag(486) or not _steps(run, "g:104,480 g:150,280 g:300,250 g:640,192"):
+            break
+        x = _actor_pos(r, 18)[0]
+        _steps(run, "g:%d,192 d:R w:60" % (x - 75))
+    run.say("upper captive's cart on the line", r.flag(486), _actor_pos(r, 18)[:3])
+    if not _exit(run, 0x11, to=80):
+        return len(_saved(run)) > old
+    _steps(run, "g:192,140 d:D h:D,20 g:72,262 h:D,160 w:30")
+    _free_slime(run, 12)
+    for _ in range(4):
+        if any(_type(r, k) < 152 for k in _pile(run)[:1]):
+            _steps(run, "b:R w:5")
+    for k in _lying(run):
+        _fetch(run, k)
+    _steps(run, "g:72,722 c:16 g:72,262 g:312,262 h:D,160 w:30")
+    if _hall_riddle(run):
+        _steps(run, "g:330,240 h:D,60 g:232,425 v:D w:20")
+        _free_slime(run, 20)
+        _steps(run, "g:214,725 v:D w:60")
+        _send(run)
+    _get_home(run)
+    return len(_saved(run)) > old
+
+
+def phase_cap_forest2(run):
+    """Slimes 43 and 44 on the carts of room 79 (a captive's chest falls off when its cart is destroyed, ARM9 0x0208c78c): 43 lies at (992,768) since cap_forest; for 44 Rocket drives cart 19 into the captive's cart."""
+    r = run.real
+    old = len(_saved(run))
+    _trip(run, 1, "w:1")
+    phase_trip2(run)
+    _hold(r, set(), 150, lambda: False)
+    text = "g:440,300 g:441,243 c:8 h:L,80 w:30 e:12 g:408,475 c:10 h:L,60"
+    if r.flag(276) and 43 not in _saved(run):
+        text += " e:11 s:32 e:10"
+    _trip(run, 1, text + " e:13 g:392,692 c:12 h:R,70 r:9,512,440 cart e:10 e:14 r:19,967,425,L^ w:60")
+    if r.flag(277) and _room_id(r) == 79:
+        _free_slime(run, 33)
+        _send(run)
+    _get_home(run)
+    return len(_saved(run)) > old
+
+
+def phase_cap_mount3(run):
+    """Slimes 71 (114, on the one-step plateau: hover up) and 29 (118, the upper field is reached from the east)."""
+    return _trip(run, 3, MT3)
+
+
+def phase_cap_mount4(run):
+    """Slime 50 (113): up the stairs on the left, the smiley carts stand at their foot."""
+    return _trip(run, 3, "e:10 g:285,380 h:UL,200 w:10 s:15 g:285,380 cart home")
+
+
+def phase_cap_bluff(run):
+    """Fifty slimes have to be home before the Goonins' hole opens. Callmigh Bluff: the captives of cave levels 2 (slot 12) and 1 (slot 11), down the wells, to the smiley carts of 152."""
+    r = run.real
+    if _room_id(r) in (0, 6):
+        if _room_id(r) == 6 and not _steps(run, "g:200,190 g:200,330 g:132,345 g:132,390 x:D w:60"):
+            return False
+        phase_day4_trip_to_map(run)
+        island_map_to_icon(run, "Callmigh Bluff", 5)
+        story_control(run, "Callmigh Bluff", limit=6000, skip=300, every=120)
+    x, y, room = (lambda: r.pos()[0]), (lambda: r.pos()[1]), (lambda: _room_id(r))
+    old = len(_saved(run))
+    if not _legs(run, [
+            ("g:200,330 g:250,60 x:U w:40", lambda: room() == 153),
+            ("g:225,3040 g:225,2860 g:384,2850 g:384,2700 x:U w:40", lambda: room() == 154),
+            ("g:425,2560", lambda: y() < 2580)], tries=4):
+        return False
+    _catch_raider(run, (18,))                                     # both monkeys: up to level 2 on his head, where they do no harm, and thrown off just before the well
+    if not _legs(run, [("g:432,2440 g:432,2404 c:12 w:30", lambda: y() < 2300)], tries=4):
+        return False
+    _goto(run, 345, 1976)
+    _catch_raider(run, (19,), keep=True)
+    _free_slime(run, 12)
+    run.say("level 2: pile", _pile(run), "hearts", _actor_pos(r, 0)[3])
+    _goto(run, 429, 2030)
+    _hold(r, {pygame.K_UP}, 60, lambda: False)
+    while _pile(run) and _type(r, _pile(run)[0]) == 42:
+        _steps(run, "b:L")
+    _legs(run, [("c:1 w:60", lambda: y() > 2300), ("g:384,2030 g:429,2030 h:U,60 c:1 w:60", lambda: y() > 2300)], tries=2)
+    _goto(run, 330, 2580)
+    _free_slime(run, 11)
+    run.say("on his head", [(k, _type(r, k)) for k in _pile(run)], "hearts", _actor_pos(r, 0)[3])
+    if not _haul(run, "g:384,2600 g:384,2660 x:D g:384,2720 g:384,2850 g:225,2860 g:225,3040 g:250,3120 x:D g:250,85"):
+        return False
+    _send_all(run, pygame.K_DOWN, (14, 15), (250, 85))
+    run.say("home:", old, "->", len(_saved(run)), _saved(run)[:4])
+    run.checkpoint("cap_bluff")
+    return len(_saved(run)) >= old + 2
+
+
+def phase_cap_tomb(run):
+    """Captives of the Tomb that need no bomb any more: 91 (slot 10), 93 (slot 30), 98 (slot 20)."""
+    ok = _trip(run, 2, "e:10 e:11 e:11 s:10 e:11 cart e:11 s:30 e:12 cart e:11 e:11 e:13 e:11 s:20 cart home")
+    run.checkpoint("cap_tomb")
+    return ok
+
+
+def phase_cap_tomb2(run):
+    """The far side of the Tomb over the terrace of 97: three captives in the corner of 105, one in 104 (its chest is carried about by raiders)."""
+    ok = _trip(run, 2, "e:10 e:11 e:11 e:13 e:10 e:13 e:11 g:70,500 g:340,300 g:340,110 e:12 e:11 s:50 s:51 s:52 cart e:10 s:18 cart home")
+    run.checkpoint("cap_tomb2")
+    return ok
+
+
+MT_117 = ("e:10 g:470,350 e:11 g:420,338 d:R d:R g:502,338 d:U g:560,250 g:620,235 x:R g:185,585 d:R g:430,560 g:520,470 g:384,350 g:440,290 g:530,215 g:410,120 g:410,40 x:U ")
+MT_117_UP = "g:330,440 g:240,345 h:U,40 d:U w:20 g:240,240 g:268,235 h:UR,50 g:380,150 g:410,100 "
+
+
+MT3 = ("e:10 g:470,350 e:11 g:300,356 v:U w:20 s:9 g:300,300 v:D e:10 cart g:470,350 e:11 " + MT_117.split("e:11 ", 1)[1] + "g:330,440 " + MT_117_UP
+       + "e:11 e:11 e:10 g:510,80 h:L,120 w:10 s:14 e:11 g:75,160 g:110,320 cart home")
+
+
+def phase_cap_mount(run):
+    """Mt. Krakatroda up to the gate room: captives of 117 (slot 16), 119 (slot 8) and 133 (slot 8)."""
+    ok = _trip(run, 3, MT_117 + "g:330,440 s:16 cart " + MT_117_UP + "e:11 e:11 g:75,160 g:110,320 s:8 cart e:10 e:12 s:8 e:11 e:11 g:75,160 g:110,320 cart home")
+    run.checkpoint("cap_mount")
+    return ok
+
+
+def phase_cap_mount2(run):
+    """The mountain's back rooms through the well beside the town gate: 112 -> 125 -> 124 (slot 18) -> 123 -> 122 (slot 8) -> 121 (slot 8)."""
+    ok = _trip(run, 3, "g:300,250 g:424,250 g:424,178 v:U w:60 g:225,150 d:D g:110,368 v:L w:120 s:18 cart e:11 e:11 s:8 cart e:11 s:8 e:12 cart home")
+    run.checkpoint("cap_mount2")
+    return ok
+
+
+PHASES = [("boot", phase_boot), ("leaf", phase_leaf), ("garden_free", phase_garden_free), ("garden_town", phase_garden_town), ("town_to_forest", phase_town_to_forest), ("forest_play", phase_forest_play), ("forest_puzzles1", phase_forest_puzzles1), ("forest_puzzles2", phase_forest_puzzles2), ("forest_puzzles3", phase_forest_puzzles3), ("day2", phase_day2), ("trip2", phase_trip2), ("room4", phase_room4), ("back", phase_back), ("day3", phase_day3), ("trip3", phase_trip3), ("well_boss", phase_well_boss), ("boss_arena", phase_boss_arena), ("boss", phase_boss), ("rescue", phase_rescue), ("chase", phase_chase), ("chase_after", phase_chase_after), ("day4", phase_day4), ("to_tomb", phase_to_tomb), ("tomb", phase_tomb), ("tomb_cid", phase_tomb_cid), ("tank_start", phase_tank_start), ("tank_battle", phase_tank_battle), ("tank_won", phase_tank_won), ("day5", phase_day4), ("websy", phase_websy), ("websy_battle", phase_tank_battle), ("websy_storm", phase_storm), ("workshop", phase_workshop), ("tomb2", phase_tomb2), ("feathers", phase_feathers), ("tomb2_home", phase_tomb2_home), ("day6", phase_day4), ("tomb3", phase_tomb3), ("pickles", phase_pickles), ("tomb3_home", phase_tomb3_home), ("day7", phase_day4), ("tomb4", phase_tomb4), ("pyjamas", phase_pyjamas), ("slimechanic", phase_slimechanic), ("tomb5", phase_tomb5), ("duckles", phase_duckles), ("hooly", phase_hooly), ("mountain", phase_mountain), ("mountain2", phase_mountain2), ("scale", phase_scale), ("slival_ring", phase_slival_ring), ("slival", phase_slival), ("gate", phase_gate), ("fango", phase_fango), ("fango_tank", phase_fango_tank), ("web122", phase_web122), ("well", phase_well), ("statues", phase_statues), ("pot_belly", phase_pot_belly), ("krak_home", phase_krak_home), ("alchemy", phase_alchemy), ("tank_up", phase_tank_up), ("backwoods", phase_backwoods), ("wood1", phase_wood1), ("wood2", phase_wood2), ("wood3", phase_wood3), ("bo_ring", phase_bo_ring), ("slival2", phase_slival2), ("callmigh", phase_callmigh), ("bluff", phase_bluff), ("cap_bluff", phase_cap_bluff), ("cap_tomb", phase_cap_tomb), ("cap_tomb2", phase_cap_tomb2), ("cap_mount", phase_cap_mount), ("cap_mount2", phase_cap_mount2), ("cap_forest", phase_cap_forest), ("cap_forest2", phase_cap_forest2), ("cap_mount3", phase_cap_mount3), ("cap_mount4", phase_cap_mount4)]
 # measuring tools, no chapters: only by name (OUT NAME NAME), never part of a run over several phases
 TOOLS = [("forest_chain", phase_forest_chain), ("forest_nav", phase_forest_nav), ("explore", phase_explore), ("story_chain", phase_story_chain),
          ("trip3_end", phase_trip3_end), ("trip4", phase_trip4), ("day4_trip", phase_day4_trip), ("pass_days", phase_pass_days), ("return_home", phase_return_home), ("day2_trip", phase_day2_trip)]   # the last six: detours of single days, parts of other phases
