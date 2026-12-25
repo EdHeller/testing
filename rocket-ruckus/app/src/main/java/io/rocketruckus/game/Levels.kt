@@ -7,6 +7,7 @@ enum class Weapon { ROCKET, GRENADE, CLUSTER, VORTEX }
  * Rows made only of planks are thin.
  *
  *  P player   E enemy    W crate   S stone   G glass   T explosive barrel   O boulder
+ *  A brute, a heavy enemy   F floater, an enemy under a balloon
  *  Q iron ball hanging from the steel above it         I wooden post (joins vertically)
  *  = wooden plank   ~ glass plank   - steel plank   # steel   / \ steel ramps
  *
@@ -15,7 +16,8 @@ enum class Weapon { ROCKET, GRENADE, CLUSTER, VORTEX }
 class Level(val name: String, val shots: String, val par: Int, val map: String, val help: Int = 0)
 
 object Levels {
-    val all = listOf(
+    /** Made by hand. The rest come from [LevelPack]. */
+    private val handmade = listOf(
         Level("First Blast", "RR", 1, """
             ........E...
             ........W...
@@ -147,4 +149,6 @@ object Levels {
             ......=====.
             P..E..#EEE#E"""),
     )
+
+    val all = handmade + LevelPack.all
 }

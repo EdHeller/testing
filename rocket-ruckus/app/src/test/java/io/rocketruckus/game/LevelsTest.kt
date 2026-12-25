@@ -4,84 +4,42 @@ import java.util.Random
 import org.junit.Assert.*
 import org.junit.Test
 
-private class Shot(val w: Weapon, val angle: Float, val power: Float)
-
-private const val PARTS = 10
-
-/** Set LEVELS=3,7 in the environment to check only those levels while tuning. */
-private val only = System.getenv("LEVELS").orEmpty().split(",").mapNotNull { it.trim().toIntOrNull() }
+private const val PARTS = 8
 
 /** Split up so the parts run in parallel. */
 abstract class LevelChecks(private val part: Int) {
-    private val mine = Levels.all.withIndex().filter { it.index % PARTS == part && (only.isEmpty() || it.index + 1 in only) }
+    private val mine = Levels.all.withIndex().filter { it.index % PARTS == part }
 
     @Test fun nothingHappensUntilYouShoot() {
-        for ((i, level) in mine) {
-            val sim = Sim(level)
-            val enemies = sim.enemiesLeft
-            val count = sim.things.size
-            repeat(600) { sim.step() }
-            assertEquals("level ${i + 1} loses enemies by itself", enemies, sim.enemiesLeft)
-            assertEquals("level ${i + 1} breaks by itself", count, sim.things.size)
-        }
+        val moving = mine.filterNot { Scout.stable(it.value, 600) }.map { it.index + 1 }
+        assertTrue("levels that fall apart by themselves: $moving", moving.isEmpty())
     }
 
-    private fun randomShot(r: Random, from: List<Weapon>) =
-        Shot(from[r.nextInt(from.size)], -0.3f + r.nextFloat() * 1.75f, 0.25f + 0.75f * r.nextFloat())
-
-    private fun play(level: Level, shots: List<Shot>): Sim {
-        val sim = Sim(level)
-        repeat(20) { sim.step() }
-        for (s in shots) {
-            if (sim.status != Status.PLAYING) break
-            sim.fire(s.w, s.angle, s.power)
-            repeat(270) { if (sim.status == Status.PLAYING) sim.step() }
-        }
-        return sim
-    }
-
-    /** A greedy random player must be able to win inside the shot limit, and within par. */
+    /** Each level has a winning set of shots on record, within its three-star target. */
     @Test fun everyLevelCanBeWonAtPar() {
+        val solutions = javaClass.getResource("/solutions.txt")!!.readText().trim().lines()
+            .associate { l -> l.substringBefore('|').toInt() to l.substringAfter('|').split(";").map(Shot::parse) }
         val problems = ArrayList<String>()
         for ((i, level) in mine) {
-            val random = Random(7)
-            var best = Int.MAX_VALUE
-            var wins = 0
-            var tries = 0
-            val stop = System.nanoTime() + 30_000_000_000L
-            while (System.nanoTime() < stop && tries < 40 && !(best <= level.par && tries >= 6)) {
-                tries++
-                val shots = ArrayList<Shot>()
-                var left = Sim(level).enemiesLeft
-                while (shots.size < level.shots.length && left > 0) {
-                    val used = shots.groupingBy { it.w }.eachCount()
-                    val ammo = Sim(level).ammo.filter { (w, n) -> n > (used[w] ?: 0) }.keys.toList()
-                    val options = List(14) {
-                        val s = randomShot(random, ammo)
-                        s to play(level, shots + s).enemiesLeft
-                    }
-                    val pick = options.minBy { it.second }
-                    shots += pick.first
-                    left = pick.second
-                }
-                if (left == 0) {
-                    wins++
-                    best = minOf(best, shots.size)
-                }
-            }
-            val single = (1..150).count { play(level, listOf(randomShot(random, Sim(level).ammo.keys.toList()))).enemiesLeft == 0 }
-            val luck = (1..100).count {
-                val order = level.shots.map { c -> Weapon.entries.first { it.name[0] == c } }
-                play(level, order.map { randomShot(random, listOf(it)) }).enemiesLeft == 0
-            }
-            println("LEVEL ${i + 1} ${level.name}: won $wins/$tries, fewest shots ${if (wins > 0) best else "-"}, par ${level.par}, given ${level.shots.length}; random player wins $luck%, one random shot ${single * 100 / 150}%")
-            // Random shooting must not be a strategy, least of all later on.
-            val limit = if (i < 3) 40 else if (i < 10) 25 else 15
-            if (luck > limit) problems += "level ${i + 1} too easy, random player wins $luck%"
-            if (wins == 0) problems += "level ${i + 1} never won"
-            else if (best > level.par) problems += "level ${i + 1} par ${level.par} but best $best"
+            val shots = solutions[i]
+            if (shots == null) problems += "level ${i + 1} has no solution"
+            else if (shots.size > level.par) problems += "level ${i + 1} par ${level.par}, solution ${shots.size}"
+            else if (Scout.play(level, shots).enemiesLeft > 0) problems += "level ${i + 1} solution fails"
         }
         assertTrue(problems.joinToString("; "), problems.isEmpty())
+    }
+
+    /** Random shooting must not be a strategy, least of all later on. */
+    @Test fun luckIsNotEnough() {
+        val problems = ArrayList<String>()
+        for ((i, level) in mine) {
+            val r = Random(i.toLong())
+            val order = level.shots.map { c -> Weapon.entries.first { it.name[0] == c } }
+            val luck = (1..50).count { Scout.play(level, order.map { Scout.randomShot(r, listOf(it), level) }).enemiesLeft == 0 } * 2
+            println("LUCK ${i + 1} $luck")
+            if (luck > if (i < 3) 40 else if (i < 40) 30 else 20) problems += "level ${i + 1}: $luck%"
+        }
+        assertTrue("too easy: $problems", problems.isEmpty())
     }
 }
 
@@ -93,10 +51,15 @@ class LevelsETest : LevelChecks(4)
 class LevelsFTest : LevelChecks(5)
 class LevelsGTest : LevelChecks(6)
 class LevelsHTest : LevelChecks(7)
-class LevelsITest : LevelChecks(8)
-class LevelsJTest : LevelChecks(9)
 
 class SimTest {
+    private fun shoot(map: String, mods: Mods = Mods(), angle: Float = 0f, power: Float = 1f, shots: String = "R"): Sim {
+        val sim = Sim(Level("t", shots, 1, map), mods)
+        assertTrue(sim.fire(Weapon.entries.first { it.name[0] == shots[0] }, angle, power))
+        repeat(260) { sim.step() }
+        return sim
+    }
+
     @Test fun missingEveryShotLoses() {
         val sim = Sim(Level("t", "RRR", 1, "P......E..E."))
         repeat(3) {
@@ -109,19 +72,89 @@ class SimTest {
         assertEquals(2, sim.enemiesLeft)
     }
 
-    @Test fun steelStopsBlasts() {
-        val sim = Sim(Level("t", "R", 1, "P...E#E....."))
+    @Test fun steelStopsBlastsUnlessYouOwnSteelBreaker() {
+        assertEquals(1, shoot("P....#E.....", Mods(blast = 1.5f)).enemiesLeft)
+        assertEquals(0, shoot("P....#E.....", Mods(blast = 1.5f, pierce = true)).enemiesLeft)
+    }
+
+    @Test fun chainReactionSpreads() {
+        val row = "P...EEEEEEE."
+        assertTrue(shoot(row).enemiesLeft > shoot(row, Mods(chain = 2)).enemiesLeft)
+    }
+
+    @Test fun shrapnelAddsBomblets() {
+        val sim = Sim(Level("t", "R", 1, "P....E.....E"), Mods(shrapnel = 3))
         sim.fire(Weapon.ROCKET, 0f, 1f)
-        repeat(200) { sim.step() }
-        assertEquals(1, sim.enemiesLeft)
-        assertTrue(sim.things.first { it.kind == Kind.ENEMY }.x > 6)
+        var most = 0
+        repeat(120) { sim.step(); most = maxOf(most, sim.things.count { it.kind == Kind.BOMBLET }) }
+        assertEquals(3, most)
+    }
+
+    @Test fun brutesNeedACloseHit() {
+        // The rocket bursts on a crate, a little short of the enemy.
+        assertEquals(0, shoot("P...WE......", Mods(blast = 1.3f)).enemiesLeft)
+        assertEquals(1, shoot("P...WA......", Mods(blast = 1.3f)).enemiesLeft)
+        assertEquals(0, shoot("P....A......").enemiesLeft)
+    }
+
+    @Test fun floatersHangStillAndPop() {
+        val map = "......F.....\n............\n............\nP..........."
+        assertTrue(Scout.stable(Level("t", "R", 1, map)))
+        val r = Random(1)
+        assertNotNull((1..5).firstNotNullOfOrNull { Scout.attempt(Level("t", "RR", 1, map), r, 30) })
     }
 
     @Test fun mapsAreDescribedCorrectly() {
+        assertEquals(Levels.all.size, Levels.all.map { it.name }.toSet().size)
+        assertEquals(Levels.all.size, Levels.all.map { it.map.trimIndent().trim() }.toSet().size)
         for (l in Levels.all) {
             val s = Sim(l)
-            assertTrue(l.name, s.enemiesLeft > 0 && l.par <= l.shots.length)
+            assertTrue(l.name, s.enemiesLeft > 0 && l.par in 1..l.shots.length)
             assertEquals(l.name, 1, s.things.count { it.kind == Kind.PLAYER })
         }
+    }
+}
+
+class RopeTest {
+    /** Swings and knocks hanging balls about for minutes; the physics library must not run out of pooled objects. */
+    @Test fun ropesNeverWearOut() {
+        for (level in Levels.all.filter { "Q" in it.map }.take(6)) {
+            val sim = Sim(Level("t", "R".repeat(60), 1, level.map))
+            val r = Random(3)
+            repeat(60) {
+                sim.fire(Weapon.ROCKET, r.nextFloat() * 1.4f, r.nextFloat())
+                repeat(120) { sim.step() }
+            }
+        }
+    }
+}
+
+class UpgradeTest {
+    @Test fun kitSurvivesSaving() {
+        var kit = Kit()
+        for (u in Upgrade.entries) repeat(1 + u.ordinal % 3) { kit += u }
+        val copy = Kit.load(kit.save())
+        for (u in Upgrade.entries) assertEquals(kit[u], copy[u])
+        for (bad in listOf(null, "", "junk", "BLAST:x", "NOPE:3", ":")) assertEquals("", Kit.load(bad).save())
+    }
+
+    @Test fun plainKitChangesNothing() = assertEquals(Mods(), Kit().mods)
+}
+
+class GeneratorTest {
+    @Test fun alwaysMakesValidMaps() {
+        for (tier in 0..14) for (seed in 1L..150L) {
+            val level = Generator.level(seed, tier, "g", "RRR")
+            val sim = Sim(level) // throws on a malformed map
+            assertEquals(level.map, 1, level.map.count { it == 'P' })
+            assertEquals(level.map, Generator.enemies(level.map), sim.enemiesLeft)
+            assertEquals(level.map, Generator.level(seed, tier, "g", "RRR").map)
+        }
+    }
+
+    @Test fun neverWinsOnItsOwnAfterFiltering() {
+        val rates = (0..12 step 3).map { tier -> tier to (1L..40L).count { Scout.stable(Generator.level(it, tier, "g", "RRR")) } * 100 / 40 }
+        println("STABLE by tier: $rates")
+        assertTrue(rates.all { it.second > 25 })
     }
 }

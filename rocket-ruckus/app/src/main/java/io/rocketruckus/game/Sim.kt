@@ -1,5 +1,7 @@
 package io.rocketruckus.game
 
+import java.util.concurrent.locks.ReentrantLock
+import kotlin.concurrent.withLock
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.cos
@@ -21,11 +23,11 @@ import org.jbox2d.dynamics.BodyType
 import org.jbox2d.dynamics.FixtureDef
 import org.jbox2d.dynamics.World
 import org.jbox2d.dynamics.contacts.Contact
+import org.jbox2d.dynamics.joints.DistanceJointDef
 import org.jbox2d.dynamics.joints.Joint
 import org.jbox2d.dynamics.joints.RevoluteJointDef
-import org.jbox2d.dynamics.joints.RopeJointDef
 
-enum class Kind { GROUND, STEEL, RAMP, PLAYER, WOOD, STONE, GLASS, TNT, BOULDER, IRON, ENEMY, HEAD, LIMB, SHOT, BOMBLET, CHIP }
+enum class Kind { GROUND, STEEL, RAMP, PLAYER, WOOD, STONE, GLASS, TNT, BOULDER, IRON, ENEMY, BRUTE, FLOATER, HEAD, LIMB, SHOT, BOMBLET, CHIP }
 
 /** What a physics body represents. [hw] and [hh] are half sizes in metres. */
 class Thing(val kind: Kind, val hw: Float, val hh: Float, val look: Kind = kind) {
@@ -37,6 +39,7 @@ class Thing(val kind: Kind, val hw: Float, val hh: Float, val look: Kind = kind)
     var fuse = -1f
     var touched = false
     var doomed = false
+    val isEnemy get() = kind == Kind.ENEMY || kind == Kind.BRUTE || kind == Kind.FLOATER
     val x get() = body.position.x
     val y get() = body.position.y
     val angle get() = body.angle
@@ -50,8 +53,18 @@ class Event(val cue: Cue, val x: Float, val y: Float, val size: Float)
 
 enum class Status { PLAYING, WON, LOST }
 
+/** Effects of bought upgrades. The defaults change nothing. */
+data class Mods(
+    val blast: Float = 1f, // radius of the player's own blasts
+    val force: Float = 1f, // how hard those blasts hit
+    val speed: Float = 1f, // launch speed
+    val shrapnel: Int = 0, // bomblets thrown by rockets and grenades
+    val chain: Int = 0, // enemies explode when they go down
+    val pierce: Boolean = false, // steel no longer shields
+)
+
 /** One attempt at a level. Metres, seconds, y up, ground at 0. Knows nothing about Android. */
-class Sim(val level: Level) {
+class Sim(val level: Level, val mods: Mods = Mods()) {
     companion object {
         const val WIDTH = 12
         const val GRAVITY = 14f
@@ -61,7 +74,11 @@ class Sim(val level: Level) {
         private const val LOOSE = 2
         private const val MISSILE = 4
 
-        fun speed(power: Float) = 5f + 13f * power
+        /**
+         * JBox2D keeps a few static scratch variables, so two worlds must never step at once.
+         * Fair, so the game on screen never waits for more than one step of a background one.
+         */
+        private val oneAtATime = ReentrantLock(true)
     }
 
     val things = ArrayList<Thing>()
@@ -76,8 +93,10 @@ class Sim(val level: Level) {
         private set
     var playerY = 0f
         private set
-    val enemiesLeft get() = things.count { it.kind == Kind.ENEMY && !it.doomed }
+    val enemiesLeft get() = things.count { it.isEnemy && !it.doomed }
     val shotsLeft get() = ammo.values.sum()
+
+    fun speed(power: Float) = (5f + 13f * power) * mods.speed
 
     private val world = World(Vec2(0f, -GRAVITY))
     private var cooldown = 0f
@@ -120,6 +139,12 @@ class Sim(val level: Level) {
                     'T' -> block(Kind.TNT, x, mid - 0.05f, 0.33f, 0.45f, 0.8f)
                     'O' -> ball(Kind.BOULDER, x, mid - 0.04f, 0.46f, 1.8f)
                     'E' -> add(Thing(Kind.ENEMY, 0.2f, 0.46f), box(0.2f, 0.46f), x, bottom + 0.46f, 1f, friction = 0.7f)
+                    'A' -> add(Thing(Kind.BRUTE, 0.27f, 0.49f), box(0.27f, 0.49f), x, bottom + 0.49f, 4.5f, friction = 0.25f).body.angularDamping = 6f
+                    'F' -> add(Thing(Kind.FLOATER, 0.2f, 0.46f), box(0.2f, 0.46f), x, mid, 1f).body.apply {
+                        gravityScale = 0f
+                        linearDamping = 1.2f
+                        angularDamping = 3f
+                    }
                     'P' -> {
                         playerX = x
                         playerY = bottom
@@ -132,7 +157,7 @@ class Sim(val level: Level) {
                         block(Kind.WOOD, x, bottoms[last] + h, 0.17f, h, 0.7f)
                     }
                     'Q' -> {
-                        val above = (r - 1 downTo 0).first { rows[it][c] == '#' }
+                        val above = (r - 1 downTo 0).first { rows[it][c] in "#-" }
                         hang(ball(Kind.IRON, x, mid, 0.42f, 5f), x, bottoms[above])
                     }
                 }
@@ -156,12 +181,13 @@ class Sim(val level: Level) {
         add(Thing(kind, r, r), circle(r), x, y, density, friction = 0.5f)
 
     private fun hang(ball: Thing, x: Float, top: Float) {
-        val def = RopeJointDef()
+        // Not RopeJoint: in this JBox2D version it leaks pooled objects until the world crashes.
+        val def = DistanceJointDef()
         def.bodyA = things.first { it.kind == Kind.GROUND }.body
         def.bodyB = ball.body
         def.localAnchorA.set(def.bodyA.getLocalPoint(Vec2(x, top)))
         def.localAnchorB.set(0f, ball.hh)
-        def.maxLength = top - ball.y - ball.hh
+        def.length = top - ball.y - ball.hh
         def.collideConnected = true
         ropes.add(Rope(world.createJoint(def), x, top, ball))
     }
@@ -227,10 +253,14 @@ class Sim(val level: Level) {
     // ---- Stepping ----
 
     /** Advances one tick. [scale] below 1 gives slow motion. */
-    fun step(scale: Float = 1f) {
+    fun step(scale: Float = 1f) = oneAtATime.withLock { tick(scale) }
+
+    private fun tick(scale: Float) {
         val dt = DT * scale
         cooldown -= dt
         for (t in things) if (t.kind == Kind.SHOT && t.weapon == Weapon.VORTEX && t.touched) pull(t)
+        // Brutes brace themselves, so it takes more than a nudge to topple one.
+        for (t in things) if (t.kind == Kind.BRUTE && abs(t.angle) > 0.02f && abs(t.angle) < 0.7f) t.body.applyTorque(-t.angle * 45f)
         world.step(dt, 8, 4)
 
         for (t in things.toList()) {
@@ -248,7 +278,7 @@ class Sim(val level: Level) {
                     } else t.doomed = true
                 }
                 Kind.BOMBLET -> if (t.touched && t.age > 0.2f) t.doomed = true
-                Kind.ENEMY -> if (abs(t.angle) > 1.1f) t.doomed = true
+                Kind.ENEMY, Kind.BRUTE, Kind.FLOATER -> if (abs(t.angle) > 1.1f) t.doomed = true
                 else -> {}
             }
             if (t.age > t.life || t.body.type == BodyType.DYNAMIC && (t.y < -3 || abs(t.x - 6) > 30)) remove(t)
@@ -266,22 +296,33 @@ class Sim(val level: Level) {
             Kind.SHOT -> {
                 remove(t)
                 when (t.weapon) {
-                    Weapon.ROCKET -> explode(x, y, 1.6f)
-                    Weapon.GRENADE -> explode(x, y, 1.9f)
-                    Weapon.VORTEX -> explode(x, y, 1.7f)
+                    Weapon.ROCKET -> { explode(x, y, 1.6f * mods.blast, true); scatter(x, y, mods.shrapnel) }
+                    Weapon.GRENADE -> { explode(x, y, 1.9f * mods.blast, true); scatter(x, y, mods.shrapnel) }
+                    Weapon.VORTEX -> explode(x, y, 1.7f * mods.blast, true)
                     Weapon.CLUSTER -> {
-                        explode(x, y, 1.1f)
-                        for (i in -2..2) add(
-                            Thing(Kind.BOMBLET, 0.1f, 0.1f), circle(0.1f), x, y + 0.1f, 1f, category = MISSILE,
-                            mask = SOLID, velocity = Vec2(i * 1.9f, 6.5f - abs(i)),
-                        )
+                        explode(x, y, 1.1f * mods.blast, true)
+                        scatter(x, y, 5)
                     }
                 }
             }
-            Kind.BOMBLET -> { remove(t); explode(x, y, 1.2f) }
-            Kind.TNT -> { remove(t); explode(x, y, 2.4f) }
-            Kind.ENEMY -> { ragdoll(t, v); cue(Cue.KILL, x, y) }
+            Kind.BOMBLET -> { remove(t); explode(x, y, 1.2f * mods.blast, true) }
+            Kind.TNT -> { remove(t); explode(x, y, 2.4f, false) }
+            Kind.ENEMY, Kind.BRUTE, Kind.FLOATER -> {
+                ragdoll(t, v)
+                cue(Cue.KILL, x, y)
+                if (mods.chain > 0) explode(x, y, 0.7f + 0.3f * mods.chain, true)
+            }
             else -> shatter(t, v)
+        }
+    }
+
+    private fun scatter(x: Float, y: Float, n: Int) {
+        for (i in 0 until n) {
+            val side = i - (n - 1) / 2f
+            add(
+                Thing(Kind.BOMBLET, 0.1f, 0.1f), circle(0.1f), x, y + 0.1f, 1f, category = MISSILE,
+                mask = SOLID, velocity = Vec2(side * 1.9f, 6.5f - abs(side)),
+            )
         }
     }
 
@@ -290,6 +331,14 @@ class Sim(val level: Level) {
         world.destroyBody(t.body)
         things.remove(t)
     }
+
+    /** True when nothing worth waiting for is happening. */
+    val calm: Boolean
+        get() = things.none {
+            it.kind == Kind.SHOT || it.kind == Kind.BOMBLET || it.fuse > 0 ||
+                it.kind != Kind.CHIP && it.kind != Kind.LIMB && it.kind != Kind.HEAD &&
+                it.body.type == BodyType.DYNAMIC && (it.body.linearVelocity.length() > 0.05f || abs(it.body.angularVelocity) > 0.05f)
+        }
 
     private fun judge(dt: Float) {
         if (status != Status.PLAYING) return
@@ -310,7 +359,7 @@ class Sim(val level: Level) {
 
     // ---- Damage ----
 
-    private fun explode(x: Float, y: Float, radius: Float) {
+    private fun explode(x: Float, y: Float, radius: Float, mine: Boolean) {
         cue(Cue.BOOM, x, y, radius)
         val centre = Vec2(x, y)
         for (rope in ropes.toList()) {
@@ -327,26 +376,29 @@ class Sim(val level: Level) {
             local.set(local.x.coerceIn(-t.hw, t.hw), local.y.coerceIn(-t.hh, t.hh))
             val near = t.body.getWorldPoint(local)
             val d = hypot(near.x - x, near.y - y)
-            if (d > radius || shielded(centre, near)) continue
-            val force = 1 - d / radius
+            if (d > radius || !(mine && mods.pierce) && shielded(centre, near)) continue
+            val force = (1 - d / radius) * if (mine) mods.force else 1f
             val dx = t.x - x
             val dy = t.y - y + 0.35f // lift, so things fly rather than scrape
             val length = max(0.1f, hypot(dx, dy))
             val dv = (2f + 9f * force) * when (t.kind) {
                 Kind.STONE, Kind.BOULDER -> 0.6f
+                Kind.BRUTE -> 0.35f
                 Kind.IRON -> 0.45f
                 else -> 1f
             }
             val push = Vec2(dx / length * dv, dy / length * dv).mulLocal(t.body.mass)
             // Push at the nearest corner a little, for some spin.
-            val at = Vec2(t.x + (near.x - t.x) * 0.3f, t.y + (near.y - t.y) * 0.3f)
+            val lean = if (t.kind == Kind.BRUTE) 0f else 0.3f
+            val at = Vec2(t.x + (near.x - t.x) * lean, t.y + (near.y - t.y) * lean)
             t.body.applyLinearImpulse(push, at)
             when (t.kind) {
                 Kind.WOOD -> if (force > 0.4f) t.doomed = true
                 Kind.STONE -> if (force > 0.65f) t.doomed = true
                 Kind.GLASS -> if (force > 0.05f) t.doomed = true
                 Kind.TNT -> if (force > 0.1f && t.fuse < 0) t.fuse = 0.12f
-                Kind.ENEMY -> if (force > 0.15f) t.doomed = true
+                Kind.ENEMY, Kind.FLOATER -> if (force > 0.15f) t.doomed = true
+                Kind.BRUTE -> if (force > 0.5f) t.doomed = true
                 else -> {}
             }
         }
@@ -405,10 +457,13 @@ class Sim(val level: Level) {
         val c = cos(a)
         val s = sin(a)
         val group = -1
-        fun at(lx: Float, ly: Float) = Vec2(e.x + lx * c - ly * s, e.y + lx * s + ly * c)
-        fun part(kind: Kind, lx: Float, ly: Float, hw: Float, hh: Float): Thing {
+        val big = if (e.kind == Kind.BRUTE) 1.2f else 1f
+        fun at(lx: Float, ly: Float) = Vec2(e.x + (lx * c - ly * s) * big, e.y + (lx * s + ly * c) * big)
+        fun part(kind: Kind, lx: Float, ly: Float, w: Float, h: Float): Thing {
             val p = at(lx, ly)
-            return add(Thing(kind, hw, hh, Kind.ENEMY), if (kind == Kind.HEAD) circle(hw) else box(hw, hh), p.x, p.y, 0.9f,
+            val hw = w * big
+            val hh = h * big
+            return add(Thing(kind, hw, hh, e.kind), if (kind == Kind.HEAD) circle(hw) else box(hw, hh), p.x, p.y, 0.9f,
                 bounce = 0.2f, angle = a, category = LOOSE, mask = SOLID, group = group, velocity = v, spin = e.body.angularVelocity)
         }
         fun join(p: Thing, q: Thing, lx: Float, ly: Float, limit: Float) {
@@ -457,6 +512,8 @@ class Sim(val level: Level) {
         private fun harm(t: Thing, hit: Float) {
             when (t.kind) {
                 Kind.ENEMY -> if (hit > 2.6f) t.doomed = true
+                Kind.FLOATER -> if (hit > 0.8f) t.doomed = true
+                Kind.BRUTE -> if (hit > 14f) t.doomed = true
                 Kind.GLASS -> if (hit > 2.2f) t.doomed = true
                 Kind.WOOD -> if (hit > 11f) t.doomed = true
                 Kind.TNT -> if (hit > 5f && t.fuse < 0) t.fuse = 0.05f

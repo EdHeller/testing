@@ -11,8 +11,8 @@ android {
         applicationId = "io.rocketruckus.game"
         minSdk = 24
         targetSdk = 35
-        versionCode = 2
-        versionName = "1.1"
+        versionCode = 3
+        versionName = "1.2"
     }
 
     buildTypes {
@@ -42,6 +42,6 @@ dependencies {
 }
 
 tasks.withType<Test> {
-    maxParallelForks = 4
+    maxParallelForks = Runtime.getRuntime().availableProcessors().coerceAtMost(4)
     testLogging.showStandardStreams = true
 }

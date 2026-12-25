@@ -32,6 +32,7 @@ class GameView(context: Context, private val sound: Sound) : View(context) {
     /** When false the scene still moves but shots are ignored. */
     var interactive = false
     private var reported = false
+    private var sight = 42
     private var theme = THEMES[0]
 
     // World to screen
@@ -80,10 +81,12 @@ class GameView(context: Context, private val sound: Sound) : View(context) {
 
     init { contentDescription = context.getString(R.string.app_name) }
 
-    fun start(index: Int) {
-        sim = Sim(Levels.all[index])
+    /** [scenery] picks the background; [sight] is how many ticks of flight the aiming dots show. */
+    fun start(level: Level, mods: Mods, sight: Int, scenery: Int) {
+        sim = Sim(level, mods)
+        this.sight = sight
         weapon = Weapon.entries.first { it.name[0] == sim.level.shots[0] }
-        theme = THEMES[index / 5 % THEMES.size]
+        theme = THEMES[scenery % THEMES.size]
         reported = false
         aiming = false
         pointer = -1
@@ -325,20 +328,20 @@ class GameView(context: Context, private val sound: Sound) : View(context) {
         val m = sim.muzzle(angle)
         var x = m.x
         var y = m.y
-        val v = Sim.speed(power)
+        val v = sim.speed(power)
         val vx = cos(angle) * v
         var vy = sin(angle) * v
         // Only the start of the arc is shown; the rest is skill.
-        for (i in 1..42) {
+        for (i in 1..sight) {
             vy -= Sim.GRAVITY * Sim.DT
             x += vx * Sim.DT
             y += vy * Sim.DT
             if (y < 0) break
             if (i % 3 == 0) {
                 fill.color = INK
-                c.drawCircle(sx(x), sy(y), scale * (0.125f - i * 0.0013f), fill)
+                c.drawCircle(sx(x), sy(y), scale * (0.125f - 0.055f * i / sight), fill)
                 fill.color = 0xFFFFFFFF.toInt()
-                c.drawCircle(sx(x), sy(y), scale * (0.085f - i * 0.0012f), fill)
+                c.drawCircle(sx(x), sy(y), scale * (0.085f - 0.05f * i / sight), fill)
             }
         }
     }
@@ -433,8 +436,26 @@ class GameView(context: Context, private val sound: Sound) : View(context) {
                 fill.color = 0x26000000
                 c.drawCircle(w * 0.3f, w * 0.35f, w * 0.2f, fill)
             }
-            Kind.ENEMY -> drawEnemy(c)
-            Kind.HEAD -> head(c, 0f, 0f, dead = true)
+            Kind.ENEMY -> drawEnemy(c, ENEMY)
+            Kind.BRUTE -> {
+                c.scale(1.2f, 1.08f)
+                drawEnemy(c, BRUTE)
+                fill.color = STEEL // helmet
+                val r = 0.19f * scale
+                c.drawArc(-r, -0.29f * scale - r, r, -0.29f * scale + r, 180f, 180f, true, fill)
+                c.drawArc(-r, -0.29f * scale - r, r, -0.29f * scale + r, 180f, 180f, true, line)
+            }
+            Kind.FLOATER -> {
+                val top = -0.46f * scale
+                c.drawLine(0f, top, 0f, top - 0.3f * scale, line)
+                fill.color = 0xFFFF6FA3.toInt()
+                c.drawOval(-0.3f * scale, top - 0.95f * scale, 0.3f * scale, top - 0.25f * scale, fill)
+                c.drawOval(-0.3f * scale, top - 0.95f * scale, 0.3f * scale, top - 0.25f * scale, line)
+                fill.color = 0x66FFFFFF
+                c.drawCircle(-0.1f * scale, top - 0.72f * scale, 0.07f * scale, fill)
+                drawEnemy(c, ENEMY)
+            }
+            Kind.HEAD -> head(c, 0f, 0f, dead = true, r = t.hw * scale)
             Kind.LIMB -> slab(c, w, h, DEAD, 0.06f)
             Kind.CHIP -> {
                 val k = ((t.life - t.age) / 0.5f).coerceIn(0f, 1f)
@@ -449,9 +470,8 @@ class GameView(context: Context, private val sound: Sound) : View(context) {
         }
     }
 
-    private fun head(c: Canvas, x: Float, y: Float, dead: Boolean) {
-        val r = 0.17f * scale
-        fill.color = if (dead) DEAD else ENEMY
+    private fun head(c: Canvas, x: Float, y: Float, dead: Boolean, skin: Int = DEAD, r: Float = 0.17f * scale) {
+        fill.color = skin
         c.drawCircle(x, y, r, fill)
         c.drawCircle(x, y, r, line)
         fill.color = INK
@@ -471,13 +491,13 @@ class GameView(context: Context, private val sound: Sound) : View(context) {
         }
     }
 
-    private fun drawEnemy(c: Canvas) {
+    private fun drawEnemy(c: Canvas, skin: Int) {
         val s = scale
         // Same proportions as the ragdoll in Sim, so the switch is seamless.
         fun part(x: Float, y: Float, hw: Float, hh: Float) {
             c.save()
             c.translate(x * s, -y * s)
-            slab(c, hw * s, hh * s, ENEMY, 0.06f)
+            slab(c, hw * s, hh * s, skin, 0.06f)
             c.restore()
         }
         for (k in intArrayOf(-1, 1)) {
@@ -485,7 +505,7 @@ class GameView(context: Context, private val sound: Sound) : View(context) {
             part(k * 0.08f, -0.32f, 0.06f, 0.14f)
         }
         part(0f, -0.03f, 0.13f, 0.17f)
-        head(c, 0f, -0.29f * s, dead = false)
+        head(c, 0f, -0.29f * s, dead = false, skin = skin)
     }
 
     private fun drawShot(c: Canvas, t: Thing) {
@@ -603,6 +623,7 @@ class GameView(context: Context, private val sound: Sound) : View(context) {
         private const val STONE = 0xFFB9AFA6.toInt()
         private const val GLASS = 0xFFA5E8F5.toInt()
         private const val ENEMY = 0xFF9BE33B.toInt()
+        private const val BRUTE = 0xFFFF8A5B.toInt()
         private const val DEAD = 0xFFC9CDBF.toInt()
         private const val GRENADE = 0xFF57B65F.toInt()
         private const val CLUSTER = 0xFFFFC93C.toInt()
@@ -622,6 +643,9 @@ class GameView(context: Context, private val sound: Sound) : View(context) {
             Theme(0xFF4FB4E8.toInt(), 0xFFE3F6F2.toInt(), 0xFFFFF6D0.toInt(), 0xFF9AD3D9.toInt(), 0xFF62B3AE.toInt(), 0xFF2C5A56.toInt(), 0xFF46917A.toInt()),
             Theme(0xFFE8743B.toInt(), 0xFFFFE0A0.toInt(), 0xFFFFF4D6.toInt(), 0xFFE09A5C.toInt(), 0xFFB9683F.toInt(), 0xFF6B3427.toInt(), 0xFF96502F.toInt()),
             Theme(0xFF10153A.toInt(), 0xFF5A4A9C.toInt(), 0xFFEDEBFF.toInt(), 0xFF3B3578.toInt(), 0xFF2A2658.toInt(), 0xFF171433.toInt(), 0xFF3D3873.toInt()),
+            Theme(0xFF7FA6C9.toInt(), 0xFFF3F7FB.toInt(), 0xFFFFFFFF.toInt(), 0xFFC3D5E6.toInt(), 0xFF93AFC9.toInt(), 0xFF5B7691.toInt(), 0xFFF5FAFF.toInt()),
+            Theme(0xFF1F6F6B.toInt(), 0xFFC9E8A8.toInt(), 0xFFFFF7C2.toInt(), 0xFF4E9C7B.toInt(), 0xFF2F7560.toInt(), 0xFF1D4038.toInt(), 0xFF5BA15A.toInt()),
+            Theme(0xFF3A0F2E.toInt(), 0xFFFF6B4A.toInt(), 0xFFFFD28A.toInt(), 0xFF8C2F45.toInt(), 0xFF5E1D3A.toInt(), 0xFF2A0E22.toInt(), 0xFFB23A3A.toInt()),
         )
     }
 }
