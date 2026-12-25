@@ -1927,7 +1927,10 @@ def phase_storm(run):
             continue
         elif mapsig(r) == (64, 56):                                # arena 141: up through the lamps on the left, right through five bars, down, left into the engine
             x, y = r.pos()
-            if x < 100:
+            sc = RealScene(r)
+            if sc.plane[20 * sc.W + 52] == 8:                     # ring 156: the upper corridor is a dead end (wall at (416,160)); down, right through the five bars at y 328-390, up, left into the engine
+                leg = (K.K_RIGHT if x < 100 and y < 320 else K.K_DOWN if x < 200 and y < 345 else K.K_RIGHT if x < 385 and y > 320 else K.K_UP if y > 246 else K.K_LEFT)
+            elif x < 100:
                 leg = K.K_RIGHT
             elif x < 200 and y > 125:
                 leg = K.K_UP
@@ -4282,12 +4285,12 @@ def _legs(run, legs, tries=3):
     return True
 
 
-def _bluff_up(run):
+def _bluff_up(run, level=4):
     """Callmigh Bluff from 152 up to cave level 4 (154, y < 1000). Every level has a rope out of the well of the level below (hover up); between the ropes the way goes out onto the cliff's platforms (153) and
-    in by the other cave door. The red chest at (392,1656) is a mimic. Level 3's gold chest: Duke Swellington, who rides along (first visit)."""
+    in by the other cave door. The red chest at (392,1656) is a mimic. Level 3's gold chest: Duke Swellington, who rides along (first visit). level=3: stops on level 3's right platform (153, (458,1750))."""
     r = run.real
     x, y, room = (lambda: r.pos()[0]), (lambda: r.pos()[1]), (lambda: _room_id(r))
-    ok = _legs(run, [
+    legs = [
         ("g:200,330 g:250,60 x:U w:40", lambda: room() == 153),
         ("g:225,3040 g:225,2860 g:384,2850 g:384,2700 x:U w:40", lambda: room() == 154),
         ("g:432,2530 d:U w:20 b:D g:432,2404 c:12 w:30", lambda: y() < 2300),                                                # level 1 -> 2
@@ -4296,8 +4299,10 @@ def _bluff_up(run):
         ("g:190,2140 g:200,2040 g:112,1985 g:112,1945 c:12 w:30", lambda: y() < 1800),                                       # -> 3
         ("g:64,1500 g:90,1555 g:120,1530 g:250,1518 g:370,1518 g:412,1550 g:455,1580 g:458,1690 x:D w:20", lambda: room() == 153),
         ("g:458,1822 g:370,1815 g:270,1800 g:170,1812 g:64,1825 g:64,1740 x:U w:20", lambda: room() == 154),
-        ("g:110,1640 g:180,1650 g:210,1645 g:205,1500 g:208,1480", lambda: y() < 1500)], tries=4)
-    if not ok:
+        ("g:110,1640 g:180,1650 g:210,1645 g:205,1500 g:208,1480", lambda: y() < 1500)]
+    if level == 3:
+        return _legs(run, legs[:7], tries=4)
+    if not _legs(run, legs, tries=4):
         return False
     _dash(r, pygame.K_UP)
     story_control(run, "Duke", limit=4000, skip=60, every=60)
@@ -5028,12 +5033,12 @@ def phase_summit(run):
     return _exit(run, 0x15, to=155) and _exit(run, 0x11, to=156)
 
 
-def phase_top_ring(run):
-    """The ring on top of Callmigh Bluff (156): a tank of 430 HP."""
+def phase_top_ring(run, most=99):
+    """The ring on top of Callmigh Bluff (156): a tank of 430 HP against our 160. Our boulders and shells are shot down (15 HP in 8,800 frames), but his own ammo does about 40 a piece: raids all the time."""
     r = run.real
     if _room_id(r) == 156 and not _ring_call(run):
         return False
-    if not phase_feathers(run, waits=(1, 90, 260, 40, 150, 310)):
+    if not phase_feathers(run, waits=(90, 60, 5, 40, 150, 200), battle=lambda run, **kw: phase_tank_raid(run, most=most, **kw)):
         return False
     story_control(run, "ring", limit=6000, skip=200, every=60)
     run.checkpoint("top_ring")
@@ -5041,15 +5046,188 @@ def phase_top_ring(run):
 
 
 def phase_top_ring_raid(run):
-    """The same with raids for the enemy's ammo first."""
+    return phase_top_ring(run, most=5)
+
+
+def phase_long_rope(run):
+    """After the ring: 155 -> top of 153, the coiled rope at (264,312) is dashed off the edge (flag 409) and he slides down to the left ledge of level 1 -> cave door (128,2744) -> exit 13 of 154 ->
+    163 -> 164, the statue there fills all hearts. North of it: boss 5."""
     r = run.real
-    if _room_id(r) == 156 and not _ring_call(run):
+    room, y = (lambda: _room_id(r)), (lambda: r.pos()[1])
+    if not _legs(run, [("g:40,130 h:L,60", lambda: room() == 155),
+                       ("g:300,225 g:160,200 g:75,300 g:75,360 x:D w:40", lambda: room() == 153)], tries=6):
         return False
-    if not phase_feathers(run, waits=(60, 5, 40, 150, 200, 310), battle=lambda run, **kw: phase_tank_raid(run, most=2, **kw)):
+    if not _legs(run, [("g:350,95 g:200,95 g:120,150 g:120,200 h:R,40 g:250,200 g:264,286 d:D w:200 h:D,30 w:260" if r.pos()[0] > 200 else
+                        "g:85,60 g:120,150 g:120,200 h:R,40 g:250,200 g:264,286 d:D w:200 h:D,30 w:260", lambda: y() > 2000),
+                       ("g:128,2775 h:U,80 w:30", lambda: room() == 154)], tries=4):
         return False
-    story_control(run, "ring", limit=6000, skip=200, every=60)
-    run.checkpoint("top_ring")
+    run.say("long rope down", r.flag(409))
+    return _exit(run, 0x13, to=163) and _exit(run, 0x20, to=164)
+
+
+PROJECTILES = 0x0213E880                         # the game's list of projectiles: 80 records of 0x74 bytes, +0 x, +4 y, +0x14 z (fixed point /256), +0x54 type (0 = free), +0x55 state
+
+
+def _shots(r, kinds):
+    """The projectiles of these types in flight: (type, state, x, y, z)."""
+    u, out = r.emu.memory.unsigned, []
+    for k in range(80):
+        a = PROJECTILES + k * 0x74
+        t = u.read_byte(a + 0x54)
+        if t in kinds:
+            sg = lambda v: (v - (1 << 32) if v >> 31 else v) / 256.0
+            out.append((t, u.read_byte(a + 0x55), sg(u.read_long(a)), sg(u.read_long(a + 4)), sg(u.read_long(a + 0x14))))
+    return out
+
+
+def phase_loon(run, limit=30000):
+    """Boss 5, Harvest Loon (165, actor slot 10, 12 HP). He hovers over the abyss where nothing thrown gets to him; his sickles (projectile 0x64) have to go back: with the slime knight (type 7) on the head the
+    Y button swings the sword (projectile 0x0d), which sends a sickle off the way Rocket looks. So: knight on the head, below the boss, look up, swing when a sickle is close."""
+    r = run.real
+    K = pygame
+    u = r.emu.memory.unsigned
+    if _room_id(r) == 164:
+        _exit(run, 0x11, to=165)
+        story_control(run, "Harvest Loon", limit=6000, skip=60, every=60)
+    f0, hp, swings, tap = r.f, None, 0, 0
+    boss = lambda: _actor_pos(r, 10)
+
+    def go(x, y, tol=3):
+        dx, dy = x - r.pos()[0], y - r.pos()[1]
+        return ({K.K_RIGHT} if dx > tol else {K.K_LEFT} if dx < -tol else set()) | ({K.K_DOWN} if dy > tol else {K.K_UP} if dy < -tol else set())
+    while r.f - f0 < limit and _room_id(r) == 165:
+        b, me, st = boss(), r.pos(), _actor_pos(r, 0)[2]
+        now = (b[3], _actor_pos(r, 0)[3])
+        if now != hp:
+            hp = now
+            run.say("Loon: %d HP, Rocket %d half hearts, boss state %d at %d, me %s, frame %d" % (now + (b[2], b[0], [round(v) for v in me], r.f - f0)))
+        if st in (117, 30) or b[3] <= 0 or b[3] > 12 or r.flag(411):
+            break
+        if st in (157, 159):
+            r.frame({K.K_z} if r.f % 24 < 3 else set())
+            continue
+        if st not in (0, 1, 2, 138):
+            r.frame(())
+            continue
+        sickles = [q for q in _shots(r, (0x64,)) if q[1] <= 1]
+        big = [(0x57, 0) + tuple(_actor_pos(r, k)[:2]) + (0,) for k in range(20, 24) if _actor_pos(r, k)[2] in (0x23, 0x24, 0x25)]
+        near = [q for q in sickles + big if abs(q[2] - me[0]) < 26 and -44 < q[3] - me[1] < 10]
+        low = [q for q in big if q[3] > 296]                      # his big scythe sweeps along the ground from the left corner, 1 px a frame: charge on the spot, let go, fly over it to the left
+        if low and st in (0, 2) and 10 < me[0] - low[0][2] < 66:
+            for keys, n in (({K.K_z}, 24), ((), 3), ({K.K_LEFT}, 45)):
+                for _ in range(n):
+                    r.frame(keys)
+            continue
+        if low and me[0] - low[0][2] >= 66 and me[0] < 150:       # room to land is needed
+            r.frame(go(180, 308))
+            continue
+        near = [q for q in near if q not in low]
+        reapers = [q for q in _shots(r, (0x66,)) if q[1] == 2 and abs(q[2] - me[0]) < 46 and -56 < q[3] - me[1] < 40]     # the last four HP: little reapers fly at him, the sword sends them back as well
+        if _pile(run):
+            if (near or reapers) and tap <= 0:
+                q = min(near + reapers, key=lambda q: abs(q[2] - me[0]) + abs(q[3] - me[1]))
+                dx, dy = q[2] - me[0], q[3] - me[1]
+                look = K.K_UP if q in near or (dy < 0 and abs(dy) >= abs(dx) * 0.7) else K.K_DOWN if abs(dy) > abs(dx) else K.K_RIGHT if dx > 0 else K.K_LEFT
+                for n in range(3):
+                    r.frame({look})
+                for n in range(4):
+                    r.frame({K.K_a})
+                swings, tap = swings + 1, 8
+            else:
+                tap -= 1
+                r.frame(go(min(max(b[0], 40), 205), 300))
+            continue
+        knights = [(abs(x - me[0]) + abs(y - me[1]), x, y, k) for k, x, y, c, q in _actors(r) if k > 23 and _type(r, k) == 7 and u.read_byte(0x2143b20 + k * 0x11c + 0x3e) == 165]
+        if near or not knights:                                   # out of the sickles' way
+            q = near[0] if near else (0, 0, b[0], 0, 0)
+            r.frame({K.K_LEFT} if (me[0] < q[2] and me[0] > 45) or me[0] > 200 else {K.K_RIGHT})
+        else:
+            d, x, y, k = min(knights)
+            if d > 60 or abs(y - me[1]) > 14:
+                r.frame(go(x + (42 if x < me[0] else -42), min(max(y, 292), 316)))
+            else:
+                _dash_into(run, x, y)
+    run.say("Loon: over,", boss(), "Rocket", _actor_pos(r, 0), swings, "swings", r.f - f0, "frames", "flag", r.flag(411))
+    if boss()[3] > 0 and not r.flag(411):
+        return False
+    story_control(run, "Loon beaten", limit=9000, skip=120, every=60)
+    run.checkpoint("loon")
     return True
+
+
+def phase_loon_home(run):
+    """Behind Harvest Loon: 166, the captive in the chest (184,184), and home."""
+    r = run.real
+    if _room_id(r) == 165 and r.pos()[1] > 60:
+        _steps(run, "g:126,285 h:U,60 g:126,110 g:126,40 x:U w:60")
+    if _room_id(r) == 165 and r.pos()[1] < 60:
+        _hold(r, {pygame.K_UP}, 90, lambda: _room_id(r) == 166)
+    for _ in range(900):                                          # no story_control here: its test steps lead out of the door again
+        if _room_id(r) == 166 and _actor_pos(r, 0)[2] == 0:
+            break
+        r.frame({pygame.K_z} if _actor_pos(r, 0)[2] == 157 and r.f % 24 < 3 else set())
+    if _room_id(r) != 166:
+        return False
+    if _pile(run):
+        _hold(r, {pygame.K_x}, 3, lambda: False)
+        _hold(r, set(), 40, lambda: False)
+    for _ in range(5):
+        _goto(run, 184, 232, patience=2)
+        _dash(r, pygame.K_UP)
+        if _hold(r, set(), 60, lambda: _actor_pos(r, 0)[2] == 157) or _actor_pos(r, 0)[2] == 157:
+            break
+    last, tries = None, 0
+    for n in range(20000):
+        k = (_room_id(r), _actor_pos(r, 0)[2])
+        if k != last:
+            run.say("home from the bluff:", n, k, [round(v) for v in r.pos()], len(_saved(run)))
+            last = k
+        if k[1] == 0 and k[0] in (0, 6):
+            break
+        if k == (166, 0):                                         # the bishop is free, the winged portal turns: onto it
+            for _ in range(8):                                    # he wants to come along: onto the head with him, the knight stays here
+                if any(_type(r, k) == 162 for k in _pile(run)):
+                    break
+                if _pile(run):
+                    _hold(r, {pygame.K_x}, 3, lambda: False)
+                    _hold(r, set(), 40, lambda: False)
+                f = [(x, y) for k, x, y, c, q in _actors(r) if _type(r, k) == 162]
+                if f:
+                    _goto(run, f[0][0], f[0][1] + 44, patience=2)
+                    _dash(r, pygame.K_UP)
+                    _hold(r, set(), 40, lambda: False)
+            run.say("on the head:", [_type(r, k) for k in _pile(run)])
+            _steps(run, "g:100,190 g:142,150 h:U,40 w:30")
+            tries = tries + 1
+            if tries > 6:
+                break
+            continue
+        r.frame({pygame.K_z} if k[1] != 0 and r.f % 24 < 3 else set())
+    run.checkpoint("loon_home")
+    return _room_id(r) in (0, 6)
+
+
+def phase_stage6(run):
+    """At home after stage 5: out of the house, the story leads to the king (one more heart, flag 629 'Stage 6 Appears'), then the island map and stage 6 (icon 6)."""
+    r = run.real
+    last = None
+    for n in range(12000):
+        k = (_room_id(r), _actor_pos(r, 0)[2])
+        if k != last:
+            run.say("stage 6 story:", n, k, [round(v) for v in r.pos()])
+            last = k
+        if r.flag(629) and k[1] == 0:
+            break
+        if k[1] == 0 and k[0] == 6:
+            _steps(run, "g:200,190 g:200,330 g:132,345 g:132,390 x:D w:60")
+        r.frame({pygame.K_z} if k[1] != 0 and r.f % 24 < 3 else set())
+    run.checkpoint("stage6_king")
+    if not r.flag(629) or not _steps(run, "g:184,300 g:184,420 x:D w:60 g:288,340 g:288,385 x:D w:30"):
+        return False
+    run.layer, run.layer_sig = 0, mapsig(r)
+    phase_day4_trip_to_map(run)
+    island_map_to_icon(run, "stage 6", 6)
+    return _room_id(r) == 168
 
 
 def phase_cap_bluff(run):
@@ -5128,7 +5306,7 @@ def phase_cap_mount2(run):
     return ok
 
 
-PHASES = [("boot", phase_boot), ("leaf", phase_leaf), ("garden_free", phase_garden_free), ("garden_town", phase_garden_town), ("town_to_forest", phase_town_to_forest), ("forest_play", phase_forest_play), ("forest_puzzles1", phase_forest_puzzles1), ("forest_puzzles2", phase_forest_puzzles2), ("forest_puzzles3", phase_forest_puzzles3), ("day2", phase_day2), ("trip2", phase_trip2), ("room4", phase_room4), ("back", phase_back), ("day3", phase_day3), ("trip3", phase_trip3), ("well_boss", phase_well_boss), ("boss_arena", phase_boss_arena), ("boss", phase_boss), ("rescue", phase_rescue), ("chase", phase_chase), ("chase_after", phase_chase_after), ("day4", phase_day4), ("to_tomb", phase_to_tomb), ("tomb", phase_tomb), ("tomb_cid", phase_tomb_cid), ("tank_start", phase_tank_start), ("tank_battle", phase_tank_battle), ("tank_won", phase_tank_won), ("day5", phase_day4), ("websy", phase_websy), ("websy_battle", phase_tank_battle), ("websy_storm", phase_storm), ("workshop", phase_workshop), ("tomb2", phase_tomb2), ("feathers", phase_feathers), ("tomb2_home", phase_tomb2_home), ("day6", phase_day4), ("tomb3", phase_tomb3), ("pickles", phase_pickles), ("tomb3_home", phase_tomb3_home), ("day7", phase_day4), ("tomb4", phase_tomb4), ("pyjamas", phase_pyjamas), ("slimechanic", phase_slimechanic), ("tomb5", phase_tomb5), ("duckles", phase_duckles), ("hooly", phase_hooly), ("mountain", phase_mountain), ("mountain2", phase_mountain2), ("scale", phase_scale), ("slival_ring", phase_slival_ring), ("slival", phase_slival), ("gate", phase_gate), ("fango", phase_fango), ("fango_tank", phase_fango_tank), ("web122", phase_web122), ("well", phase_well), ("statues", phase_statues), ("pot_belly", phase_pot_belly), ("krak_home", phase_krak_home), ("alchemy", phase_alchemy), ("tank_up", phase_tank_up), ("backwoods", phase_backwoods), ("wood1", phase_wood1), ("wood2", phase_wood2), ("wood3", phase_wood3), ("bo_ring", phase_bo_ring), ("slival2", phase_slival2), ("callmigh", phase_callmigh), ("bluff", phase_bluff), ("cap_bluff", phase_cap_bluff), ("cap_tomb", phase_cap_tomb), ("cap_tomb2", phase_cap_tomb2), ("cap_mount", phase_cap_mount), ("cap_mount2", phase_cap_mount2), ("cap_forest", phase_cap_forest), ("cap_forest2", phase_cap_forest2), ("cap_mount3", phase_cap_mount3), ("cap_mount4", phase_cap_mount4), ("cap_well", phase_cap_well), ("cap_wood", phase_cap_wood), ("cap_mount5", phase_cap_mount5), ("cap_tomb3", phase_cap_tomb3), ("goonins", phase_goonins), ("summit", phase_summit), ("top_ring", phase_top_ring), ("top_ring_raid", phase_top_ring_raid)]
+PHASES = [("boot", phase_boot), ("leaf", phase_leaf), ("garden_free", phase_garden_free), ("garden_town", phase_garden_town), ("town_to_forest", phase_town_to_forest), ("forest_play", phase_forest_play), ("forest_puzzles1", phase_forest_puzzles1), ("forest_puzzles2", phase_forest_puzzles2), ("forest_puzzles3", phase_forest_puzzles3), ("day2", phase_day2), ("trip2", phase_trip2), ("room4", phase_room4), ("back", phase_back), ("day3", phase_day3), ("trip3", phase_trip3), ("well_boss", phase_well_boss), ("boss_arena", phase_boss_arena), ("boss", phase_boss), ("rescue", phase_rescue), ("chase", phase_chase), ("chase_after", phase_chase_after), ("day4", phase_day4), ("to_tomb", phase_to_tomb), ("tomb", phase_tomb), ("tomb_cid", phase_tomb_cid), ("tank_start", phase_tank_start), ("tank_battle", phase_tank_battle), ("tank_won", phase_tank_won), ("day5", phase_day4), ("websy", phase_websy), ("websy_battle", phase_tank_battle), ("websy_storm", phase_storm), ("workshop", phase_workshop), ("tomb2", phase_tomb2), ("feathers", phase_feathers), ("tomb2_home", phase_tomb2_home), ("day6", phase_day4), ("tomb3", phase_tomb3), ("pickles", phase_pickles), ("tomb3_home", phase_tomb3_home), ("day7", phase_day4), ("tomb4", phase_tomb4), ("pyjamas", phase_pyjamas), ("slimechanic", phase_slimechanic), ("tomb5", phase_tomb5), ("duckles", phase_duckles), ("hooly", phase_hooly), ("mountain", phase_mountain), ("mountain2", phase_mountain2), ("scale", phase_scale), ("slival_ring", phase_slival_ring), ("slival", phase_slival), ("gate", phase_gate), ("fango", phase_fango), ("fango_tank", phase_fango_tank), ("web122", phase_web122), ("well", phase_well), ("statues", phase_statues), ("pot_belly", phase_pot_belly), ("krak_home", phase_krak_home), ("alchemy", phase_alchemy), ("tank_up", phase_tank_up), ("backwoods", phase_backwoods), ("wood1", phase_wood1), ("wood2", phase_wood2), ("wood3", phase_wood3), ("bo_ring", phase_bo_ring), ("slival2", phase_slival2), ("callmigh", phase_callmigh), ("bluff", phase_bluff), ("cap_bluff", phase_cap_bluff), ("cap_tomb", phase_cap_tomb), ("cap_tomb2", phase_cap_tomb2), ("cap_mount", phase_cap_mount), ("cap_mount2", phase_cap_mount2), ("cap_forest", phase_cap_forest), ("cap_forest2", phase_cap_forest2), ("cap_mount3", phase_cap_mount3), ("cap_mount4", phase_cap_mount4), ("cap_well", phase_cap_well), ("cap_wood", phase_cap_wood), ("cap_mount5", phase_cap_mount5), ("cap_tomb3", phase_cap_tomb3), ("goonins", phase_goonins), ("summit", phase_summit), ("top_ring", phase_top_ring), ("top_ring_raid", phase_top_ring_raid), ("long_rope", phase_long_rope), ("loon", phase_loon), ("loon_home", phase_loon_home), ("stage6", phase_stage6)]
 # measuring tools, no chapters: only by name (OUT NAME NAME), never part of a run over several phases
 TOOLS = [("forest_chain", phase_forest_chain), ("forest_nav", phase_forest_nav), ("explore", phase_explore), ("story_chain", phase_story_chain),
          ("trip3_end", phase_trip3_end), ("trip4", phase_trip4), ("day4_trip", phase_day4_trip), ("pass_days", phase_pass_days), ("return_home", phase_return_home), ("day2_trip", phase_day2_trip)]   # the last six: detours of single days, parts of other phases

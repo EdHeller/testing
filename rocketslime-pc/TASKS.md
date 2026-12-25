@@ -869,5 +869,14 @@ Everything below is done with real inputs from tools/real_bot.py `well_boss` (fr
   - Way out of 52: hover onto the net (one step high).
 - The town planner keeps the floor of the house (`run.layer`): set it to 0 when Rocket comes out of the front door.
 - [x] Way to the top (phase `summit`): level 4 of 154, crystal in the lower left corner (any dash breaks it now) -> level 5, slime 47 -> 153 y < 200 -> 155 -> ring 156.
-- [ ] Ring 156: tank with 430 HP against our 160.
+- [x] Ring 156 (phase `top_ring`): tank with 430 HP against our 160. Loading at home does nothing (1 HP in 4,200 frames, shots are shot down); raids for his own ammo do ~40 a piece. Won in 1-2 tries out of 6 (3 battles won, 7 lost so far); most losses = Rocket's own hearts.
+  - Engine room 64x56 is mirrored against arena 141: the upper corridor is a dead end, down, five bars at y 328-390, up, left.
 - Slimechanic, page 1/2/3: A Little HP 100 G + 3 red balls + 4 red chests; Good Revamp 200 G + 2 red balls + 3 green things; Straightforward 100 G + 10 blue slimes + 1; Muscly 400 G; Zingy 200 G; Smart 60 G + 3 weights. Things come home in the smiley carts.
+- [x] Phase `long_rope`: 155 -> 153 top, the coiled rope at (264,312) off the edge (flag 409) = straight way between ground and top; cave door (128,2744) -> 154 exit 13 -> 163 -> 164 (statue: all hearts).
+- [x] Boss 5 Harvest Loon (phase `loon`, 165; 3 of 3 won once the rules were known). Rules read from the code (type table 0x02122990 - 12*68, stride 68: init, update, collide):
+  - Projectiles are a list of their own: 0x0213E880, 80 x 0x74 bytes, +0x54 type, +0x55 state; type table 0x02120C08, stride 0x1c. 0x64 = his sickles, 0x66 = little reapers (last four HP), 0x0d = sword blow.
+  - Nothing Rocket throws crosses the abyss. The slime knight (type 7) on his head swings the sword with **Y**; a sickle it meets flies off the way Rocket looks and takes 1 of 12 HP.
+  - The big scythe sweeps along the ground (y 310, left to right, 1 px a frame): charge on the spot, let go, fly over it to the left.
+- [x] Phase `loon_home`: 166, chest, Flabbot (type 162) has to ride on the head into the portal. 53 slimes.
+- [x] Story at home -> king: seventh heart, flag 629 'Stage 6 Appears'.
+- Optional in stage 5: three more arenas behind crystal walls (158, 160, 162; exits 16 and 17 of 153), slime 73 behind the crystal wall at the foot (153, (384,3016)).
