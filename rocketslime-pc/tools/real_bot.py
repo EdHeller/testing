@@ -1712,28 +1712,66 @@ def phase_tomb_cid(run):
     _goto(run, 20, 302)
     _cross(run, K.K_LEFT)                                          # 95 -> 96 -> back once: the heap holds a new bomb
     _cross(run, K.K_RIGHT)
-    _goto(run, 60, 260)
-    _goto(run, 122, 222)
-    _dash(r, K.K_UP)
-    _goto(run, 60, 250)
-    _goto(run, 20, 302)
-    _cross(run, K.K_LEFT)                                          # carrying the bomb
-    for p in ((600, 280), (300, 270), (30, 240)):
-        _goto(run, *p)
-    _cross(run, K.K_LEFT)                                          # 96 -> 91, east yard
-    _goto(run, 700, 300)
-    _bomb_cannon(run, 645, 344, K.K_RIGHT, xfirst=True)
-    story_control(run, "tomb east mound", limit=2500, skip=200, every=120)
+    for n in range(5):                                             # a hit on the way loses the bomb: look at the mound, not at the script
+        for m in range(4):
+            _goto(run, 60, 260)
+            _goto(run, 122, 222)
+            _dash(r, K.K_UP)
+            _under(run, _load(run) or 0)
+            if _load(run) is not None:
+                break
+            _goto(run, 20, 302)                                    # out and in again: a new bomb in the heap
+            _cross(run, K.K_LEFT)
+            _cross(run, K.K_RIGHT)
+        _goto(run, 60, 250)
+        _goto(run, 20, 302)
+        _cross(run, K.K_LEFT)                                      # carrying the bomb
+        for p in ((600, 280), (300, 270), (30, 240)):
+            _goto(run, *p)
+        _cross(run, K.K_LEFT)                                      # 96 -> 91, east yard
+        if _load(run) is not None:
+            _goto(run, 700, 300)
+            _bomb_cannon(run, 645, 344, K.K_RIGHT, xfirst=True)
+            story_control(run, "tomb east mound", limit=2500, skip=200, every=120)
+        if _mound(r, 68, 73) == 0:
+            break
+        run.say("tomb: the east mound still stands, another bomb", n + 1, _room_id(r), r.pos())
+        if _room_id(r) != 91:
+            return False
+        _goto(run, 770, 350)
+        _cross(run, K.K_RIGHT)
+        for p in ((300, 270), (600, 280), (650, 292)):
+            _goto(run, *p)
+        _cross(run, K.K_RIGHT)
+    else:
+        return False
     run.checkpoint("tomb_yard")
-    _goto(run, 560, 340)
-    _goto(run, 476, 412)
-    _dash(r, K.K_UP)
-    _bomb_cannon(run, 530, 344, K.K_RIGHT)
-    for _ in range(12):
-        r.frame({K.K_DOWN})
-    story_control(run, "Ducktor Cid is free", limit=4000, skip=500, every=120)
-    run.checkpoint("tomb_cid")
-    return True
+    for n in range(5):
+        _goto(run, 560, 340)
+        _goto(run, 476, 412)
+        _dash(r, K.K_UP)
+        if _load(run) is not None:
+            _bomb_cannon(run, 530, 344, K.K_RIGHT)
+            for _ in range(12):
+                r.frame({K.K_DOWN})
+            story_control(run, "Ducktor Cid is free", limit=4000, skip=500, every=120)
+        if _mound(r, 35, 42) == 0:
+            run.checkpoint("tomb_cid")
+            return True
+        run.say("tomb: the pyramid's mound still stands", n + 1, _room_id(r), r.pos())
+        if _room_id(r) != 91:
+            return False
+        _goto(run, 660, 340)
+        _goto(run, 770, 350)
+        _cross(run, K.K_RIGHT)                                     # out and in again: a new bomb in the heap
+        _cross(run, K.K_LEFT)
+    return False
+
+
+def _mound(r, c0, c1):
+    """Sand (plane 1 0x70) left in the cell columns c0..c1 of the room."""
+    sc = RealScene(r)
+    return sum(1 for y in range(sc.size[1] // 8) for x in range(c0, c1 + 1) if sc.plane1[y * (sc.size[0] // 8) + x] == 0x70)
 
 
 def phase_tank_start(run):
