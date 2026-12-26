@@ -881,35 +881,11 @@ Everything below is done with real inputs from tools/real_bot.py `well_boss` (fr
 - [x] Story at home -> king: seventh heart, flag 629 'Stage 6 Appears'.
 - Optional in stage 5: three more arenas behind crystal walls (158, 160, 162; exits 16 and 17 of 153), slime 73 behind the crystal wall at the foot (153, (384,3016)).
 
-### Flucifer's Necropolis (stage 6): trick doors, Slival 3, Lickety Spit
-- [x] Phases `trick_door_east`, `necropolis_west`, `necropolis_east`: both trick doors open (flags 431, 432, 435, 436), 59 slimes. Riddle pedestals: table 0x0212cac8 (room 170: 5, 47, 5; room 180: 47, 29, 1).
-- Currents (cells 0x60 left, 0x61 right, 0x62 down, 0x63 up) push 3 px a frame, taken at Rocket's own point; he swims 2.5 px. River 177 cannot be swum west: take the cart.
-- [x] Phase `slival3`: 170 exit 13 -> 186 -> well 11 -> 169 -> exit 12 -> ring 187. 550 HP against our 160. Way to win: open his bulkhead first, go home, fire; at 0 HP he stops shooting and only
-  comes for the engine, so meet him before its door each time (`_guard_engine`). Storm with escort (`_storm_route`): beat him on the way, then the engine. Main line: third try. Queen in the chest of 193 (flag 442).
-- [x] Boss 6 Lickety Spit (phase `spit`, 179; 4 of 5 runs, main line first try). Rules read from the code:
-  - 16 HP in slot 50 (+0xb8). The tongue (slot 16, type 91) lies out in state 2; every cactiball (type 46) that goes in with it costs 1 HP: stack three, throw them quickly from (128,128).
-  - Cactiball: state 0 (191 frames) harmless; state 13 (221 frames) = a jump to the place where Rocket stood at its take-off, then bounces with spikes. Landing place from speed +8/+c/+10, gravity 24 a frame.
-    State 9 = buried, comes out when Rocket is about 45 px away. From 8 HP on two fingers (slots 17, 18) come up in the dust rings (states 15-17).
-- [x] Phase `spit_home`: 184, Lord Roly, portal; Don Clawleone's scene; flag 630 'Stage 7 Appears', eighth heart.
-- [ ] Phase `well_slimes` (60, 69 in 180) is not reliable yet; other slimes still open there.
-
-### Flying Clawtress (stage 7)
-- [x] Phase `clawtress`: 194, up the anchor rope -> 195 Roboglop (rocket cart = flies slimes home) -> 196 Curator, machines. A shutter breaks with the last machine of its room: flags 461 (196), 462 (197), 463 (200).
-- [x] Phase `golem`: hover onto the empty golem in 197 = Rocket drives it (state 135; A out, B punch = 96 px, breaks crates; 3 HP). 198: the other golem (7 HP) winds up 96 frames (state 4), then punches along a line (5).
-- [x] Phase `machines`: 200, Clawrence, twenty machines -> 215 = ring of Arm Arnie (Argonaut, 600 HP). His battlefield is room 6, not 18 (`FIELD`); his decks are 166 / 167.
-
-### Stage 7, Arm Arnie and the way on (bot)
-- Ring 215 is won with real inputs (phase `arnie`): own HP must stay above 0. His three gargoyles cannot be killed and reach our engine ~1,100 frames after our HP is 0; the way to his engine takes ~2,000. So Rocket goes over at once and keeps his gun deck busy (`phase_tank_harass`). One salvo (310 HP) gets through, Gooshido steals the big rounds. About one try in six is won, the phase tries 20 start waits.
-- Tank before stage 7: Evolution Jump, Raging, Zingy HP (160 -> 340), Gooshido in the crew.
-- Golem fight (198): punch only while he walks or in his first frames of wind-up, then punch away from him; 7 of 8 start waits won.
-- Rooms ahead (doors): 215 -10-> 201 -10-> 202 -11-> 214 (ring) -10-> 203 -11-> 204 -10-> 216 (ring) -10-> 205 -11-> 213. Short cuts to 195 from 199, 203, 205.
-
-### Stage 7, the second half (bot)
-- 202: the Platypunk's killing machine (type 69, 6 HP): hit it while it walks or has just begun to wind up, then out of its reach; no heart lost (`_killer_step`). In 203 two in each hall, in 205 ten at once (about half of the tries won).
-- 214 Rusty (Swordz, 620 HP, decks 118/119, engine 117) and 216 Hollow Kitty (650 HP, decks 148/149, engine 147): battle at home (`phase_tank_battle`), then a race. With mortal crews nobody hurries to our engine, so the storm starts at once and passes everybody: ~1,700 frames to his engine door, then `_race_engine` without a wait.
-- 203: 40 machines in four halls, shutter flag 464. 204: over the spikes (half a heart each ~100 px), the golem in the west is beaten on foot (4 dashes, at 3 HP its driver leaves), then it breaks the crates: captive -> rocket cart, crate wall -> 216.
-- 205: three spikes, one for each Plob Enforcer -> 213 -> 217 Slival's last battle (750 HP, field room 8, decks 70/71, engine 69) -> 213 big door -> 218 -> 219 Don Clawleone.
-- Tried from side states so far, not yet in one line: Rusty, 203-205, Hollow Kitty.
-- 217 Slival: over to his gun deck at once (`phase_tank_harass`), won with 1 and 250 frames of waiting; his key opens the big door in 213.
-- 219 Don Clawleone, real inputs, first full try: on the throne (slot 8, 20 HP) a full dash along y 163 from the side sweeps his gunmen away and costs him 1 HP; at 10 HP he is a dragon (head slot 40, body 41-46). The flames are in the projectile table 0x0213E880; `_don_dragon` walks around them with a look-ahead and hits the head from the side (states 5/6; 9 below 6 HP; 2/3, a sweep, for the last three HP). ~57,000 frames, most of them waiting at 5-4 HP.
-- Fixed: `_board` and `_ring_battle` were defined twice in `real_bot.py`, the new ones broke the cart rides and the ring of stage 5; `tests/test_no_double_defs.py` watches this now.
+### Last battle: Flucifer (phase `flucifer`; NOT won yet)
+- Reached with real inputs from the Don. Own decks 127 (lower), 128 (guns), 126 (engine); his 160 / 161 / 159, field 20; own 1000 HP, his 1500. Only Slival is on board.
+- His guns load themselves; the own tank is at 0 HP after ~10,000 frames. Then they fall silent and Flucifer (type 99, 8 HP) comes over and goes for Rocket, not for the engine. Beaten he is away for ~2,500 frames.
+- States: 0 walk, 5 wind-up (91 frames), 6 ring of fire (90), 1-4 blast at close range, 7/8 change of deck, 142 stairs. The ring starts 10 frames into state 6 and runs 4 px a frame: a plain hop clears it (`_ring_reflex`).
+- With the reflex Rocket lasts ~40,000 frames instead of ~20,000; the best result so far leaves the enemy 1104 of 1500 HP. The own ammo is too weak (30 rounds = 293 damage) and loading is too slow.
+- [ ] Better ammo, faster loading, then the storm: the way through 160 to the engine room 159 is not known yet.
+- Ambush in 205: leaving through the well (195) counts as lost; flag 459 is the win.
+- `test_no_double_defs` was a bare function that the unittest runner never ran; it is a TestCase now.

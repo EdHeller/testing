@@ -1841,9 +1841,18 @@ def phase_websy(run):
     return _room_id(r) in (31, 32)
 
 
-def _storm_route(run, up=32, down=31, limit=9000, bulkhead_only=False):
+STAIRS = {160: (460.0, 176.0)}                                 # Flucifer's lower deck is 204 cells wide, its stairs are farther right
+
+
+def _stairs(r):
+    """In front of the stairs from the enemy's lower deck to his gun deck."""
+    return STAIRS.get(_room_id(r), (285.0, 196.0))
+
+
+def _storm_route(run, up=None, down=None, limit=9000, bulkhead_only=False):
     """From the own tank over the field into the enemy's, round over his gun deck to the right part of his lower deck (x > 480, his engine door). Rocket walks towards the raider who wants to smash our
     engine, so he is beaten wherever they meet. bulkhead_only: turn round as soon as the bulkhead behind his door is open (it stays open for the battle)."""
+    up, down = up or OURS[0], down or OURS[1]
     r = run.real
     u = r.emu.memory.unsigned
     K = pygame
@@ -1915,7 +1924,7 @@ def _storm_route(run, up=32, down=31, limit=9000, bulkhead_only=False):
                 back = True
                 if _tank_walk(run, 24.0, 330.0, radius=8.0, limit=260):
                     _hold(r, {K.K_LEFT}, 100, lambda: _room_id(r) != room)
-            elif _tank_walk(run, 285.0, 196.0, radius=8.0, limit=260):
+            elif _tank_walk(run, *_stairs(r), radius=8.0, limit=260):
                 _hold(r, {K.K_UP}, 200, lambda: _room_id(r) != room)
                 _hold(r, set(), 12, lambda: False)
         elif sig == (48, 44):
@@ -1934,7 +1943,7 @@ def phase_tank_fort(run, **kw):
     """Against one strong opponent (Slival, 550 HP, against our 160): first shot over to open his bulkhead for the storm later, back home, then load; at 0 HP he stops shooting and only comes for the
     engine: he is beaten before its door every time, while the crew and Rocket fire."""
     r = run.real
-    if _room_id(r) == 32 and _raid_launch(run):
+    if _room_id(r) == OURS[0] and _raid_launch(run):
         _storm_route(run, bulkhead_only=True, limit=6000)
         run.say("fort: bulkhead open, back in room", _room_id(r), "own", r.emu.memory.unsigned.read_short(TANK_HP), "hearts", _actor_pos(r, 0)[3])
     return phase_tank_battle(run, guard=True, gap=12, bombs=80, **kw)
@@ -2080,13 +2089,13 @@ def phase_storm(run, escort=False):
             run.say("engine room left, room", _room_id(r), "state", _actor_pos(r, 0)[2])
             for _ in range(5):
                 story_control(run, "after the tank battle", limit=6000, skip=900, every=120)
-                if _deck_sig(r) != (128, 24) and _room_id(r) not in (31, 32) and _actor_pos(r, 0)[2] != 23:
+                if _deck_sig(r) != (128, 24) and _room_id(r) not in OURS and _actor_pos(r, 0)[2] != 23:
                     break
             run.checkpoint("tank_beaten")
             return _deck_sig(r) in ((64, 26), (60, 26), (96, 46), (52, 56), (64, 36))
     field = lambda: _deck_sig(r) == (128, 24) and r.pos()[1] < 192   # the map word alone lies: it shows the field of a scene while he still stands on his own deck
     _hold(r, set(), 900, lambda: field() or _deck_sig(r) != (128, 24))
-    inside = lambda: _deck_sig(r) in ((118, 64), (48, 44)) and _room_id(r) not in (31, 32) + FIELD      # after phase_tank_harass he is in the enemy's tank already
+    inside = lambda: _deck_sig(r) in ((118, 64), (48, 44)) and _room_id(r) not in tuple(OURS) + FIELD      # after phase_tank_harass he is in the enemy's tank already
     if inside() and _deck_sig(r) == (48, 44):
         for _ in range(6):
             deck = _room_id(r)
@@ -2104,9 +2113,9 @@ def phase_storm(run, escort=False):
             break
         if t:
             run.say("storm: not at the door yet", _room_id(r), r.pos(), _actor_pos(r, 0)[2:])
-        if _room_id(r) == 32:
+        if _room_id(r) == OURS[0]:
             _tank_walk(run, 158, 280)
-            _hold(r, {K.K_DOWN}, 200, lambda: _room_id(r) != 32)
+            _hold(r, {K.K_DOWN}, 200, lambda: _room_id(r) != OURS[0])
             for _ in range(12):
                 r.frame(())
         if _tank_walk(run, 900, 336):
@@ -2139,7 +2148,7 @@ def phase_storm(run, escort=False):
                 while any(k and c == 40 and r.emu.memory.unsigned.read_byte(0x2143b20 + k * 0x11c + 0x3e) == low and x < 200 and _actor_pos(r, k)[3] > 0 and r.pos()[0] < 130
                           for k, x, y, c, _ in _actors(r)) and _actor_pos(r, 0)[2] in (0, 1, 2, 138):
                     _bulkhead_dash(run)
-                if _tank_walk(run, 285, 196, radius=8.0):
+                if _tank_walk(run, *_stairs(r), radius=8.0):
                     _hold(r, {K.K_UP}, 200, lambda: _room_id(r) != low)
             elif _deck_sig(r) == (48, 44):
                 if _tank_walk(run, 345, 224, radius=8.0):
@@ -2461,8 +2470,9 @@ def _raid_launch(run):
     return False
 
 
-def phase_tank_raid(run, limit=60000, up=32, down=31, load=3, gap=6, swords=16, hearts=3, most=99):
+def phase_tank_raid(run, limit=60000, up=None, down=None, load=3, gap=6, swords=16, hearts=3, most=99):
     """Tank battle with the enemy's own ammo: shot over to his tank, three of his swords from his gun deck onto the head, out of his door, home, into the cannon. His ammo does 28 damage, a boulder 3."""
+    up, down = up or OURS[0], down or OURS[1]
     r = run.real
     u = r.emu.memory.unsigned
     K = pygame
@@ -2533,7 +2543,7 @@ def phase_tank_raid(run, limit=60000, up=32, down=31, load=3, gap=6, swords=16, 
                 # the bulkhead behind his door takes 20 dashes (once in a battle): 20 frames of charge from 10 px away, 61 frames a dash
                 _bulkhead_dash(run)
             else:
-                _tank_walk(run, 285.0, 196.0, radius=8.0)
+                _tank_walk(run, *_stairs(r), radius=8.0)
                 leave({K.K_UP}, 200)
         elif sig == (48, 44):                                      # his gun deck
             here = [a for a in _tank_ammo(r, room) if bad.get(a, 0) < 2]
@@ -2642,9 +2652,10 @@ def _dodge_stones(run, room, reach=66):
     return True
 
 
-def phase_tank_harass(run, limit=90000, up=32, down=31, hearts=0):
+def phase_tank_harass(run, limit=90000, up=None, down=None, hearts=0):
     """Tank battle against a tank with a crew of one or two (Slival loads everything himself): Rocket has himself shot over, goes to his gun deck and dashes at whoever works there, again and again. Nobody
     loads, the own tank keeps its HP, and the own crew fires in peace, ~14 HP in 1,000 frames. With `hearts` left (half ones) he gives up; phase_tank_battle takes him home from there."""
+    up, down = up or OURS[0], down or OURS[1]
     r = run.real
     u = r.emu.memory.unsigned
     K = pygame
@@ -2692,7 +2703,7 @@ def phase_tank_harass(run, limit=90000, up=32, down=31, hearts=0):
             if r.pos()[0] < 130 and any(k and c == 40 and byte(k) == room and x < 200 and _actor_pos(r, k)[3] > 0 for k, x, y, c, _ in _actors(r)):
                 _bulkhead_dash(run)
             else:
-                _tank_walk(run, 285.0, 196.0, radius=8.0)
+                _tank_walk(run, *_stairs(r), radius=8.0)
                 _hold(r, {K.K_UP}, 200, lambda: _room_id(r) != room)
                 _hold(r, set(), 12, lambda: False)
             continue
@@ -2750,8 +2761,9 @@ def phase_tank_harass(run, limit=90000, up=32, down=31, hearts=0):
 
 CREW = (1, 2, 3, 4, 5, 6, 7, 11, 12, 13, 14)      # slots of the enemy's people; 8-10 are Rocket's own crew
 STONE = 52              # gargoyles (Arm Arnie's crew): a dash only pushes them; they hop ~50 px in 250 frames, so in the storm he simply outruns them
-FIELD = (18, 6, 8)       # the battlefield: room 18, on the Flying Clawtress room 6 (elsewhere 6 is Rocket's house), in front of its bridge room 8
-DECKS = {31: (118, 64), 32: (48, 44), 118: (118, 64), 119: (48, 44), 148: (118, 64), 149: (48, 44), 70: (118, 64), 71: (48, 44), 166: (118, 64), 167: (48, 44)}
+OURS = [32, 31]          # gun deck and lower deck of the own tank (engine room: lower deck - 1); in the last battle 128, 127
+FIELD = (18, 6, 8, 20)       # the battlefield: room 18, on the Flying Clawtress room 6 (elsewhere 6 is Rocket's house), in front of its bridge room 8
+DECKS = {31: (118, 64), 32: (48, 44), 118: (118, 64), 119: (48, 44), 148: (118, 64), 149: (48, 44), 70: (118, 64), 71: (48, 44), 166: (118, 64), 167: (48, 44), 127: (118, 64), 128: (48, 44), 160: (118, 64), 161: (48, 44)}
 
 
 def _deck_sig(r):
@@ -2801,8 +2813,9 @@ def _shove_stone(run, k, room, away=1):
     _hold(r, set(), 40, lambda: _actor_pos(r, 0)[2] in (0, 2))
 
 
-def _stones_out(run, up=32, down=31, limit=12000, safe=400):
+def _stones_out(run, up=None, down=None, limit=12000, safe=400):
     """His tank is at 0 HP and stays there: before the run to his engine all gargoyles are pushed out of ours (room 30, heart at the left end). True when none is nearer than x = `safe`."""
+    up, down = up or OURS[0], down or OURS[1]
     r = run.real
     u = r.emu.memory.unsigned
     K = pygame
@@ -2937,8 +2950,9 @@ def _damage(r, slot):
     return abs(r.emu.memory.signed.read_short(0x02122660 + 68 * _type(r, slot) + 0x30))      # healing things (type 128) are negative: as good as a hit
 
 
-def phase_tank_battle(run, limit=90000, up=32, down=31, load=3, bombs=0, gap=20, gun=0, stay=0, give_up=999, guard=False, worth=0):
+def phase_tank_battle(run, limit=90000, up=None, down=None, load=3, bombs=0, gap=20, gun=0, stay=0, give_up=999, guard=False, worth=0):
     """Tank battle by the player's own rules: dash into ammo on either deck (it rides on Rocket's head), climb to the gun deck, throw it (B) into a cannon, until the enemy tank has no HP left."""
+    up, down = up or OURS[0], down or OURS[1]
     r = run.real
     u = r.emu.memory.unsigned
     f0, shots, bad, guns, hp, waited = r.f, 0, {}, ((205.0, 150.0, 20), (215.0, 190.0, 30)), None, 0
@@ -4374,9 +4388,10 @@ def phase_fango(run):
     return False
 
 
-def phase_tank_siege(run, limit=60000, up=32, down=31):
+def phase_tank_siege(run, limit=60000, up=None, down=None):
     """Tank battle won by the crew: Rocket has himself shot over and waits at the upper edge of the field beside the enemy's ramp, where nobody looks for him; Hooly, Swotsy and Blubba keep firing.
     Our tank may stand at 0 for a long time; the moment the enemy is at 0 too, Rocket is already at his door with nearly all his hearts (phase_storm)."""
+    up, down = up or OURS[0], down or OURS[1]
     r = run.real
     u = r.emu.memory.unsigned
     f0, hp, odd = r.f, None, 0
@@ -7527,7 +7542,7 @@ def phase_ambush(run):
             r.frame(())
         _steps(run, "g:206,560 g:206,240")
         _hold(r, {K.K_UP}, 200, lambda: any(_type(r, k) == 69 for k in range(1, 64)))
-        ok = _killers(run, 20000)
+        ok = _killers(run, 12000) and bool(r.flag(459))           # out through the well (room 195) is no win
         run.say("ambush, try", n + 1, "won" if ok else "lost", "hearts", _actor_pos(r, 0)[3])
         if ok and _steps(run, "g:206,560 g:206,200 g:206,110") and _exit(run, 0x11, 213, tries=3):
             _chat(r, 4000, calm=60)
@@ -7726,6 +7741,65 @@ def phase_don(run):
             _chat(r, 12000, calm=200)
             run.checkpoint("don")
             return True
+    return False
+
+
+def _ring_reflex(r, slot=1):
+    """Flucifer's ring of fire (his state 6; projectile 0x74): it starts 10 frames into the state and runs outwards with 4 px a frame; a plain hop (A for 3 frames) takes Rocket over it. The reflex sits in
+    r.frame, so it works in the middle of every walk and dash. Returns the old r.frame."""
+    old, u, K = r.frame, r.emu.memory.unsigned, pygame
+    s = {"t": None, "hop": 99}
+
+    def frame(keys=()):
+        him, me = _actor_pos(r, slot), _actor_pos(r, 0)
+        if him[2] != 6 or _type(r, slot) != 99 or u.read_byte(0x2143b20 + slot * 0x11c + 0x3e) != _room_id(r):
+            s["t"] = None
+        else:
+            s["t"] = 0 if s["t"] is None else s["t"] + 1
+            if s["t"] == max(0, int(math.hypot(him[0] - me[0], him[1] - me[1]) / 4) - 10) and me[2] in (0, 1, 2):
+                s["hop"] = -2
+        if s["hop"] < 20:
+            s["hop"] += 1
+            keys = {K.K_z} if 0 <= s["hop"] < 3 else set() if s["hop"] < 0 else set(keys) - {K.K_z}
+        old(keys)
+    r.frame = frame
+    return old
+
+
+def phase_flucifer(run):
+    """The last battle: Gott Schleiman (1000 HP, decks 128/127, engine 126) against Flucifer (1500 HP, decks 161/160, engine 159, field 20); only Slival is on board. His guns load themselves (rounds of 70
+    and 90 HP) and bring the own tank down to 0 within ~10,000 frames; then they fall silent and he comes over himself and goes for Rocket, not for the engine: eight dashes, and he is away for
+    ~2,500 frames. In these the bot loads in peace."""
+    r = run.real
+    u = r.emu.memory.unsigned
+    for _ in range(16000):
+        if _room_id(r) == 128 and _actor_pos(r, 0)[2] in (0, 2):
+            break
+        r.frame({pygame.K_z} if r.f % 24 < 3 else set())
+    if _room_id(r) != 128:
+        return False
+    run.checkpoint("flucifer_start")
+    start = os.path.join(run.out, "flucifer_begin.dst")
+    r.save(start)
+    old, ours = None, list(OURS)
+    OURS[:] = [128, 127]
+    try:
+        for n, w in enumerate((0, 70, 30, 120, 200, 260)):
+            r.load(start)
+            for _ in range(1 + w):
+                r.frame(())
+            old = _ring_reflex(r)
+            ok = phase_tank_battle(run, guard=True, gap=12, bombs=80, worth=3, limit=200000, give_up=9999)
+            run.say("flucifer, try", n + 1, "tank", u.read_short(FOE_HP), "own", u.read_short(TANK_HP), "hearts", _actor_pos(r, 0)[3])
+            if ok:
+                run.checkpoint("flucifer_open")
+                ok = phase_storm(run, escort=True)
+            r.frame = old
+            if ok:
+                run.checkpoint("flucifer")
+                return True
+    finally:
+        OURS[:] = ours
     return False
 
 
@@ -7971,7 +8045,7 @@ def phase_cap_mount2(run):
     return ok
 
 
-PHASES = [("boot", phase_boot), ("leaf", phase_leaf), ("garden_free", phase_garden_free), ("garden_town", phase_garden_town), ("town_to_forest", phase_town_to_forest), ("forest_play", phase_forest_play), ("forest_puzzles1", phase_forest_puzzles1), ("forest_puzzles2", phase_forest_puzzles2), ("forest_puzzles3", phase_forest_puzzles3), ("day2", phase_day2), ("trip2", phase_trip2), ("room4", phase_room4), ("back", phase_back), ("day3", phase_day3), ("trip3", phase_trip3), ("well_boss", phase_well_boss), ("boss_arena", phase_boss_arena), ("boss", phase_boss), ("rescue", phase_rescue), ("chase", phase_chase), ("chase_after", phase_chase_after), ("day4", phase_day4), ("to_tomb", phase_to_tomb), ("tomb", phase_tomb), ("tomb_cid", phase_tomb_cid), ("tank_start", phase_tank_start), ("tank_battle", phase_tank_battle), ("tank_won", phase_tank_won), ("day5", phase_day4), ("websy", phase_websy), ("websy_battle", phase_tank_battle), ("websy_storm", phase_storm), ("workshop", phase_workshop), ("tomb2", phase_tomb2), ("feathers", phase_feathers), ("tomb2_home", phase_tomb2_home), ("day6", phase_day4), ("tomb3", phase_tomb3), ("pickles", phase_pickles), ("tomb3_home", phase_tomb3_home), ("day7", phase_day4), ("tomb4", phase_tomb4), ("pyjamas", phase_pyjamas), ("slimechanic", phase_slimechanic), ("tomb5", phase_tomb5), ("duckles", phase_duckles), ("hooly", phase_hooly), ("mountain", phase_mountain), ("mountain2", phase_mountain2), ("scale", phase_scale), ("slival_ring", phase_slival_ring), ("slival", phase_slival), ("gate", phase_gate), ("fango", phase_fango), ("fango_tank", phase_fango_tank), ("web122", phase_web122), ("well", phase_well), ("statues", phase_statues), ("pot_belly", phase_pot_belly), ("krak_home", phase_krak_home), ("alchemy", phase_alchemy), ("tank_up", phase_tank_up), ("backwoods", phase_backwoods), ("wood1", phase_wood1), ("wood2", phase_wood2), ("wood3", phase_wood3), ("bo_ring", phase_bo_ring), ("slival2", phase_slival2), ("callmigh", phase_callmigh), ("bluff", phase_bluff), ("cap_bluff", phase_cap_bluff), ("cap_tomb", phase_cap_tomb), ("cap_tomb2", phase_cap_tomb2), ("cap_mount", phase_cap_mount), ("cap_mount2", phase_cap_mount2), ("cap_forest", phase_cap_forest), ("cap_forest2", phase_cap_forest2), ("cap_mount3", phase_cap_mount3), ("cap_mount4", phase_cap_mount4), ("cap_well", phase_cap_well), ("cap_wood", phase_cap_wood), ("cap_mount5", phase_cap_mount5), ("cap_tomb3", phase_cap_tomb3), ("goonins", phase_goonins), ("summit", phase_summit), ("top_ring", phase_top_ring), ("top_ring_raid", phase_top_ring_raid), ("long_rope", phase_long_rope), ("loon", phase_loon), ("loon_home", phase_loon_home), ("stage6", phase_stage6), ("trick_door_east", phase_trick_door_east), ("well_slimes", phase_well_slimes), ("coaster", phase_coaster), ("necropolis_west", phase_necropolis_west), ("necropolis_east", phase_necropolis_east), ("slival3", phase_slival3), ("spit", phase_spit), ("spit_home", phase_spit_home), ("tank_up2", phase_tank_up2), ("stage7", phase_stage7), ("clawtress", phase_clawtress), ("golem", phase_golem), ("machines", phase_machines), ("arnie", phase_arnie), ("killers", phase_killers), ("rusty", phase_rusty), ("halls", phase_halls), ("crates", phase_crates), ("kitty", phase_kitty), ("ambush", phase_ambush), ("slival4", phase_slival4), ("don", phase_don)]
+PHASES = [("boot", phase_boot), ("leaf", phase_leaf), ("garden_free", phase_garden_free), ("garden_town", phase_garden_town), ("town_to_forest", phase_town_to_forest), ("forest_play", phase_forest_play), ("forest_puzzles1", phase_forest_puzzles1), ("forest_puzzles2", phase_forest_puzzles2), ("forest_puzzles3", phase_forest_puzzles3), ("day2", phase_day2), ("trip2", phase_trip2), ("room4", phase_room4), ("back", phase_back), ("day3", phase_day3), ("trip3", phase_trip3), ("well_boss", phase_well_boss), ("boss_arena", phase_boss_arena), ("boss", phase_boss), ("rescue", phase_rescue), ("chase", phase_chase), ("chase_after", phase_chase_after), ("day4", phase_day4), ("to_tomb", phase_to_tomb), ("tomb", phase_tomb), ("tomb_cid", phase_tomb_cid), ("tank_start", phase_tank_start), ("tank_battle", phase_tank_battle), ("tank_won", phase_tank_won), ("day5", phase_day4), ("websy", phase_websy), ("websy_battle", phase_tank_battle), ("websy_storm", phase_storm), ("workshop", phase_workshop), ("tomb2", phase_tomb2), ("feathers", phase_feathers), ("tomb2_home", phase_tomb2_home), ("day6", phase_day4), ("tomb3", phase_tomb3), ("pickles", phase_pickles), ("tomb3_home", phase_tomb3_home), ("day7", phase_day4), ("tomb4", phase_tomb4), ("pyjamas", phase_pyjamas), ("slimechanic", phase_slimechanic), ("tomb5", phase_tomb5), ("duckles", phase_duckles), ("hooly", phase_hooly), ("mountain", phase_mountain), ("mountain2", phase_mountain2), ("scale", phase_scale), ("slival_ring", phase_slival_ring), ("slival", phase_slival), ("gate", phase_gate), ("fango", phase_fango), ("fango_tank", phase_fango_tank), ("web122", phase_web122), ("well", phase_well), ("statues", phase_statues), ("pot_belly", phase_pot_belly), ("krak_home", phase_krak_home), ("alchemy", phase_alchemy), ("tank_up", phase_tank_up), ("backwoods", phase_backwoods), ("wood1", phase_wood1), ("wood2", phase_wood2), ("wood3", phase_wood3), ("bo_ring", phase_bo_ring), ("slival2", phase_slival2), ("callmigh", phase_callmigh), ("bluff", phase_bluff), ("cap_bluff", phase_cap_bluff), ("cap_tomb", phase_cap_tomb), ("cap_tomb2", phase_cap_tomb2), ("cap_mount", phase_cap_mount), ("cap_mount2", phase_cap_mount2), ("cap_forest", phase_cap_forest), ("cap_forest2", phase_cap_forest2), ("cap_mount3", phase_cap_mount3), ("cap_mount4", phase_cap_mount4), ("cap_well", phase_cap_well), ("cap_wood", phase_cap_wood), ("cap_mount5", phase_cap_mount5), ("cap_tomb3", phase_cap_tomb3), ("goonins", phase_goonins), ("summit", phase_summit), ("top_ring", phase_top_ring), ("top_ring_raid", phase_top_ring_raid), ("long_rope", phase_long_rope), ("loon", phase_loon), ("loon_home", phase_loon_home), ("stage6", phase_stage6), ("trick_door_east", phase_trick_door_east), ("well_slimes", phase_well_slimes), ("coaster", phase_coaster), ("necropolis_west", phase_necropolis_west), ("necropolis_east", phase_necropolis_east), ("slival3", phase_slival3), ("spit", phase_spit), ("spit_home", phase_spit_home), ("tank_up2", phase_tank_up2), ("stage7", phase_stage7), ("clawtress", phase_clawtress), ("golem", phase_golem), ("machines", phase_machines), ("arnie", phase_arnie), ("killers", phase_killers), ("rusty", phase_rusty), ("halls", phase_halls), ("crates", phase_crates), ("kitty", phase_kitty), ("ambush", phase_ambush), ("slival4", phase_slival4), ("don", phase_don), ("flucifer", phase_flucifer)]
 # measuring tools, no chapters: only by name (OUT NAME NAME), never part of a run over several phases
 TOOLS = [("forest_chain", phase_forest_chain), ("forest_nav", phase_forest_nav), ("explore", phase_explore), ("story_chain", phase_story_chain),
          ("trip3_end", phase_trip3_end), ("trip4", phase_trip4), ("day4_trip", phase_day4_trip), ("pass_days", phase_pass_days), ("return_home", phase_return_home), ("day2_trip", phase_day2_trip)]   # the last six: detours of single days, parts of other phases
