@@ -6379,6 +6379,267 @@ def phase_necropolis_east(run):
     return bool(r.flag(435))
 
 
+def phase_slival3(run):
+    """Stage 6: through the big door of 170 -> 186 -> its snail-shell well -> 169 -> 187: Slival's third tank (550 HP against our 160), won by phase_tank_fort and the storm with escort. His chest holds
+    Her Royal Wobbliness (flag 442); after that the cave in 169 lets Rocket in (before: 'You can sense something...')."""
+    r = run.real
+    K = pygame
+    for t in range(5):
+        if r.flag(442) or _room_id(r) in (187, 193):
+            break
+        if _room_id(r) not in (170, 186, 169) or _room_id(r) == 170 and not _floor(r)[3].get(0x13, (0, []))[1]:
+            if not _stage6_hub(run) or not _steps(run, "g:640,300"):
+                _get_home(run)
+                continue
+        if _room_id(r) == 170 and not _exit(run, 0x13, to=186):
+            continue
+        if _room_id(r) == 186:
+            _well(run, 0x11)
+        if _room_id(r) == 169:
+            _exit(run, 0x12, to=187)
+        if _room_id(r) not in (187, 193):
+            _get_home(run)
+    if _room_id(r) == 187:
+        _steps(run, "g:200,116")
+        _hold(r, {K.K_RIGHT}, 90, lambda: _actor_pos(r, 0)[2] == 157)
+        for _ in range(9000):
+            if _room_id(r) in (31, 32) and _actor_pos(r, 0)[2] in (0, 2):
+                break
+            r.frame({K.K_z} if r.f % 24 < 3 else set())
+        run.checkpoint("slival3_battle")
+        start = os.path.join(run.out, "battle_start.dst")
+        r.save(start)
+        for n, w in enumerate((200, 1, 60, 100, 150, 260, 330, 30, 90, 400)):
+            if n:
+                r.load(start)
+            for _ in range(w):
+                r.frame(())
+            ok = phase_tank_fort(run) and phase_storm(run, escort=True)
+            run.say("Slival 3, try", n + 1, "won" if ok else "lost", "room", _room_id(r))
+            if ok:
+                break
+    if _room_id(r) != 193:
+        return False
+    if not r.flag(442):
+        _steps(run, "g:256,118")
+        _dash(r, K.K_UP, 30, 40)
+        for i in range(1500):
+            if i > 300 and _actor_pos(r, 0)[2] == 0:
+                break
+            r.frame({K.K_z} if _actor_pos(r, 0)[2] == 157 and i % 24 < 3 else set())
+    run.say("Queen free", r.flag(442), "slimes", len(_saved(run)))
+    ok = _exit(run, 0x10, to=169, tries=4) and _exit(run, 0x20, to=171, tries=3)
+    run.checkpoint("slival3")
+    return bool(ok and r.flag(442))
+
+
+def _spit_threats(r):
+    """What hurts in room 179: [(x, y, radius)]. A cactiball walks about harmless (state 0, about 191 frames), then jumps (state 13, 221 frames) to the place where Rocket stood at its take-off and bounces
+    there with its spikes out. High in the air it hurts nobody, so the landing place counts (speed at +8/+0xc/+0x10, gravity 24 a frame). The fingers (slots 17, 18) come up where the dust ring is."""
+    out = []
+    u = r.emu.memory.unsigned
+    for k in range(1, 60):
+        t = _type(r, k)
+        if t == 46:
+            x, y, st = _actor_pos(r, k)[:3]
+            if st == 13:
+                vx, vy, vz, z = [((u.read_long(0x02143B20 + k * 0x11C + o) ^ 0x80000000) - 0x80000000) for o in (8, 12, 16, 20)]
+                n = (vz + math.sqrt(max(0, vz * vz + 48 * z))) / 24.0
+                if z < 45 * 256:
+                    out.append((x, y, 48))
+                if z > 20 * 256:
+                    out.append((x + vx * n / 256, y + vy * n / 256, 50))
+            elif st in (5, 7, 8, 10) and y > 30:
+                out.append((x, y, 30))
+        elif t == 91 and k in (17, 18):
+            x, y, st = _actor_pos(r, k)[:3]
+            if st in (15, 16, 17):
+                out.append((x, y, 42))
+    return out
+
+
+def _spit_step(r, goal, frames=5):
+    """Walk a few frames towards goal along the direction that stays clear of everything in _spit_threats and of the tongue."""
+    K = pygame
+    x, y = r.pos()
+    bad = _spit_threats(r)
+    best = None
+    for dx, dy, keys in ((0, 0, ()), (1, 0, (K.K_RIGHT,)), (-1, 0, (K.K_LEFT,)), (0, 1, (K.K_DOWN,)), (0, -1, (K.K_UP,)), (1, 1, (K.K_RIGHT, K.K_DOWN)), (1, -1, (K.K_RIGHT, K.K_UP)),
+                         (-1, 1, (K.K_LEFT, K.K_DOWN)), (-1, -1, (K.K_LEFT, K.K_UP))):
+        v = 1.5 if not (dx and dy) else 1.1
+        cost = 0.0
+        for n in (6, 14, 26):
+            px, py = min(226, max(30, x + dx * v * n)), min(160, max(62, y + dy * v * n))
+            for a, b, rad in bad:
+                d = math.hypot(a - px, b - py)
+                if d < rad:
+                    cost += (rad - d) * (3.0 if n < 20 else 1.0)
+            if abs(px - 128) < 38 and py < 116:
+                cost += 60
+        px, py = min(226, max(30, x + dx * v * 20)), min(160, max(62, y + dy * v * 20))
+        cost += math.hypot(goal[0] - px, goal[1] - py) * 0.25
+        if best is None or cost < best[0]:
+            best = (cost, set(keys))
+    for _ in range(frames):
+        r.frame(best[1])
+
+
+def _seg_near(x, y, a, b, q):
+    """Does the way from (x, y) to (a, b) and 20 px beyond pass the threat q?"""
+    d = math.hypot(a - x, b - y) or 1.0
+    n = (d + 20) / d
+    return any(math.hypot(x + (a - x) * n * i / 6 - q[0], y + (b - y) * n * i / 6 - q[1]) < q[2] * 0.9 for i in range(7))
+
+
+def _spit(run, limit=30000):
+    """Boss 6, Lickety Spit (room 179). His 16 HP sit in slot 50. The tongue (slot 16, type 91) lies on the beach in state 2 and is drawn in as soon as a cactiball lies on it or he has Rocket; every
+    cactiball (type 46) that goes in with it costs him 1 HP, so three are stacked first and thrown one after another. From 8 HP on two fingers join in. True when he is beaten."""
+    r = run.real
+    K = pygame
+    u = r.emu.memory.unsigned
+    f0, thrown, seen = r.f, 0, None
+    run.spit_go = False
+    born = {}
+    while r.f - f0 < limit and _room_id(r) == 179:
+        t, st = r.f, _actor_pos(r, 0)[2]
+        if st in (117, 30, 23, 26):
+            return False
+        hp = u.read_short(0x02143B20 + 50 * 0x11C + 0xB8) & 0xFFFF
+        if hp == 0 and u.read_byte(0x02211044) == 15 and st in (0, 2):         # gone, the path north is open
+            return True
+        if (hp, _actor_pos(r, 0)[3]) != seen:
+            seen = (hp, _actor_pos(r, 0)[3])
+            run.say("spit: boss", hp, "hearts", seen[1], "thrown", thrown)
+        if st not in (0, 2):
+            r.frame({K.K_z} if st == 157 and r.f % 24 < 3 else set())
+            continue
+        x, y = r.pos()
+        for k in range(1, 60):
+            if _type(r, k) == 46 and _actor_pos(r, k)[2] in (0, 128, 130, 131):
+                born.setdefault(k, r.f)
+            else:
+                born.pop(k, None)
+        tip = _actor_pos(r, 16)[2]
+        have = [k for k in _pile(run) if _type(r, k) == 46]
+        bad = _spit_threats(r)
+        near = min([math.hypot(a - x, b - y) for a, b, _ in bad] or [999])
+        free = [k for k in range(1, 60) if _type(r, k) == 46 and k not in have and _actor_pos(r, k)[2] != 9]
+        if have and tip == 2 and (len(have) >= 3 or run.spit_go or not free):
+            run.spit_go = True
+            if abs(x - 128) < 9 and 114 < y < 142:
+                _hold(r, {K.K_UP}, 2, lambda: False)
+                _hold(r, {K.K_x, K.K_UP}, 3, lambda: False)
+                _hold(r, set(), 9, lambda: False)
+                thrown += 1
+            else:
+                if near > 70 and abs(x - 128) + abs(y - 128) < 40:
+                    _goto(run, 128, 128, radius=5, patience=1)
+                else:
+                    _spit_step(r, (128, 128), 3)
+            continue
+        run.spit_go = False
+        if len(have) < 3:
+            soft = []
+            for k in range(1, 60):
+                if _type(r, k) != 46 or k in have:
+                    continue
+                a, b, cs = _actor_pos(r, k)[:3]
+                d = math.hypot(a - x, b - y)
+                if cs not in (0, 131, 130, 4) or b < 58 or abs(a - 128) < 44 and b < 120 or r.f - born.get(k, r.f) > 140:
+                    continue
+                others = [q for q in bad if (q[0], q[1]) != (a, b)]
+                if any(_seg_near(x, y, a, b, q) for q in others) or _seg_near(x, y, a, b, (128, 85, 34)):
+                    continue
+                soft.append((d, k))
+            if soft and min(soft)[0] < 72:
+                _dash_at(run, min(soft)[1], 60)
+            elif soft:
+                q = _actor_pos(r, min(soft)[1])
+                _spit_step(r, q[:2], 4)
+            else:
+                dug = [_actor_pos(r, k)[:2] for k in range(1, 60) if _type(r, k) == 46 and _actor_pos(r, k)[2] == 9]
+                if near > 60 and len(dug) + len(have) >= len(free) + len(have) + 1 and not free:      # all buried: they come out when he is about 45 px away
+                    q = min(dug, key=lambda q: abs(q[0] - x) + abs(q[1] - y))
+                    _spit_step(r, q, 5)
+                else:
+                    _spit_step(r, (128, 125) if near > 60 else (256 - x, 220 - y), 5)
+        else:
+            _spit_step(r, (128, 132), 4)
+        if r.f == t:
+            r.frame(set())
+    return _room_id(r) != 179
+
+
+def phase_spit(run):
+    """Room 171 with the healing statue, then boss 6 (room 179)."""
+    r = run.real
+    K = pygame
+    _hold(r, {K.K_UP}, 90, lambda: r.pos()[1] < 340)
+    _steps(run, "g:85,300 g:85,200 g:128,165")
+    run.checkpoint("spit_door")
+    start = os.path.join(run.out, "spit_start.dst")
+    r.save(start)
+    for n, w in enumerate((0, 20, 45, 90, 130, 170)):
+        if n:
+            r.load(start)
+        for _ in range(w):
+            r.frame(())
+        _hold(r, {K.K_UP}, 120, lambda: _room_id(r) != 171)
+        ok = _spit(run)
+        run.say("Lickety Spit, try", n + 1, "won" if ok else "lost", "hearts", _actor_pos(r, 0)[3])
+        if ok:
+            break
+    if not ok:
+        return False
+    _hold(r, set(), 60, lambda: False)
+    _throw_all(run) if _pile(run) else None
+    _goto(run, 128, 100, patience=2)
+    _hold(r, {K.K_UP}, 300, lambda: _room_id(r) != 179)
+    run.checkpoint("spit")
+    return _room_id(r) == 184 and r.flag(443)
+
+
+def phase_spit_home(run):
+    """Behind Lickety Spit: 184, Lord Roly in the chest (64,152) (he jumps onto Rocket's head), the winged portal (144,100), Don Clawleone's scene, home."""
+    r = run.real
+    K = pygame
+    if _room_id(r) != 184:
+        return False
+    for _ in range(5):
+        _steps(run, "g:64,185")
+        _dash(r, K.K_UP, 30, 40)
+        if _hold(r, set(), 60, lambda: _actor_pos(r, 0)[2] == 157) or _actor_pos(r, 0)[2] == 157:
+            break
+    last, calm = None, 0
+    for n in range(30000):
+        k = (_room_id(r), _actor_pos(r, 0)[2])
+        if k != last:
+            run.say("home from the necropolis:", n, k, [round(v) for v in r.pos()], len(_saved(run)))
+            last = k
+        calm = calm + 1 if k[1] == 0 and k[0] in (0, 6) and r.pos() != (0.0, 0.0) else 0
+        if calm > 200:                                            # one free frame between two scenes is not home yet
+            break
+        if k == (184, 0):
+            _steps(run, "g:146,170")
+            _hold(r, {K.K_UP}, 150, lambda: _actor_pos(r, 0)[2] == 157)
+            continue
+        r.frame({K.K_z} if k[1] != 0 and r.f % 24 < 3 else set())
+    run.checkpoint("spit_home")
+    return _room_id(r) in (0, 6)
+
+
+def phase_stage7(run):
+    """In the square after chapter 6 (flag 630 'Stage 7 Appears'): to the island map and stage 7 (icon 7)."""
+    r = run.real
+    if not r.flag(630) or not _steps(run, "g:184,300 g:184,420 x:D w:60 g:288,340 g:288,385 x:D w:30"):
+        return False
+    run.layer, run.layer_sig = 0, mapsig(r)
+    phase_day4_trip_to_map(run)
+    island_map_to_icon(run, "stage 7", 7)
+    run.checkpoint("stage7")
+    return _room_id(r) > 100
+
+
 def phase_cap_bluff(run):
     """Fifty slimes have to be home before the Goonins' hole opens. Callmigh Bluff: the captives of cave levels 2 (slot 12) and 1 (slot 11), down the wells, to the smiley carts of 152."""
     r = run.real
@@ -6455,7 +6716,7 @@ def phase_cap_mount2(run):
     return ok
 
 
-PHASES = [("boot", phase_boot), ("leaf", phase_leaf), ("garden_free", phase_garden_free), ("garden_town", phase_garden_town), ("town_to_forest", phase_town_to_forest), ("forest_play", phase_forest_play), ("forest_puzzles1", phase_forest_puzzles1), ("forest_puzzles2", phase_forest_puzzles2), ("forest_puzzles3", phase_forest_puzzles3), ("day2", phase_day2), ("trip2", phase_trip2), ("room4", phase_room4), ("back", phase_back), ("day3", phase_day3), ("trip3", phase_trip3), ("well_boss", phase_well_boss), ("boss_arena", phase_boss_arena), ("boss", phase_boss), ("rescue", phase_rescue), ("chase", phase_chase), ("chase_after", phase_chase_after), ("day4", phase_day4), ("to_tomb", phase_to_tomb), ("tomb", phase_tomb), ("tomb_cid", phase_tomb_cid), ("tank_start", phase_tank_start), ("tank_battle", phase_tank_battle), ("tank_won", phase_tank_won), ("day5", phase_day4), ("websy", phase_websy), ("websy_battle", phase_tank_battle), ("websy_storm", phase_storm), ("workshop", phase_workshop), ("tomb2", phase_tomb2), ("feathers", phase_feathers), ("tomb2_home", phase_tomb2_home), ("day6", phase_day4), ("tomb3", phase_tomb3), ("pickles", phase_pickles), ("tomb3_home", phase_tomb3_home), ("day7", phase_day4), ("tomb4", phase_tomb4), ("pyjamas", phase_pyjamas), ("slimechanic", phase_slimechanic), ("tomb5", phase_tomb5), ("duckles", phase_duckles), ("hooly", phase_hooly), ("mountain", phase_mountain), ("mountain2", phase_mountain2), ("scale", phase_scale), ("slival_ring", phase_slival_ring), ("slival", phase_slival), ("gate", phase_gate), ("fango", phase_fango), ("fango_tank", phase_fango_tank), ("web122", phase_web122), ("well", phase_well), ("statues", phase_statues), ("pot_belly", phase_pot_belly), ("krak_home", phase_krak_home), ("alchemy", phase_alchemy), ("tank_up", phase_tank_up), ("backwoods", phase_backwoods), ("wood1", phase_wood1), ("wood2", phase_wood2), ("wood3", phase_wood3), ("bo_ring", phase_bo_ring), ("slival2", phase_slival2), ("callmigh", phase_callmigh), ("bluff", phase_bluff), ("cap_bluff", phase_cap_bluff), ("cap_tomb", phase_cap_tomb), ("cap_tomb2", phase_cap_tomb2), ("cap_mount", phase_cap_mount), ("cap_mount2", phase_cap_mount2), ("cap_forest", phase_cap_forest), ("cap_forest2", phase_cap_forest2), ("cap_mount3", phase_cap_mount3), ("cap_mount4", phase_cap_mount4), ("cap_well", phase_cap_well), ("cap_wood", phase_cap_wood), ("cap_mount5", phase_cap_mount5), ("cap_tomb3", phase_cap_tomb3), ("goonins", phase_goonins), ("summit", phase_summit), ("top_ring", phase_top_ring), ("top_ring_raid", phase_top_ring_raid), ("long_rope", phase_long_rope), ("loon", phase_loon), ("loon_home", phase_loon_home), ("stage6", phase_stage6), ("trick_door_east", phase_trick_door_east), ("well_slimes", phase_well_slimes), ("coaster", phase_coaster), ("necropolis_west", phase_necropolis_west), ("necropolis_east", phase_necropolis_east)]
+PHASES = [("boot", phase_boot), ("leaf", phase_leaf), ("garden_free", phase_garden_free), ("garden_town", phase_garden_town), ("town_to_forest", phase_town_to_forest), ("forest_play", phase_forest_play), ("forest_puzzles1", phase_forest_puzzles1), ("forest_puzzles2", phase_forest_puzzles2), ("forest_puzzles3", phase_forest_puzzles3), ("day2", phase_day2), ("trip2", phase_trip2), ("room4", phase_room4), ("back", phase_back), ("day3", phase_day3), ("trip3", phase_trip3), ("well_boss", phase_well_boss), ("boss_arena", phase_boss_arena), ("boss", phase_boss), ("rescue", phase_rescue), ("chase", phase_chase), ("chase_after", phase_chase_after), ("day4", phase_day4), ("to_tomb", phase_to_tomb), ("tomb", phase_tomb), ("tomb_cid", phase_tomb_cid), ("tank_start", phase_tank_start), ("tank_battle", phase_tank_battle), ("tank_won", phase_tank_won), ("day5", phase_day4), ("websy", phase_websy), ("websy_battle", phase_tank_battle), ("websy_storm", phase_storm), ("workshop", phase_workshop), ("tomb2", phase_tomb2), ("feathers", phase_feathers), ("tomb2_home", phase_tomb2_home), ("day6", phase_day4), ("tomb3", phase_tomb3), ("pickles", phase_pickles), ("tomb3_home", phase_tomb3_home), ("day7", phase_day4), ("tomb4", phase_tomb4), ("pyjamas", phase_pyjamas), ("slimechanic", phase_slimechanic), ("tomb5", phase_tomb5), ("duckles", phase_duckles), ("hooly", phase_hooly), ("mountain", phase_mountain), ("mountain2", phase_mountain2), ("scale", phase_scale), ("slival_ring", phase_slival_ring), ("slival", phase_slival), ("gate", phase_gate), ("fango", phase_fango), ("fango_tank", phase_fango_tank), ("web122", phase_web122), ("well", phase_well), ("statues", phase_statues), ("pot_belly", phase_pot_belly), ("krak_home", phase_krak_home), ("alchemy", phase_alchemy), ("tank_up", phase_tank_up), ("backwoods", phase_backwoods), ("wood1", phase_wood1), ("wood2", phase_wood2), ("wood3", phase_wood3), ("bo_ring", phase_bo_ring), ("slival2", phase_slival2), ("callmigh", phase_callmigh), ("bluff", phase_bluff), ("cap_bluff", phase_cap_bluff), ("cap_tomb", phase_cap_tomb), ("cap_tomb2", phase_cap_tomb2), ("cap_mount", phase_cap_mount), ("cap_mount2", phase_cap_mount2), ("cap_forest", phase_cap_forest), ("cap_forest2", phase_cap_forest2), ("cap_mount3", phase_cap_mount3), ("cap_mount4", phase_cap_mount4), ("cap_well", phase_cap_well), ("cap_wood", phase_cap_wood), ("cap_mount5", phase_cap_mount5), ("cap_tomb3", phase_cap_tomb3), ("goonins", phase_goonins), ("summit", phase_summit), ("top_ring", phase_top_ring), ("top_ring_raid", phase_top_ring_raid), ("long_rope", phase_long_rope), ("loon", phase_loon), ("loon_home", phase_loon_home), ("stage6", phase_stage6), ("trick_door_east", phase_trick_door_east), ("well_slimes", phase_well_slimes), ("coaster", phase_coaster), ("necropolis_west", phase_necropolis_west), ("necropolis_east", phase_necropolis_east), ("slival3", phase_slival3), ("spit", phase_spit), ("spit_home", phase_spit_home), ("stage7", phase_stage7)]
 # measuring tools, no chapters: only by name (OUT NAME NAME), never part of a run over several phases
 TOOLS = [("forest_chain", phase_forest_chain), ("forest_nav", phase_forest_nav), ("explore", phase_explore), ("story_chain", phase_story_chain),
          ("trip3_end", phase_trip3_end), ("trip4", phase_trip4), ("day4_trip", phase_day4_trip), ("pass_days", phase_pass_days), ("return_home", phase_return_home), ("day2_trip", phase_day2_trip)]   # the last six: detours of single days, parts of other phases
