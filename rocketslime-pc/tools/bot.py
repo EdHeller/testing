@@ -95,7 +95,8 @@ def _layer_fns(sc):
             r.z, r.layer = z, l0
 
     def after(x, y, lay):
-        v = terrain.effect(col.layer_code(x, y)).get("layer")
+        code = col.layer_code_on(x, y, lay) if hasattr(col, "layer_code_on") else col.layer_code(x, y)
+        v = terrain.effect(code).get("layer")
         return lay if v is None else v
     return blocked, after
 
