@@ -903,3 +903,10 @@ Everything below is done with real inputs from tools/real_bot.py `well_boss` (fr
 - Tank before stage 7: Evolution Jump, Raging, Zingy HP (160 -> 340), Gooshido in the crew.
 - Golem fight (198): punch only while he walks or in his first frames of wind-up, then punch away from him; 7 of 8 start waits won.
 - Rooms ahead (doors): 215 -10-> 201 -10-> 202 -11-> 214 (ring) -10-> 203 -11-> 204 -10-> 216 (ring) -10-> 205 -11-> 213. Short cuts to 195 from 199, 203, 205.
+
+### Stage 7, the second half (bot)
+- 202: the Platypunk's killing machine (type 69, 6 HP): hit it while it walks or has just begun to wind up, then out of its reach; no heart lost (`_killer_step`). In 203 two in each hall, in 205 ten at once (about half of the tries won).
+- 214 Rusty (Swordz, 620 HP, decks 118/119, engine 117) and 216 Hollow Kitty (650 HP, decks 148/149, engine 147): battle at home (`phase_tank_battle`), then a race. With mortal crews nobody hurries to our engine, so the storm starts at once and passes everybody: ~1,700 frames to his engine door, then `_race_engine` without a wait.
+- 203: 40 machines in four halls, shutter flag 464. 204: over the spikes (half a heart each ~100 px), the golem in the west is beaten on foot (4 dashes, at 3 HP its driver leaves), then it breaks the crates: captive -> rocket cart, crate wall -> 216.
+- 205: three spikes, one for each Plob Enforcer -> 213 -> 217 Slival's last battle (750 HP, field room 8, decks 70/71, engine 69) -> 213 big door -> 218 -> 219 Don Clawleone.
+- Tried from side states so far, not yet in one line: Rusty, 203-205, Hollow Kitty.
