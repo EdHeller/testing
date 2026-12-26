@@ -11,6 +11,7 @@ and the drift is logged), so the two stay in step as long as the port's physics 
 RAM used (measured, docs/forest_notes.md): Rocket's actor x / y (24.8) at 0x02143b20 / 0x02143b24, chapter flags bitmap at 0x0213b260, gold u32 0x0213b0c0.
 Needs: the py-desmume venv (also pygame, numpy, capstone, pillow), RSPC_ROM, SDL dummy drivers."""
 import collections
+import itertools
 import math
 import os, sys, struct, time
 os.environ.setdefault("SDL_VIDEODRIVER", "dummy"); os.environ.setdefault("SDL_AUDIODRIVER", "dummy"); os.environ.setdefault("RSPC_AUDIO", "0")
@@ -5452,7 +5453,11 @@ def _arena(run, waits=(1, 60, 200, 30, 100, 250, 150, 330)):
         return False
     if PRIZES[ring] in _saved(run):
         return True
-    _enforcer_battle(run, "arena%d" % ring, ring, "g:%d,116" % (x - (75 if left else -75)), waits, lambda run: phase_tank_battle(run, guard=True, gap=12, bombs=80, worth=3), key=pygame.K_RIGHT if left else pygame.K_LEFT, storms=(True, False, True, False, True))
+    kinds = itertools.cycle((dict(worth=3), dict(worth=6), dict(worth=3, empty=True)))      # 189 was won with the second and third, 188 and the others with the first
+
+    def fight(run):
+        return phase_tank_battle(run, guard=True, gap=12, bombs=80, **next(kinds))
+    _enforcer_battle(run, "arena%d" % ring, ring, "g:%d,116" % (x - (75 if left else -75)), waits, fight, key=pygame.K_RIGHT if left else pygame.K_LEFT, storms=(True, False, True, False, True))
     _hold(r, set(), 60, lambda: False)
     run.say("arena", ring, "slime", PRIZES[ring], PRIZES[ring] in _saved(run), "slimes", len(_saved(run)), "room", _room_id(r))
     return PRIZES[ring] in _saved(run)
@@ -5787,16 +5792,17 @@ def _rubble185(run, left):
     """185 is two gardens; in the outer wall of each a heap of rubble hides an arena (190 left, 191 right). The sleeping bomb at the water breaks it."""
     r = run.real
     bomb, way, throw, code = (28, "g:310,300 g:310,210 g:170,190 g:97,166", "h:L,4 f:L w:120", 0x12) if left else (29, "g:460,300 g:460,210 g:600,190 g:655,175", "h:R,4 f:R w:120", 0x13)
-    for _ in range(6):
+    for _ in range(9):
         if _room_id(r) != 185 or _actor_pos(r, 0)[2] in (117, 30, 23, 26):
             return False
         if code in _floor(r)[3]:
             return True
-        _steps(run, "g:310,210 g:310,300" if left else "g:460,210 g:460,300")
-        if _fetch(run, bomb) and _carry(run, way):
+        if _type(r, bomb) == 5 and _fetch(run, bomb, tries=3) and _carry(run, way):
             _steps(run, throw)
-        else:
-            _hold(r, set(), 300, lambda: False)
+        elif _actor_pos(r, 0)[2] not in (117, 30, 23, 26):         # it went off on the way: out by the shell and in again, there is a new one
+            shell = 0x14 if left else 0x15
+            if _well(run, shell, tries=3) and _room_id(r) == 170:
+                _well(run, shell, tries=3)
     return code in _floor(r)[3]
 
 
