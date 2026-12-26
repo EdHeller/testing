@@ -1841,7 +1841,94 @@ def phase_websy(run):
     return _room_id(r) in (31, 32)
 
 
-def phase_storm(run):
+def _storm_route(run, up=32, down=31, limit=9000, bulkhead_only=False):
+    """From the own tank over the field into the enemy's, round over his gun deck to the right part of his lower deck (x > 480, his engine door). Rocket walks towards the raider who wants to smash our
+    engine, so he is beaten wherever they meet. bulkhead_only: turn round as soon as the bulkhead behind his door is open (it stays open for the battle)."""
+    r = run.real
+    u = r.emu.memory.unsigned
+    K = pygame
+    byte = lambda k: u.read_byte(0x2143b20 + k * 0x11c + 0x3e)
+    f0, back = r.f, False
+    while r.f - f0 < limit:
+        room, st, sig, t = _room_id(r), _actor_pos(r, 0)[2], mapsig(r), r.f
+        if st in (23, 26, 117, 30):
+            return False
+        if st == 157:
+            r.frame({K.K_z} if r.f % 24 < 3 else set())
+            continue
+        if st not in (0, 2):
+            r.frame(())
+            continue
+        x, y = r.pos()
+        foes = [k for k in range(1, 8) if _type(r, k) and byte(k) == room and _actor_pos(r, k)[3] > 0 and _actor_pos(r, k)[2] not in (157, 197, 198)]
+        home = [k for k in range(1, 8) if _type(r, k) and byte(k) in (up, down, down - 1) and _actor_pos(r, k)[3] > 0 and _actor_pos(r, k)[2] != 157]
+        if home and room in (up, down, down - 1) and not bulkhead_only:      # nobody may stay behind near our engine
+            _guard_engine(run, up, down)
+            continue
+        if room == down - 1:
+            _hold(r, {K.K_RIGHT}, 60, lambda: _room_id(r) != room)
+            continue
+        near = [k for k in foes if abs(_actor_pos(r, k)[0] - x) + abs(_actor_pos(r, k)[1] - y) < 150]
+        shut = sig == (118, 64) and room != down and any(k and c == 40 and byte(k) == room and a < 200 and _actor_pos(r, k)[3] > 0 for k, a, b, c, _ in _actors(r))
+        if _pile(run):
+            _hold(r, {K.K_x}, 3, lambda: False)
+            _hold(r, set(), 30, lambda: False)
+        elif near and not (shut and x < 130):
+            _strike_home(run, near[0], room)
+        elif room == up:
+            if back:
+                return True
+            if _tank_walk(run, 158.0, 280.0, limit=260):
+                _hold(r, {K.K_DOWN}, 200, lambda: _room_id(r) != room)
+                _hold(r, set(), 12, lambda: False)
+        elif room == down:
+            if back:
+                return True
+            if _tank_walk(run, 900.0, 336.0, radius=8.0, limit=260):
+                _hold(r, {K.K_RIGHT}, 100, lambda: _room_id(r) != room)
+                _hold(r, set(), 12, lambda: False)
+        elif sig == (128, 24):
+            if back:
+                _hold(r, {K.K_LEFT} | ({K.K_UP} if y > 104 else {K.K_DOWN} if y < 88 else set()), 20, lambda: _room_id(r) != room)
+            else:
+                _hold(r, {K.K_RIGHT} | ({K.K_UP} if y > 110 else {K.K_DOWN} if y < 92 and x < 840 else set()), 20, lambda: _room_id(r) != room)
+                if r.pos() == (x, y):
+                    _hold(r, {K.K_RIGHT, K.K_UP}, 20, lambda: _room_id(r) != room)
+        elif sig == (118, 64):
+            if x > 480 and not back:
+                return True
+            if shut and x < 130 and not back:
+                _bulkhead_dash(run)
+            elif bulkhead_only:
+                back = True
+                if _tank_walk(run, 24.0, 330.0, radius=8.0, limit=260):
+                    _hold(r, {K.K_LEFT}, 100, lambda: _room_id(r) != room)
+            elif _tank_walk(run, 285.0, 196.0, radius=8.0, limit=260):
+                _hold(r, {K.K_UP}, 200, lambda: _room_id(r) != room)
+                _hold(r, set(), 12, lambda: False)
+        elif sig == (48, 44):
+            if back:
+                if _tank_walk(run, 226.0, 280.0, radius=8.0, limit=260):
+                    _hold(r, {K.K_DOWN}, 200, lambda: _room_id(r) != room)
+            elif _tank_walk(run, 345.0, 224.0, radius=8.0, limit=260):
+                _hold(r, {K.K_RIGHT}, 120, lambda: _room_id(r) != room)
+                _hold(r, set(), 20, lambda: False)
+        if r.f == t:
+            r.frame(())
+    return False
+
+
+def phase_tank_fort(run, **kw):
+    """Against one strong opponent (Slival, 550 HP, against our 160): first shot over to open his bulkhead for the storm later, back home, then load; at 0 HP he stops shooting and only comes for the
+    engine: he is beaten before its door every time, while the crew and Rocket fire."""
+    r = run.real
+    if _room_id(r) == 32 and _raid_launch(run):
+        _storm_route(run, bulkhead_only=True, limit=6000)
+        run.say("fort: bulkhead open, back in room", _room_id(r), "own", r.emu.memory.unsigned.read_short(TANK_HP), "hearts", _actor_pos(r, 0)[3])
+    return phase_tank_battle(run, guard=True, gap=12, bombs=80, **kw)
+
+
+def phase_storm(run, escort=False):
     """Enemy tank at 0 HP: out of the own tank (room 31, right), over the field (128x24), into the enemy tank (118x64, mirrored), its right door -> engine room (44x36): charged dashes through the pipes
     and into the heart. The own tank keeps losing HP meanwhile (at 0 the enemy storms ours), so no waiting."""
     r = run.real
@@ -1851,9 +1938,27 @@ def phase_storm(run):
     if mapsig(r) == (128, 24) and _actor_pos(r, 0)[2] in (23, 26):        # thrown out on the field: 'YOU LOSE!' (the own engine was smashed first)
         run.say("storm: already lost, own engine gone")
         return False
+    if escort:
+        ok = _storm_route(run)
+        run.say("storm route:", ok, "room", _room_id(r), r.pos(), "hearts", _actor_pos(r, 0)[3])
+        if not ok:
+            return False
     field = lambda: mapsig(r) == (128, 24) and r.pos()[1] < 192   # the map word alone lies: it shows the field of a scene while he still stands on his own deck
     _hold(r, set(), 900, lambda: field() or mapsig(r) != (128, 24))
-    for t in range(8):                                            # raiders carry him off or knock him down on the way to the door
+    inside = lambda: mapsig(r) in ((118, 64), (48, 44)) and _room_id(r) not in (31, 32, 18)      # after phase_tank_harass he is in the enemy's tank already
+    if inside() and mapsig(r) == (48, 44):
+        for _ in range(6):
+            deck = _room_id(r)
+            while _pile(run) and _actor_pos(r, 0)[2] in (0, 2):
+                _hold(r, {K.K_x}, 3, lambda: False)
+                _hold(r, set(), 40, lambda: False)
+            if _tank_walk(run, 345, 224, radius=8.0):
+                _hold(r, {K.K_RIGHT}, 120, lambda: _room_id(r) != deck)
+            if _room_id(r) != deck:
+                break
+            _hold(r, set(), 30, lambda: False)
+        _hold(r, set(), 20, lambda: False)
+    for t in range(0 if inside() else 8):                         # raiders carry him off or knock him down on the way to the door
         if field():
             break
         if t:
@@ -1871,16 +1976,17 @@ def phase_storm(run):
     for _ in range(40):
         r.frame(())
     run.say("on the field", r.pos(), "own HP", u.read_short(TANK_HP))
-    for x, y in ((300, 100), (590, 105), (800, 105), (880, 110)):
+    for x, y in () if inside() else ((300, 100), (590, 105), (800, 105), (880, 110)):
         if mapsig(r) == (128, 24) and r.pos()[0] > x + 20:        # already further (phase_tank_siege waits at the enemy's ramp)
             continue
         _goto(run, x, y, patience=2)
         if mapsig(r) == (128, 24) and _actor_pos(r, 0)[2] in (23, 26):       # 'YOU LOSE!'
             run.say("storm: the enemy was faster", r.pos())
             return False
-    for _ in range(20):
-        r.frame({K.K_RIGHT})
-    _hold(r, {K.K_RIGHT, K.K_UP}, 200, lambda: mapsig(r) == (118, 64))
+    if not inside():
+        for _ in range(20):
+            r.frame({K.K_RIGHT})
+        _hold(r, {K.K_RIGHT, K.K_UP}, 200, lambda: mapsig(r) == (118, 64))
     for _ in range(40):
         r.frame(())
     _deck.pop(_room_id(r), None)
@@ -2311,7 +2417,241 @@ def phase_tank_raid(run, limit=60000, up=32, down=31, load=3, gap=6, swords=16, 
     return u.read_short(FOE_HP) == 0
 
 
-def phase_tank_battle(run, limit=90000, up=32, down=31, load=3, bombs=0, gap=20, gun=0, stay=0, give_up=999):
+def _sidestep(run, k, room):
+    """Actor `k` takes aim (state 2, ~40 frames), starts (3) and dashes (4, 5): out of his line, at right angles to it, until it is over."""
+    r = run.real
+    K = pygame
+    sc = RealScene(r)
+    for _ in range(130):
+        x, y, st = _actor_pos(r, k)[:3]
+        if st not in (2, 3, 4, 5) or _room_id(r) != room or _actor_pos(r, 0)[2] not in (0, 2):
+            return
+        px, py = r.pos()
+        dx, dy = px - x, py - y
+        if abs(dx) > abs(dy):
+            ways = [((K.K_DOWN,), 0, 1), ((K.K_UP,), 0, -1)][::1 if dy >= 0 else -1]
+        else:
+            ways = [((K.K_RIGHT,), 1, 0), ((K.K_LEFT,), -1, 0)][::1 if dx >= 0 else -1]
+        ways = [w for w in ways if not any(sc.solid(px + w[1] * q, py + w[2] * q) for q in (8, 16, 24)) and (mapsig(r) != (48, 44) or py + w[2] * 24 < 262 and not (w[1] < 0 and px < 225))] or ways[:1]
+        r.frame(set(ways[0][0]) if min(abs(dx), abs(dy)) < 44 else set())
+
+
+def _strike(run, k, room, home=False, reach=62):
+    """One quick dash at a moving opponent on a tank deck: only when he stands in line, let go early when he starts to charge himself; what flies up is caught."""
+    r = run.real
+    K = pygame
+    x, y = r.pos()
+    ax, ay = _actor_pos(r, k)[:2]
+    dx, dy = ax - x, ay - y
+    gun = lambda px, py: not home and px < 275 and 132 < py < 208              # a dash to the left from here ends in one of his cannons, (179,150) or (169,190), and they fire him
+    if min(abs(dx), abs(dy)) > 12 or max(abs(dx), abs(dy)) > reach or (abs(dx) > abs(dy) and dx < 0 and gun(x, y)) or (abs(dx) > abs(dy) and dx > 0 and home and mapsig(r) == (48, 44) and x > 100 and 132 < y < 208):
+        sc = RealScene(r)
+        spots = []
+        for a, b in ((-1, 0), (1, 0), (0, 1), (0, -1)):
+            if (home or ay + b * 48 < 262 and ax + a * 48 < 325) and not (a > 0 and gun(ax + a * 48, ay)) and not any(sc.solid(ax + a * q, ay + b * q) for q in (16, 24, 32, 40, 48, 56)):
+                spots.append((ax + a * 48, ay + b * 48))
+        if not spots:
+            n = r.f
+            if home:
+                _tank_walk(run, ax + (48 if x > ax else -48), ay, radius=5.0, limit=24)
+            if r.f == n:
+                r.frame(())
+            return
+        n = r.f
+        _tank_walk(run, *min(spots, key=lambda q: abs(q[0] - x) + abs(q[1] - y)), radius=5.0, limit=24)
+        if r.f == n:                                              # there already, he has to come into line himself
+            r.frame(())
+        return
+    key = (K.K_RIGHT if dx > 0 else K.K_LEFT) if abs(dx) > abs(dy) else (K.K_DOWN if dy > 0 else K.K_UP)
+    for i in range(24):
+        r.frame({K.K_z, key})
+        if i > 8 and _actor_pos(r, k)[2] in (2, 3, 4, 5) or _actor_pos(r, 0)[2] not in (0, 1, 2):
+            break
+    _hold(r, {key}, 34, lambda: _actor_pos(r, k)[2] in (128, 138) or _room_id(r) != room)
+    for _ in range(3):
+        if _room_id(r) != room or _actor_pos(r, k)[2] != 128:
+            break
+        _under(run, k)
+        _hold(r, set(), 12, lambda: _actor_pos(r, k)[2] in (128, 138))
+
+
+def phase_tank_harass(run, limit=90000, up=32, down=31):
+    """Tank battle against a tank with a crew of one or two (Slival loads everything himself): Rocket has himself shot over, goes to his gun deck and dashes at whoever works there, again and again. Nobody
+    loads, the own tank keeps its HP, and the own crew fires in peace, ~14 HP in 1,000 frames."""
+    r = run.real
+    u = r.emu.memory.unsigned
+    K = pygame
+    byte = lambda k: u.read_byte(0x2143b20 + k * 0x11c + 0x3e)
+    f0, t0, launches, shot = r.f, 0, 0, 0
+    while r.f - f0 < limit and u.read_short(FOE_HP) > 0:
+        room, st, sig = _room_id(r), _actor_pos(r, 0)[2], mapsig(r)
+        if r.f - f0 >= t0:
+            t0 = r.f - f0 + 4000
+            run.say("harass: own %d enemy %d, hearts %d, room %d, frame %d," % (u.read_short(TANK_HP), u.read_short(FOE_HP), _actor_pos(r, 0)[3], room, r.f - f0), "fired him off", shot)
+        if st in (23, 26, 117) or sig not in ((118, 64), (48, 44), (128, 24)) and st != 157:
+            break
+        if st not in (0, 2):
+            r.frame(())
+            continue
+        if room == up:                                            # home: into the upper cannon
+            if _tank_load(r):
+                _hold(r, {K.K_x}, 3, lambda: False)
+                _hold(r, set(), 30, lambda: False)
+                continue
+            launches += _raid_launch(run)
+            continue
+        if room == down:
+            if not (632 < r.pos()[0] < 676 and r.pos()[1] < 210):
+                _tank_walk(run, 654.0, 196.0, radius=8.0)
+            _hold(r, {K.K_UP}, 200, lambda: _room_id(r) != room)
+            _hold(r, set(), 12, lambda: False)
+            continue
+        if sig == (128, 24):                                      # the field, over to him
+            x, y = r.pos()
+            _hold(r, {K.K_RIGHT} | ({K.K_UP} if y > 100 else {K.K_DOWN} if y < 88 and x < 840 else set()), 30, lambda: mapsig(r) != sig)
+            if mapsig(r) == sig and y < 88 and x >= 840:
+                _goto(run, 800, 105, patience=2)
+            continue
+        foes = [k for k in range(1, 8) if _type(r, k) and byte(k) == room and _actor_pos(r, k)[3] > 0]
+        held = [k for k in _pile(run) if k in foes]
+        if sig == (118, 64):                                      # his lower deck
+            if r.pos()[0] < 130 and any(k and c == 40 and byte(k) == room and x < 200 and _actor_pos(r, k)[3] > 0 for k, x, y, c, _ in _actors(r)):
+                _bulkhead_dash(run)
+            else:
+                _tank_walk(run, 285.0, 196.0, radius=8.0)
+                _hold(r, {K.K_UP}, 200, lambda: _room_id(r) != room)
+                _hold(r, set(), 12, lambda: False)
+            continue
+        free = [k for k in foes if k not in held and _actor_pos(r, k)[2] not in (128, 138)]
+        door = [k for k in free if _actor_pos(r, k)[1] > 222]
+        if held:                                                  # into his own cannon with him: shot over the field he is away for 2,000-3,600 frames
+            x, y, n = min(((179.0, 150.0, 20), (169.0, 190.0, 30)), key=lambda q: abs(q[0] - r.pos()[0]) + abs(q[1] - r.pos()[1]))
+            t = r.f
+            if _tank_walk(run, x, y, radius=6.0, limit=160) and held[0] in _pile(run):
+                for _ in range(n):
+                    r.frame({K.K_LEFT})
+                    if held[0] not in _pile(run):
+                        break
+                while _pile(run) and _actor_pos(r, 0)[2] in (0, 2):
+                    m = len(_pile(run))
+                    _hold(r, {K.K_x}, 3, lambda: False)
+                    _hold(r, set(), 6, lambda: False)
+                    if len(_pile(run)) >= m:
+                        break
+                _hold(r, {K.K_RIGHT}, 40, lambda: False)
+                shot += _actor_pos(r, held[0])[2] in (193, 194, 197) or byte(held[0]) != room
+            if r.f == t:
+                r.frame(())
+            continue
+        if door and not held:                                     # fresh from the stairs he hits at once: keep well away until he goes to work
+            x, y = r.pos()
+            ex, ey = _actor_pos(r, door[0])[:2]
+            if _actor_pos(r, door[0])[2] in (2, 3, 4, 5):
+                _sidestep(run, door[0], room)
+            if _pile(run):
+                _hold(r, {K.K_x}, 3, lambda: False)
+            elif abs(ex - x) + abs(ey - y) < 120 or y > 190:
+                _tank_walk(run, 215.0 if ex > 215 else 290.0, 112.0, radius=10.0, limit=16)
+            r.frame(())
+            continue
+        if free and not held and _pile(run):                      # ammo or one of the own crew on his head: off with it
+            _hold(r, {K.K_x}, 3, lambda: False)
+            _hold(r, set(), 40, lambda: False)
+        elif free and not held:
+            me = r.pos()
+            busy = [k for k in free if _actor_pos(r, k)[2] in (3, 4, 5) or _actor_pos(r, k)[2] == 2 and
+                    (max(abs(_actor_pos(r, k)[0] - me[0]), abs(_actor_pos(r, k)[1] - me[1])) > 62 or min(abs(_actor_pos(r, k)[0] - me[0]), abs(_actor_pos(r, k)[1] - me[1])) > 12)]
+            if busy:
+                _sidestep(run, busy[0], room)
+                r.frame(())
+                continue
+            _strike(run, min(free, key=lambda k: abs(_actor_pos(r, k)[0] - me[0]) + abs(_actor_pos(r, k)[1] - me[1])), room)
+        elif r.pos()[1] > 215 or r.pos()[0] > 300:                 # away from the stairs and the side door
+            _tank_walk(run, 230.0, 170.0, radius=10.0, limit=120)
+        else:
+            r.frame(())
+    run.say("harass over: own %d enemy %d, hearts %d, %d launches, %d frames" % (u.read_short(TANK_HP), u.read_short(FOE_HP), _actor_pos(r, 0)[3], launches, r.f - f0))
+    return u.read_short(FOE_HP) == 0
+
+
+def _guard_engine(run, up, down):
+    """With the own tank at 0 HP the enemy stops shooting and comes to smash the engine (door at the left end of the lower deck); one raider at a time. Wait for him before it and dash at him until he is
+    beaten. True while there is something to do; False = nobody in the tank, go on loading."""
+    r = run.real
+    u = r.emu.memory.unsigned
+    byte = lambda k: u.read_byte(0x2143b20 + k * 0x11c + 0x3e)
+    engine = down - 1                                             # room 30
+    coming = lambda k: byte(k) == 18 and _actor_pos(r, k)[0] < 640 and _actor_pos(r, k)[2] in (0, 1, 2) and u.read_short(TANK_HP) == 0
+    foes = [k for k in range(1, 8) if _type(r, k) and (byte(k) in (up, down, engine) or coming(k)) and _actor_pos(r, k)[3] > 0 and _actor_pos(r, k)[2] != 157]
+    run.hurry = bool(foes)
+    if not foes:
+        return False
+    far = all(byte(k) == 18 and _actor_pos(r, k)[0] > 400 for k in foes)
+    room, t = _room_id(r), r.f
+    if room == engine:
+        near = [k for k in foes if byte(k) == engine]
+        if near and not _pile(run):
+            _strike_home(run, near[0], room)
+        elif not near:
+            _hold(r, {pygame.K_RIGHT}, 60, lambda: _room_id(r) != room)
+    if room == engine and not _pile(run):
+        pass
+    elif _pile(run) and not (room == up and far):
+        _hold(r, {pygame.K_x}, 3, lambda: False)
+        _hold(r, set(), 8, lambda: False)
+    elif room == up and _pile(run):
+        return False                                              # he is still outside: the load goes into the cannon first
+    elif room == up:
+        near = [k for k in foes if byte(k) == up]
+        if near:
+            _strike_home(run, near[0], room)
+        else:
+            _tank_walk(run, 158.0, 280.0)
+            _hold(r, {pygame.K_DOWN}, 200, lambda: _room_id(r) != room)
+            _hold(r, set(), 12, lambda: False)
+    else:
+        near = [k for k in foes if byte(k) == down]
+        k = min(near, key=lambda k: _actor_pos(r, k)[0]) if near else None
+        if k is None and any(byte(q) == engine for q in foes):
+            _tank_walk(run, 60.0, 275.0, radius=8.0, limit=200)
+            _hold(r, {pygame.K_LEFT}, 60, lambda: _room_id(r) != room)
+        elif k is None or _actor_pos(r, k)[0] > 460:
+            if abs(r.pos()[0] - 215) + abs(r.pos()[1] - 270) > 24:
+                _tank_walk(run, 215.0, 270.0, radius=16.0, limit=420)
+        else:
+            _keeper(run, k, room)
+    if r.f == t:
+        r.frame(())
+    return True
+
+
+def _keeper(run, k, room):
+    """Goalkeeper on the lower deck: stay on the engine's side (left) of the raider, at his height, and dash to the right when he comes within 90 px (he walks 1.25 px a frame into the 24 frames of charge)."""
+    r = run.real
+    me, a = r.pos(), _actor_pos(r, k)
+    dx, dy = a[0] - me[0], a[1] - me[1]
+    if a[2] in (128, 138) or a[2] in (2, 3, 4, 5) or dx < 8:
+        _strike_home(run, k, room)
+    elif abs(dy) <= 12 and dx <= 92:
+        _strike(run, k, room, home=True, reach=92)
+    elif abs(dx) <= 12 and abs(dy) <= 60:
+        _strike(run, k, room, home=True)
+    elif not _tank_walk(run, min(me[0], a[0] - 70) if a[0] - 70 > 150 else me[0], a[1], radius=5.0, limit=10):
+        r.frame(())
+
+
+def _strike_home(run, k, room):
+    r = run.real
+    me, a = r.pos(), _actor_pos(r, k)
+    if a[2] in (3, 4, 5) or a[2] == 2 and (max(abs(a[0] - me[0]), abs(a[1] - me[1])) > 62 or min(abs(a[0] - me[0]), abs(a[1] - me[1])) > 12):
+        _sidestep(run, k, room)
+    elif a[2] in (128, 138):
+        r.frame(())
+    else:
+        _strike(run, k, room, home=True)
+
+
+def phase_tank_battle(run, limit=90000, up=32, down=31, load=3, bombs=0, gap=20, gun=0, stay=0, give_up=999, guard=False):
     """Tank battle by the player's own rules: dash into ammo on either deck (it rides on Rocket's head), climb to the gun deck, throw it (B) into a cannon, until the enemy tank has no HP left."""
     r = run.real
     u = r.emu.memory.unsigned
@@ -2328,6 +2668,9 @@ def phase_tank_battle(run, limit=90000, up=32, down=31, load=3, bombs=0, gap=20,
         if room in (up, down) and _actor_pos(r, 0)[3] == 0 and st == 117:      # Rocket's own hearts are gone (fire on the deck): GAME OVER
             run.say("tank battle: Rocket has no hearts left")
             break
+        if mapsig(r) == (128, 24) and room != 18 and st not in (23, 26):      # only a cut to the field: he still stands on his own deck
+            r.frame(())
+            continue
         if mapsig(r) == (128, 24) and st not in (23, 26):         # carried out of the door by a raider, the battle goes on: back in (23, 26 = 'YOU LOSE!')
             _hold(r, {pygame.K_LEFT, pygame.K_UP} if r.pos()[1] > 100 else {pygame.K_LEFT}, 30, lambda: mapsig(r) != (128, 24))
             if mapsig(r) != (128, 24):
@@ -2335,7 +2678,10 @@ def phase_tank_battle(run, limit=90000, up=32, down=31, load=3, bombs=0, gap=20,
                 for _ in range(40):
                     r.frame(())
             continue
-        if mapsig(r) not in ((118, 64), (48, 44), (44, 36)):      # thrown out of the tank: lost
+        if guard and room == down - 1 and st in (0, 2):
+            _guard_engine(run, up, down) or _hold(r, {pygame.K_RIGHT}, 60, lambda: _room_id(r) != room)
+            continue
+        if mapsig(r) not in ((118, 64), (48, 44), (44, 36)) and not (guard and room == down - 1):      # thrown out of the tank: lost
             break
         if room not in (up, down) and st in (0, 138) and mapsig(r) in ((118, 64), (48, 44)):    # dragged into the enemy tank: its decks mirror the own ones; down and out of the door
             if mapsig(r) == (48, 44):
@@ -2354,10 +2700,12 @@ def phase_tank_battle(run, limit=90000, up=32, down=31, load=3, bombs=0, gap=20,
         if st not in (0, 138):
             r.frame(())
             continue
+        if guard and _guard_engine(run, up, down):
+            continue
         got = _tank_carried(r)
         here = [a for a in _tank_ammo(r, room) if bad.get(a, 0) < 2]
         full = _tank_load(r)
-        if full < load and here:
+        if full < load and here and not (guard and got and getattr(run, "hurry", False)):
             me = r.pos()
             bomb = {k for k, x, y, c, _ in _actors(r) if c != 30}        # anything is better than a boulder (3 damage)
             a = min(here, key=lambda a: abs(a[1] - me[0]) + abs(a[2] - me[1]) - bombs * (a[0] in bomb))
