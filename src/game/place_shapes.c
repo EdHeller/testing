@@ -1,0 +1,169 @@
+/*
+ * place_shapes.c - the shapes the original game tests when a part is put
+ * down, one list per part type (coropata.exe, the static lists each part's task
+ * points its +0x4c at, 0x4af900..0x4b0770). Numbers only.
+ *
+ * A list is: shape count, then per shape either
+ *   0, n, x0, y0, ... x(n-1), y(n-1)   a polygon, or
+ *   1, cx, cy, r                        a circle,
+ * in the part's own frame, in 1/4096 px (the units of stage positions).
+ * Types whose list depends on their size (ground strips, walls, poles) have
+ * none here; placement.c builds theirs.
+ */
+#include "placement.h"
+
+static const int32_t k_himawari[] = { 2, 0, 4, -28672, -2458, 28672, -2458, 28672, -131072, -28672, -131072, 1, 0, -180224, 49152 };   /* 0x4b0770 */
+static const int32_t k_banana[] = { 1, 0, 4, -34816, -14336, 34816, -14336, 34816, 14336, -34816, 14336 };   /* 0x4af900 */
+static const int32_t k_fan[] = { 2, 0, 6, 36864, -28672, -16384, -69632, -61440, -69632, -61440, 40960, -16384, 40960, 36864, 4096, 0, 4, 32768, 81920, -24576, 81920, -24576, 0, 32768, 0 };   /* 0x4afa18 */
+static const int32_t k_magnet[] = { 1, 0, 6, 24576, -57344, -28672, -57344, -49152, -36864, -49152, 53248, 45056, 53248, 45056, -36864 };   /* 0x4afb54 */
+static const int32_t k_cannonball[] = { 1, 1, 0, 0, 22118 };   /* 0x4afad4 */
+static const int32_t k_butterfly[] = { 1, 1, 0, 0, 28672 };   /* 0x4afb14 */
+static const int32_t k_box[] = { 1, 0, 4, 94208, -94208, -94208, -94208, -94208, 94208, 94208, 94208 };   /* 0x4afa7c */
+static const int32_t k_cake[] = { 1, 0, 4, 36044, -36045, -36045, -36045, -36045, 24576, 36044, 24576 };   /* 0x4afaa8 */
+static const int32_t k_radish[] = { 1, 0, 4, 19660, -64717, -19661, -64717, -19661, 64716, 19660, 64716 };   /* 0x4af958 */
+static const int32_t k_candy[] = { 1, 0, 4, 44236, -19661, -44237, -19661, -44237, 19660, 44236, 19660 };   /* 0x4af92c */
+static const int32_t k_riceball[] = { 1, 0, 4, 20480, -40141, -12288, -38093, -40141, 23756, 40140, 23756 };   /* 0x4afb28 */
+static const int32_t k_arrow[] = { 1, 0, 4, 24576, -28672, -24576, -28672, -24576, 28672, 24576, 28672 };   /* 0x4afae8 */
+static const int32_t k_fuji2[] = { 2, 1, -26624, -36864, 36864, 0, 4, 49152, -49152, -36864, -49152, -36864, -4096, 49152, -4096 };   /* 0x4afb90 */
+static const int32_t k_woodboard[] = { 1, 0, 4, -50791, -18023, 50790, -18023, 50790, 18022, -50791, 18022 };   /* 0x4af9d8 */
+static const int32_t k_greenboard[] = { 1, 0, 4, -18023, -67175, -18023, 67174, 18022, 67174, 18022, -67175 };   /* 0x4af9ac */
+static const int32_t k_log[] = { 1, 1, 0, 0, 28672 };   /* 0x4af984 */
+static const int32_t k_baseball[] = { 1, 1, 0, 0, 26214 };   /* 0x4afa04 */
+static const int32_t k_basketball[] = { 1, 1, 0, 0, 42598 };   /* 0x4afbcc */
+static const int32_t k_beachball[] = { 1, 1, 0, 0, 42598 };   /* 0x4af998 */
+static const int32_t k_seesaw[] = { 2, 0, 4, -147456, -73728, -126976, -45056, 93798, 48742, 142950, 48742, 0, 3, -32359, 48742, 32358, 48742, 3686, -11879 };   /* 0x4afd70 */
+static const int32_t k_geotail[] = { 2, 0, 5, -63488, -146637, 2048, -146637, 63488, -44237, 63488, -2048, -63488, -2048, 1, -47104, -134349, 55296 };   /* 0x4aff28 */
+static const int32_t k_balloon[] = { 1, 1, 0, 0, 38912 };   /* 0x4afbf4 */
+static const int32_t k_dart[] = { 1, 0, 4, -43008, 16384, -43008, -8192, 43008, -13927, 43008, 22118 };   /* 0x4aff98 */
+static const int32_t k_cart[] = { 3, 0, 4, -65127, -26215, -65127, 26214, 65126, 26214, 65126, -26215, 1, -32768, 24576, 26214, 1, 32768, 24576, 26214 };   /* 0x4afc78 */
+static const int32_t k_flashlight[] = { 1, 0, 4, -24167, -44647, -24167, 44646, 24166, 44646, 24166, -44647 };   /* 0x4affc4 */
+static const int32_t k_mirror[] = { 1, 0, 4, -69223, -28263, -73319, 28262, 73318, 28262, 69222, -28263 };   /* 0x4afff0 */
+static const int32_t k_discoball[] = { 1, 1, 0, 0, 46694 };   /* 0x4afc08 */
+static const int32_t k_lens[] = { 2, 0, 4, -20071, -40551, -20071, 40550, 20070, 40550, 20070, -40551, 0, 4, -7783, 36454, -7783, 81510, 7782, 81510, 7782, 36454 };   /* 0x4afdc0 */
+static const int32_t k_candle[] = { 1, 0, 4, -15975, -40551, -15975, 40550, 15974, 40550, 15974, -40551 };   /* 0x4afe14 */
+static const int32_t k_bomb[] = { 1, 1, 0, 0, 42598 };   /* 0x4afbe0 */
+static const int32_t k_ironboard[] = { 1, 0, 4, -15975, -65127, -15975, 65126, 15974, 65126, 15974, -65127 };   /* 0x4aff6c */
+static const int32_t k_hotairballoon[] = { 2, 1, 0, 0, 196608, 0, 4, -97895, 524697, -89703, 589414, 89702, 589414, 97894, 524697 };   /* 0x4b001c */
+static const int32_t k_rocket[] = { 2, 1, 0, -61440, 24166, 0, 4, -24167, -59392, -24167, 83558, 24166, 83558, 24166, -59392 };   /* 0x4afe94 */
+static const int32_t k_paperplane[] = { 1, 0, 3, -51200, 2048, 47104, -22528, 22528, 26624 };   /* 0x4afcf0 */
+static const int32_t k_hammer[] = { 2, 0, 4, -15975, -159335, -15975, 7782, 15974, 7782, 15974, -159335, 0, 4, -52839, -159335, -52839, -127386, 52838, -127386, 52838, -159335 };   /* 0x4afc20 */
+static const int32_t k_bridge[] = { 2, 0, 4, -32359, -118375, -32359, 77414, 56934, 77414, 56934, -118375, 0, 4, -32359, 0, -32359, 118374, -4096, 118374, -4096, 0 };   /* 0x4afe40 */
+static const int32_t k_pole[] = { 1, 0, 4, -11879, -237159, -11879, 237158, 11878, 237158, 11878, -237159 };   /* 0x4afcc4 */
+static const int32_t k_cross[] = { 2, 0, 4, -11879, -97895, -11879, 97894, 11878, 97894, 11878, -97895, 0, 4, -97895, -11879, 97894, -11879, 97894, 11878, -97895, 11878 };   /* 0x4afed0 */
+static const int32_t k_catapult[] = { 2, 0, 4, 13926, -34407, 30310, 34406, -30311, 34406, -30311, -34407, 0, 4, -134759, 8601, -134759, 32358, 3686, 32358, 3686, 8601 };   /* 0x4afd18 */
+static const int32_t k_spring[] = { 2, 0, 4, -40551, -20071, -40551, 24166, 40550, 24166, 40550, -20071, 0, 4, -50791, -24167, -50791, -8602, 50790, -8602, 50790, -24167 };   /* 0x4b0240 */
+static const int32_t k_egg[] = { 3, 0, 4, -28672, -16384, 28672, -16384, 40960, 8192, -40960, 8192, 1, 0, -16384, 28672, 1, 0, 8192, 40960 };   /* 0x4b0160 */
+static const int32_t k_bucket[] = { 1, 0, 4, -61031, -52839, 61030, -52839, 52838, 48742, -52839, 48742 };   /* 0x4b032c */
+static const int32_t k_basket[] = { 1, 0, 4, -73319, -71271, 73318, -71271, 73318, 71270, -73319, 71270 };   /* 0x4b0134 */
+static const int32_t k_ironball[] = { 1, 1, 0, 0, 45056 };   /* 0x4b02c0 */
+static const int32_t k_momo[] = { 1, 0, 4, 36864, -241664, -36864, -241664, -36864, -2458, 36864, -2458 };   /* 0x4b0108 */
+static const int32_t k_tsubasa[] = { 1, 0, 4, 36864, -266240, -36864, -266240, -36864, -2458, 36864, -2458 };   /* 0x4b0084 */
+static const int32_t k_kirari[] = { 1, 0, 4, 36864, -307200, -36864, -307200, -36864, -2458, 36864, -2458 };   /* 0x4b0294 */
+static const int32_t k_nozomi[] = { 1, 0, 4, 36864, -319488, -36864, -319488, -36864, -2458, 36864, -2458 };   /* 0x4b02d4 */
+static const int32_t k_haruka[] = { 1, 0, 4, 36864, -348160, -36864, -348160, -36864, -2458, 36864, -2458 };   /* 0x4b00b0 */
+static const int32_t k_hinotori[] = { 1, 0, 4, 36864, -348160, -36864, -348160, -36864, -2458, 36864, -2458 };   /* 0x4b0214 */
+static const int32_t k_pin[] = { 1, 1, 0, 0, 12288 };   /* 0x4b03ac */
+static const int32_t k_scissors[] = { 2, 0, 4, 3686, -48743, 48742, -48743, 48742, 48742, 3686, 48742, 0, 4, -48743, -32359, 48742, -32359, 48742, 32358, -48743, 32358 };   /* 0x4b0358 */
+static const int32_t k_jackbox[] = { 1, 0, 4, -48743, -48743, -48743, 48742, 48742, 48742, 48742, -48743 };   /* 0x4b00dc */
+static const int32_t k_puncher[] = { 3, 0, 4, -48743, -48743, -48743, 48742, 48742, 48742, 48742, -48743, 0, 4, -101991, -24576, -101991, 24576, -7783, 24576, -7783, -24576, 1, -100352, 0, 42598 };   /* 0x4b01b0 */
+static const int32_t k_unstablefloor[] = { 1, 0, 4, -83559, -13927, 83558, -13927, 83558, 13926, -83559, 13926 };   /* 0x4b0058 */
+static const int32_t k_boardstring[] = { 1, 0, 4, -44647, -11879, 44646, -11879, 44646, 11878, -44647, 11878 };   /* 0x4b0300 */
+static const int32_t k_bigballoon[] = { 3, 1, 0, -4096, 47104, 1, 0, 4096, 47104, 0, 4, -8192, 40960, 8192, 40960, 8192, 57344, -8192, 57344 };   /* 0x4b06f8 */
+static const int32_t k_bubble[] = { 1, 1, 0, 0, 28672 };   /* 0x4b0558 */
+static const int32_t k_bubblemachine[] = { 2, 0, 5, -36455, -50791, 24166, -50791, 48742, 0, 48742, 42598, -36455, 42598, 0, 4, -73319, -61031, -36455, -61031, -36455, -3687, -73319, -3687 };   /* 0x4b0458 */
+static const int32_t k_starmarker[] = { 1, 1, 0, 0, 15974 };   /* 0x4b056c */
+static const int32_t k_lowtable[] = { 3, 0, 4, -144999, -18023, -144999, 18022, 144998, 18022, 144998, -18023, 0, 4, -144999, -75367, -144999, 18022, -108954, 18022, -108954, -75367, 0, 4, 144998, -75367, 144998, 18022, 108953, 18022, 108953, -75367 };   /* 0x4b05d8 */
+static const int32_t k_spinboard[] = { 1, 0, 4, -18023, -104039, -18023, 104038, 18022, 104038, 18022, -104039 };   /* 0x4b0400 */
+static const int32_t k_guardrail[] = { 1, 0, 4, -13927, -50791, 13926, -50791, 13926, 50790, -13927, 50790 };   /* 0x4b042c */
+static const int32_t k_watermelon[] = { 1, 1, 0, 0, 46694 };   /* 0x4b03ec */
+static const int32_t k_pen[] = { 1, 0, 4, 18022, -58983, -13927, -58983, -13927, 58982, 18022, 58982 };   /* 0x4b03c0 */
+static const int32_t k_invitation[] = { 1, 0, 4, 42598, -30311, -42599, -30311, -42599, 30310, 42598, 30310 };   /* 0x4b04b4 */
+static const int32_t k_bunny[] = { 1, 0, 4, 42598, -38503, -42599, -38503, -42599, 42598, 42598, 42598 };   /* 0x4b06cc */
+static const int32_t k_tsubasa2[] = { 1, 0, 4, 36864, -266240, -36864, -266240, -36864, -2458, 36864, -2458 };   /* 0x4b05ac */
+static const int32_t k_swimtop_w[] = { 1, 0, 4, 54886, 20070, -54887, 20070, -32359, -26215, 32358, -26215 };   /* 0x4b0654 */
+static const int32_t k_swimbot_w[] = { 1, 0, 8, 32768, -22528, 47104, -14336, 47104, 0, 16384, 22118, -16384, 22118, -47104, 0, -47104, -14336, -32768, -22528 };   /* 0x4b0680 */
+static const int32_t k_swimtop_b[] = { 1, 0, 4, 54886, 20070, -54887, 20070, -32359, -26215, 32358, -26215 };   /* 0x4b0580 */
+static const int32_t k_swimbot_b[] = { 1, 0, 8, 32768, -22528, 47104, -14336, 47104, 0, 16384, 22118, -16384, 22118, -47104, 0, -47104, -14336, -32768, -22528 };   /* 0x4b04e0 */
+
+const int32_t *const g_placeShapes[PART_COUNT] = {
+    [0] = k_himawari,
+    [1] = k_banana,
+    [2] = k_fan,
+    [3] = k_magnet,
+    [4] = k_cannonball,
+    [5] = k_butterfly,
+    [6] = k_box,
+    [7] = k_cake,
+    [8] = k_radish,
+    [9] = k_candy,
+    [10] = k_riceball,
+    [11] = NULL   /* built from its size */,
+    [12] = k_arrow,
+    [13] = k_fuji2,
+    [14] = k_woodboard,
+    [15] = k_greenboard,
+    [16] = k_log,
+    [17] = k_baseball,
+    [18] = k_basketball,
+    [19] = k_beachball,
+    [20] = k_seesaw,
+    [21] = k_geotail,
+    [22] = k_balloon,
+    [23] = k_dart,
+    [24] = k_cart,
+    [25] = k_flashlight,
+    [26] = k_mirror,
+    [27] = k_discoball,
+    [28] = k_lens,
+    [29] = k_candle,
+    [30] = k_bomb,
+    [31] = k_ironboard,
+    [32] = k_hotairballoon,
+    [33] = k_rocket,
+    [34] = k_paperplane,
+    [35] = k_hammer,
+    [36] = k_bridge,
+    [37] = k_pole,
+    [38] = k_cross,
+    [39] = k_catapult,
+    [40] = k_spring,
+    [41] = k_egg,
+    [42] = k_bucket,
+    [43] = k_basket,
+    [44] = NULL   /* built from its size */,
+    [45] = NULL   /* built from its size */,
+    [46] = NULL   /* built from its size */,
+    [47] = k_ironball,
+    [48] = k_momo,
+    [49] = k_tsubasa,
+    [50] = k_kirari,
+    [51] = k_nozomi,
+    [52] = k_haruka,
+    [53] = k_hinotori,
+    [54] = k_pin,
+    [55] = k_scissors,
+    [56] = k_jackbox,
+    [57] = k_puncher,
+    [58] = k_unstablefloor,
+    [59] = k_boardstring,
+    [60] = k_bigballoon,
+    [61] = k_bubble,
+    [62] = k_bubblemachine,
+    [63] = k_starmarker,
+    [64] = k_lowtable,
+    [65] = k_spinboard,
+    [66] = k_guardrail,
+    [67] = NULL   /* built from its size */,
+    [68] = NULL   /* built from its size */,
+    [69] = k_watermelon,
+    [70] = k_pen,
+    [71] = k_invitation,
+    [72] = k_bunny,
+    [73] = NULL   /* built from its size */,
+    [74] = NULL   /* built from its size */,
+    [75] = k_tsubasa2,
+    [76] = k_swimtop_w,
+    [77] = k_swimbot_w,
+    [78] = k_swimtop_b,
+    [79] = k_swimbot_b,
+};
