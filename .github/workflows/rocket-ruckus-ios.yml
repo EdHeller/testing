@@ -50,6 +50,7 @@ jobs:
           ls -la RocketRuckus.ipa
 
       - name: Play it in the simulator
+        timeout-minutes: 20
         run: |
           set -o pipefail
           id=$(xcrun simctl list devices available -j | python3 -c "
@@ -78,7 +79,7 @@ jobs:
             sips -Z 1200 screenshots/*.png > /dev/null || true
           fi
           # Errors also go where they can be read without signing in.
-          grep -hE 'error:|failed' build.log test.log 2>/dev/null | sort -u | head -8 | while read -r l; do echo "::error::$l"; done
+          grep -hE 'error:|failed' build.log test.log 2>/dev/null | sort -u | grep -v "^Test Suite" | head -8 | while read -r l; do echo "::error::$l"; done
 
       - name: Save to the branch
         if: always()

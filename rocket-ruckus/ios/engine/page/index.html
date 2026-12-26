@@ -5,6 +5,10 @@
 <title>Rocket Ruckus</title>
 <meta name="claude:search" content="Rocket Ruckus, a bazooka physics puzzle game for phones. Drag back to aim, let go to fire, and knock over towers of crates, glass and steel to defeat every enemy. 279 levels from easy to hard, an endless roguelike run with a shop, and permanent upgrades. Colorful flat cartoon look.">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<script>
+// The smallest iPhones are 320 points wide; the menus need 360, so show them slightly smaller there.
+if (Math.min(screen.width, screen.height) < 360) document.querySelector('meta[name=viewport]').content = 'width=360, user-scalable=no, viewport-fit=cover';
+</script>
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">

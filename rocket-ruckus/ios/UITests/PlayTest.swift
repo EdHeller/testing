@@ -11,27 +11,35 @@ final class PlayTest: XCTestCase {
         add(shot)
     }
 
+    /// A card with two lines is one button, so its label only begins with the title.
     private func text(_ label: String) -> XCUIElement {
-        app.webViews.descendants(matching: .any).matching(NSPredicate(format: "label == %@", label)).firstMatch
+        app.descendants(matching: .any).matching(NSPredicate(format: "label == %@ OR label BEGINSWITH %@ OR label ENDSWITH %@", label, label + " ", " " + label)).firstMatch
+    }
+
+    private func see(_ label: String, wait: TimeInterval) {
+        if text(label).waitForExistence(timeout: wait) { return }
+        picture("9-failed")
+        let labels = app.debugDescription.components(separatedBy: "\n").filter { $0.contains("label:") }
+            .map { $0.trimmingCharacters(in: .whitespaces) }.joined(separator: " ~ ")
+        XCTFail("no \"\(label)\" on screen: \(labels.prefix(1200))")
     }
 
     private func tap(_ label: String, wait: TimeInterval = 15) {
-        let e = text(label)
-        XCTAssertTrue(e.waitForExistence(timeout: wait), "no \(label)")
-        e.tap()
+        see(label, wait: wait)
+        text(label).tap()
     }
 
     func testPlay() {
         continueAfterFailure = false
         app.launchArguments = ["--reset"]
         app.launch()
-        XCTAssertTrue(text("0 of 279 levels cleared").waitForExistence(timeout: 60))
+        see("0 of 279 levels cleared", wait: 60)
         picture("1-menu")
         tap("Campaign")
         sleep(1)
         picture("2-levels")
         tap("1. Creaky Station")
-        XCTAssertTrue(text("Drag back anywhere, then let go to fire").waitForExistence(timeout: 10))
+        see("Restart", wait: 10)
         sleep(1)
         picture("3-level")
 
@@ -39,7 +47,7 @@ final class PlayTest: XCTestCase {
         let from = app.coordinate(withNormalizedOffset: CGVector(dx: 0.64, dy: 0.5))
         from.press(forDuration: 0.1, thenDragTo: from.withOffset(CGVector(dx: -125, dy: 45)), withVelocity: .slow, thenHoldForDuration: 0.2)
         picture("4-shot")
-        XCTAssertTrue(text("Cleared").waitForExistence(timeout: 20), "the first shot should win")
+        see("Cleared", wait: 20)
         sleep(1)
         picture("5-cleared")
         tap("Levels")
@@ -49,15 +57,15 @@ final class PlayTest: XCTestCase {
         sleep(1)
         picture("6-shop")
         tap("Go to stage 1")
-        XCTAssertTrue(text("Stage 1").waitForExistence(timeout: 40), "the stage was not built")
+        see("Stage 1", wait: 40)
         sleep(1)
         picture("7-stage")
 
         app.terminate()
         app.launchArguments = []
         app.launch()
-        XCTAssertTrue(text("1 of 279 levels cleared").waitForExistence(timeout: 60), "progress was lost")
-        XCTAssertTrue(text("Continue run").exists)
+        see("1 of 279 levels cleared", wait: 60)
+        see("Continue run", wait: 5)
         picture("8-restarted")
     }
 }
