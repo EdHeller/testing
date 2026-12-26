@@ -2097,84 +2097,86 @@ def phase_storm(run, escort=False):
                     break
             run.checkpoint("tank_beaten")
             return _in_ring(r)
-    field = lambda: _deck_sig(r) == (128, 24) and r.pos()[1] < 192   # the map word alone lies: it shows the field of a scene while he still stands on his own deck
-    _hold(r, set(), 900, lambda: field() or _deck_sig(r) != (128, 24))
-    inside = lambda: _deck_sig(r) in ((118, 64), (48, 44)) and _room_id(r) not in tuple(OURS) + FIELD      # after phase_tank_harass he is in the enemy's tank already
-    if inside() and _deck_sig(r) == (48, 44):
-        for _ in range(6):
-            deck = _room_id(r)
-            while _pile(run) and _actor_pos(r, 0)[2] in (0, 2):
-                _hold(r, {K.K_x}, 3, lambda: False)
-                _hold(r, set(), 40, lambda: False)
-            if _tank_walk(run, 345, 224, radius=8.0):
-                _hold(r, {K.K_RIGHT}, 120, lambda: _room_id(r) != deck)
-            if _room_id(r) != deck:
-                break
-            _hold(r, set(), 30, lambda: False)
-        _hold(r, set(), 20, lambda: False)
-    for t in range(0 if inside() else 8):                         # raiders carry him off or knock him down on the way to the door
-        if field():
-            break
-        if t:
-            run.say("storm: not at the door yet", _room_id(r), r.pos(), _actor_pos(r, 0)[2:])
-        if _room_id(r) == OURS[0]:
-            _tank_walk(run, 158, 280)
-            _hold(r, {K.K_DOWN}, 200, lambda: _room_id(r) != OURS[0])
-            for _ in range(12):
-                r.frame(())
-        if _tank_walk(run, 900, 336):
-            _hold(r, {K.K_RIGHT}, 300, field)
-        else:
-            for _ in range(30):
-                r.frame(())
-    for _ in range(40):
-        r.frame(())
-    run.say("on the field", r.pos(), "own HP", u.read_short(TANK_HP))
-    for x, y in () if inside() else ((300, 100), (590, 105), (800, 105), (880, 110)):
-        if _deck_sig(r) == (128, 24) and r.pos()[0] > x + 20:        # already further (phase_tank_siege waits at the enemy's ramp)
-            continue
-        _goto(run, x, y, patience=2)
-        if _deck_sig(r) == (128, 24) and _actor_pos(r, 0)[2] in (23, 26):       # 'YOU LOSE!'
-            run.say("storm: the enemy was faster", r.pos())
-            return False
-    if not inside():
-        for _ in range(20):
-            r.frame({K.K_RIGHT})
-        _hold(r, {K.K_RIGHT, K.K_UP}, 200, lambda: _deck_sig(r) == (118, 64))
-    for _ in range(40):
-        r.frame(())
-    _deck.pop(_room_id(r), None)
-    if _deck_sig(r) == (118, 64) and _deck_path(r, (900, 250)) is None:      # Slival: no way through his lower deck, over the gun deck (stairs up, east exit) and down again
-        run.say("storm: round over the gun deck")
-        low = _room_id(r)
-        for _ in range(12):
-            if _room_id(r) == low and r.pos()[0] < 500:
-                while any(k and c == 40 and r.emu.memory.unsigned.read_byte(0x2143b20 + k * 0x11c + 0x3e) == low and x < 200 and _actor_pos(r, k)[3] > 0 and r.pos()[0] < 130
-                          for k, x, y, c, _ in _actors(r)) and _actor_pos(r, 0)[2] in (0, 1, 2, 138):
-                    _bulkhead_dash(run)
-                if _tank_walk(run, *_stairs(r), radius=8.0):
-                    _hold(r, {K.K_UP}, 200, lambda: _room_id(r) != low)
-            elif _deck_sig(r) == (48, 44):
+    there = _room_id(r) not in tuple(OURS) + FIELD and _deck_sig(r) in ((44, 36), (62, 34), (68, 34), (64, 44), (64, 56))      # _race_engine left him in the enemy's engine room: at the engine at once
+    if not there:
+        field = lambda: _deck_sig(r) == (128, 24) and r.pos()[1] < 192   # the map word alone lies: it shows the field of a scene while he still stands on his own deck
+        _hold(r, set(), 900, lambda: field() or _deck_sig(r) != (128, 24))
+        inside = lambda: _deck_sig(r) in ((118, 64), (48, 44)) and _room_id(r) not in tuple(OURS) + FIELD      # after phase_tank_harass he is in the enemy's tank already
+        if inside() and _deck_sig(r) == (48, 44):
+            for _ in range(6):
+                deck = _room_id(r)
+                while _pile(run) and _actor_pos(r, 0)[2] in (0, 2):
+                    _hold(r, {K.K_x}, 3, lambda: False)
+                    _hold(r, set(), 40, lambda: False)
                 if _tank_walk(run, 345, 224, radius=8.0):
-                    _hold(r, {K.K_RIGHT}, 120, lambda: _room_id(r) == low)
-            else:
-                break
-            for _ in range(20):
-                r.frame(())
-    if _deck_path(r, (900, 250)) is not None:
-        for _ in range(12):
-            for _ in range(1500):                                 # the crew has something to say, or he was knocked down
-                if _actor_pos(r, 0)[2] in (0, 2, 138, 23, 26, 117):
+                    _hold(r, {K.K_RIGHT}, 120, lambda: _room_id(r) != deck)
+                if _room_id(r) != deck:
                     break
-                r.frame({K.K_z} if _actor_pos(r, 0)[2] == 157 and r.f % 24 < 3 else set())
-            if _tank_walk(run, 900, 250, limit=900) or _deck_sig(r) != (118, 64):
+                _hold(r, set(), 30, lambda: False)
+            _hold(r, set(), 20, lambda: False)
+        for t in range(0 if inside() else 8):                         # raiders carry him off or knock him down on the way to the door
+            if field():
                 break
-    else:
-        for p in ((300, 336), (620, 250), (900, 250)):
-            _goto(run, *p)
-    _cross(run, K.K_RIGHT, 30)
-    story_control(run, "engine room", limit=4000, skip=100, every=60)
-    run.checkpoint("engine_room")
+            if t:
+                run.say("storm: not at the door yet", _room_id(r), r.pos(), _actor_pos(r, 0)[2:])
+            if _room_id(r) == OURS[0]:
+                _tank_walk(run, 158, 280)
+                _hold(r, {K.K_DOWN}, 200, lambda: _room_id(r) != OURS[0])
+                for _ in range(12):
+                    r.frame(())
+            if _tank_walk(run, 900, 336):
+                _hold(r, {K.K_RIGHT}, 300, field)
+            else:
+                for _ in range(30):
+                    r.frame(())
+        for _ in range(40):
+            r.frame(())
+        run.say("on the field", r.pos(), "own HP", u.read_short(TANK_HP))
+        for x, y in () if inside() else ((300, 100), (590, 105), (800, 105), (880, 110)):
+            if _deck_sig(r) == (128, 24) and r.pos()[0] > x + 20:        # already further (phase_tank_siege waits at the enemy's ramp)
+                continue
+            _goto(run, x, y, patience=2)
+            if _deck_sig(r) == (128, 24) and _actor_pos(r, 0)[2] in (23, 26):       # 'YOU LOSE!'
+                run.say("storm: the enemy was faster", r.pos())
+                return False
+        if not inside():
+            for _ in range(20):
+                r.frame({K.K_RIGHT})
+            _hold(r, {K.K_RIGHT, K.K_UP}, 200, lambda: _deck_sig(r) == (118, 64))
+        for _ in range(40):
+            r.frame(())
+        _deck.pop(_room_id(r), None)
+        if _deck_sig(r) == (118, 64) and _deck_path(r, (900, 250)) is None:      # Slival: no way through his lower deck, over the gun deck (stairs up, east exit) and down again
+            run.say("storm: round over the gun deck")
+            low = _room_id(r)
+            for _ in range(12):
+                if _room_id(r) == low and r.pos()[0] < 500:
+                    while any(k and c == 40 and r.emu.memory.unsigned.read_byte(0x2143b20 + k * 0x11c + 0x3e) == low and x < 200 and _actor_pos(r, k)[3] > 0 and r.pos()[0] < 130
+                              for k, x, y, c, _ in _actors(r)) and _actor_pos(r, 0)[2] in (0, 1, 2, 138):
+                        _bulkhead_dash(run)
+                    if _tank_walk(run, *_stairs(r), radius=8.0):
+                        _hold(r, {K.K_UP}, 200, lambda: _room_id(r) != low)
+                elif _deck_sig(r) == (48, 44):
+                    if _tank_walk(run, 345, 224, radius=8.0):
+                        _hold(r, {K.K_RIGHT}, 120, lambda: _room_id(r) == low)
+                else:
+                    break
+                for _ in range(20):
+                    r.frame(())
+        if _deck_path(r, (900, 250)) is not None:
+            for _ in range(12):
+                for _ in range(1500):                                 # the crew has something to say, or he was knocked down
+                    if _actor_pos(r, 0)[2] in (0, 2, 138, 23, 26, 117):
+                        break
+                    r.frame({K.K_z} if _actor_pos(r, 0)[2] == 157 and r.f % 24 < 3 else set())
+                if _tank_walk(run, 900, 250, limit=900) or _deck_sig(r) != (118, 64):
+                    break
+        else:
+            for p in ((300, 336), (620, 250), (900, 250)):
+                _goto(run, *p)
+        _cross(run, K.K_RIGHT, 30)
+        story_control(run, "engine room", limit=4000, skip=100, every=60)
+        run.checkpoint("engine_room")
     _hold(r, {K.K_RIGHT}, 60, lambda: r.pos()[0] > 55)
     heart, own = _room_id(r), None
     for n in range(60):
@@ -5516,6 +5518,47 @@ def _over_water(run, way):
     return False
 
 
+SEEDS = {79: 42, 92: 39, 130: 26, 139: 30, 155: 19, 178: 29, 200: 22}      # Seeds of Life, one hidden in every chapter: room -> actor slot of the red chest with the heart (type 37, param 7); one heart more each
+
+
+def _seed(run, tries=6):
+    """The Seed of Life of this room: one dash opens its chest (which may end up on his head: down with it), the fruit lies where the chest stood and is picked up by walking over it (flags 18-24)."""
+    r = run.real
+    slot, here = SEEDS.get(_room_id(r)), _room_id(r)
+    have = lambda: sum(r.flag(n) for n in range(18, 25))
+    old = have()
+    if slot is None or _type(r, slot) != 37:
+        run.say("no seed in room", here)
+        return False
+    x, y = _actor_pos(r, slot)[:2]
+    for i in range(tries):
+        floor = _floor(r)[2]
+        sides = [q for q in ((0, 45, pygame.K_UP), (45, 0, pygame.K_LEFT), (-45, 0, pygame.K_RIGHT), (0, -45, pygame.K_DOWN)) if (int(x + q[0]) // 8, int(y + q[1]) // 8) in floor]
+        if _room_id(r) != here or not sides:
+            break
+        dx, dy, key = sides[i % len(sides)]
+        _goto(run, x + dx, y + dy, patience=2)
+        _dash(r, key)
+        _hold(r, set(), 60, lambda: have() > old)
+        for _ in range(4):
+            if have() > old or not _pile(run):
+                break
+            _hold(r, {pygame.K_x}, 3, lambda: False)
+            _hold(r, set(), 50, lambda: False)
+        for px, py in ((x, y), (x, y + 10), (x - 12, y), (x + 12, y), (x, y - 14)):
+            if have() > old:
+                break
+            _goto(run, px, py, radius=3.0, patience=1)
+        for _ in range(1500):
+            if _actor_pos(r, 0)[2] not in (157, 142):
+                break
+            r.frame({pygame.K_z} if r.f % 24 < 3 else set())
+        if have() > old:
+            break
+    run.say("seed of life, room", here, have() > old, "seeds", have(), "hearts", _actor_pos(r, 0)[3])
+    return have() > old
+
+
 def _trip(run, icon, text):
     """A day out for captives: from home (or the first room) to stage `icon`; words of `text`: e:11 = exit 0x11 | s:10 = free the slime in chest slot 10 | cart = send them | arena = beat the tank of this optional arena | home = ride home on a cart | anything else = a word of _steps."""
     r = run.real
@@ -5531,7 +5574,7 @@ def _trip(run, icon, text):
             _get_home(run)
             break
         k, _, a = word.partition(":")
-        ok = _get_home(run) if k == "home" else _exit(run, int(a, 16)) if k == "e" else _free_slime(run, int(a)) if k == "s" else _send(run) if k == "cart" else _over_water(run, a) if k == "water" else _arena(run) if k == "arena" else _haul(run, word, want=0)
+        ok = _get_home(run) if k == "home" else _exit(run, int(a, 16)) if k == "e" else _free_slime(run, int(a)) if k == "s" else _send(run) if k == "cart" else _seed(run) if k == "seed" else _over_water(run, a) if k == "water" else _arena(run) if k == "arena" else _haul(run, word, want=0)
         if not ok:
             run.say("trip: failed at", word, "room", _room_id(r), [round(v) for v in r.pos()], _actor_pos(r, 0)[2:])
             if k == "e":
@@ -6374,7 +6417,7 @@ def phase_cap_forest2(run):
         _steps(run, "g:408,475 c:10")
     text = "h:L,60"
     if r.flag(276) and 43 not in _saved(run):
-        text += " e:11 s:32 e:10"
+        text += " e:11 seed s:32 e:10"
     _trip(run, 1, text + " e:13 g:392,692 c:12 h:R,70 r:9,512,440 cart e:10 e:14 r:19,967,425,L^ w:60")
     if r.flag(277) and _room_id(r) == 79:
         _free_slime(run, 33)
@@ -6470,7 +6513,7 @@ def phase_cap_tomb3(run):
 
 def phase_cap_wood(run):
     """Slimes 49 and 58 (139): in 138 a hidden path leads behind the trees at the upper left to the exit 14; the carts of 138 take them home."""
-    return _trip(run, 4, "e:10 g:140,205 h:L,90 h:U,60 x:L s:26 s:27 e:10 h:D,70 h:R,90 g:150,215 g:150,300 cart home")
+    return _trip(run, 4, "e:10 g:140,205 h:L,90 h:U,60 x:L s:26 seed s:27 e:10 h:D,70 h:R,90 g:150,215 g:150,300 cart home")
 
 
 def _off_plateau(run, code, key=pygame.K_LEFT, tries=8):
@@ -6693,8 +6736,10 @@ def phase_long_rope(run):
     163 -> 164, the statue there fills all hearts. North of it: boss 5."""
     r = run.real
     room, y = (lambda: _room_id(r)), (lambda: r.pos()[1])
-    if not _legs(run, [("g:40,130 h:L,60", lambda: room() == 155),
-                       ("g:300,225 g:160,200 g:75,300 g:75,360 x:D w:40", lambda: room() == 153)], tries=6):
+    if not _legs(run, [("g:40,130 h:L,60", lambda: room() == 155)], tries=6):
+        return False
+    r.flag(22) or _seed(run)
+    if not _legs(run, [("g:300,225 g:160,200 g:75,300 g:75,360 x:D w:40", lambda: room() == 153)], tries=6):
         return False
     if not _legs(run, [("g:350,95 g:200,95 g:120,150 g:120,200 h:R,40 g:250,200 g:264,286 d:D w:200 h:D,30 w:260" if r.pos()[0] > 200 else
                         "g:85,60 g:120,150 g:120,200 h:R,40 g:250,200 g:264,286 d:D w:200 h:D,30 w:260", lambda: y() > 2000),
@@ -7681,17 +7726,8 @@ def phase_slival3(run):
                 break
             r.frame({K.K_z} if r.f % 24 < 3 else set())
         run.checkpoint("slival3_battle")
-        start = os.path.join(run.out, "battle_start.dst")
-        r.save(start)
-        for n, w in enumerate((1, 260, 200, 60, 100, 150, 330, 30, 90, 400)):
-            if n:
-                r.load(start)
-            for _ in range(w):
-                r.frame(())
-            ok = phase_tank_fort(run) and phase_storm(run, escort=True)
-            run.say("Slival 3, try", n + 1, "won" if ok else "lost", "room", _room_id(r))
-            if ok:
-                break
+        kinds = itertools.cycle((dict(worth=3), {}, dict(worth=6), dict(worth=3, empty=True)))
+        _battles(run, "slival3", (1, 260, 200, 60, 100, 150, 330, 30, 90, 400), lambda: phase_tank_fort(run, **next(kinds)), storms=(True, False, True, True, True))
     if _room_id(r) != 193:
         return False
     if not r.flag(442):
@@ -7902,12 +7938,35 @@ def phase_spit_home(run):
     return _room_id(r) in (0, 6)
 
 
+def phase_seeds(run):
+    """Seeds of Life passed by so far (flags 18 = stage 1 ... 24), one heart each: 139 between slimes 49 and 58, 155 on top of
+    Callmigh Bluff, each a day out from home. (79 has no quick way home from there: cap_forest2 takes it along.)"""
+    r = run.real
+    home = lambda: _room_id(r) in (0, 6) and _actor_pos(r, 0)[2] == 0 or _get_home(run)      # the square will do, too
+    for _ in range(3):
+        if not r.flag(21) and home():
+            _trip(run, 4, "e:10 g:140,205 h:L,90 h:U,60 x:L seed e:10 h:D,70 h:R,90 g:150,215 g:150,300 home")
+        if not r.flag(22) and home() and phase_summit(run) and _steps(run, "g:40,130 h:L,60") and _room_id(r) == 155:
+            _seed(run)
+            _steps(run, "g:300,225 g:160,200 g:75,300 g:75,360 x:D w:40")
+            if _room_id(r) == 153:                                # down the long rope, the carts are at the foot
+                _steps(run, "g:85,60 g:120,150 g:120,200 h:R,40 g:250,200 g:264,286 d:D w:200 h:D,30 w:260")
+                if _steps(run, "g:128,2775 h:U,80 w:30") and _exit(run, 0x13, to=163):
+                    _well(run, 0x12, tries=3)                     # 163's well ends beside the carts of 152
+        if r.flag(21) and r.flag(22):
+            break
+    home()
+    run.say("seeds of life:", [n - 17 for n in range(18, 25) if r.flag(n)], "hearts", _actor_pos(r, 0)[3])
+    run.checkpoint("seeds")
+    return _room_id(r) in (0, 6)
+
+
 def phase_stage7(run):
     """In the square after chapter 6 (flag 630 'Stage 7 Appears'): to the island map and stage 7 (icon 7)."""
     r = run.real
-    run.layer, run.layer_sig = 0, mapsig(r)
-    if not r.flag(630):
+    if not r.flag(630) or _room_id(r) == 6 and not _steps(run, "g:200,190 g:200,330 g:132,345 g:132,390 x:D w:60"):
         return False
+    run.layer, run.layer_sig = 0, mapsig(r)
     phase_day4_trip_to_map(run)
     island_map_to_icon(run, "stage 7", 7)
     run.checkpoint("stage7")
@@ -8204,6 +8263,8 @@ def phase_machines(run):
             _steps(run, "g:240,120 g:240,420")
     _throw_all(run, K.K_DOWN) if _pile(run) else None
     run.say("shutter 200", r.flag(463), "home", len(_saved(run)))
+    if not r.flag(24) and not _seed(run):
+        _steps(run, "g:240,480 g:300,315 g:760,300") and _seed(run)
     _steps(run, "g:240,300 g:70,300")
     ok = _exit(run, 0x11, tries=4)
     _chat(r, 900, calm=100)
@@ -9110,7 +9171,7 @@ def phase_cap_mount2(run):
     return ok
 
 
-PHASES = [("boot", phase_boot), ("leaf", phase_leaf), ("garden_free", phase_garden_free), ("garden_town", phase_garden_town), ("town_to_forest", phase_town_to_forest), ("forest_play", phase_forest_play), ("forest_puzzles1", phase_forest_puzzles1), ("forest_puzzles2", phase_forest_puzzles2), ("forest_puzzles3", phase_forest_puzzles3), ("day2", phase_day2), ("trip2", phase_trip2), ("room4", phase_room4), ("back", phase_back), ("day3", phase_day3), ("trip3", phase_trip3), ("well_boss", phase_well_boss), ("boss_arena", phase_boss_arena), ("boss", phase_boss), ("rescue", phase_rescue), ("chase", phase_chase), ("chase_after", phase_chase_after), ("day4", phase_day4), ("to_tomb", phase_to_tomb), ("tomb", phase_tomb), ("tomb_cid", phase_tomb_cid), ("tank_start", phase_tank_start), ("tank_battle", phase_tank_battle), ("tank_won", phase_tank_won), ("day5", phase_day4), ("websy", phase_websy), ("websy_battle", phase_tank_battle), ("websy_storm", phase_storm), ("workshop", phase_workshop), ("tomb2", phase_tomb2), ("feathers", phase_feathers), ("tomb2_home", phase_tomb2_home), ("day6", phase_day4), ("tomb3", phase_tomb3), ("pickles", phase_pickles), ("tomb3_home", phase_tomb3_home), ("day7", phase_day4), ("tomb4", phase_tomb4), ("pyjamas", phase_pyjamas), ("slimechanic", phase_slimechanic), ("tomb5", phase_tomb5), ("duckles", phase_duckles), ("hooly", phase_hooly), ("mountain", phase_mountain), ("mountain2", phase_mountain2), ("scale", phase_scale), ("slival_ring", phase_slival_ring), ("slival", phase_slival), ("gate", phase_gate), ("fango", phase_fango), ("fango_tank", phase_fango_tank), ("web122", phase_web122), ("well", phase_well), ("statues", phase_statues), ("pot_belly", phase_pot_belly), ("krak_home", phase_krak_home), ("alchemy", phase_alchemy), ("tank_up", phase_tank_up), ("backwoods", phase_backwoods), ("wood1", phase_wood1), ("wood2", phase_wood2), ("wood3", phase_wood3), ("bo_ring", phase_bo_ring), ("slival2", phase_slival2), ("callmigh", phase_callmigh), ("bluff", phase_bluff), ("cap_bluff", phase_cap_bluff), ("cap_tomb", phase_cap_tomb), ("cap_tomb2", phase_cap_tomb2), ("cap_mount", phase_cap_mount), ("cap_mount2", phase_cap_mount2), ("cap_forest", phase_cap_forest), ("cap_forest2", phase_cap_forest2), ("cap_mount3", phase_cap_mount3), ("cap_mount4", phase_cap_mount4), ("cap_well", phase_cap_well), ("cap_wood", phase_cap_wood), ("cap_mount5", phase_cap_mount5), ("cap_tomb3", phase_cap_tomb3), ("goonins", phase_goonins), ("summit", phase_summit), ("top_ring", phase_top_ring), ("top_ring_raid", phase_top_ring_raid), ("long_rope", phase_long_rope), ("loon", phase_loon), ("loon_home", phase_loon_home), ("stage6", phase_stage6), ("trick_door_east", phase_trick_door_east), ("well_slimes", phase_well_slimes), ("coaster", phase_coaster), ("necropolis_west", phase_necropolis_west), ("necropolis_east", phase_necropolis_east), ("slival3", phase_slival3), ("spit", phase_spit), ("spit_home", phase_spit_home), ("tank_up2", phase_tank_up2), ("stage7", phase_stage7), ("clawtress", phase_clawtress), ("golem", phase_golem), ("machines", phase_machines), ("arnie", phase_arnie), ("killers", phase_killers), ("rusty", phase_rusty), ("halls", phase_halls), ("crates", phase_crates), ("kitty", phase_kitty), ("ambush", phase_ambush), ("slival4", phase_slival4), ("don", phase_don), ("flucifer", phase_flucifer),
+PHASES = [("boot", phase_boot), ("leaf", phase_leaf), ("garden_free", phase_garden_free), ("garden_town", phase_garden_town), ("town_to_forest", phase_town_to_forest), ("forest_play", phase_forest_play), ("forest_puzzles1", phase_forest_puzzles1), ("forest_puzzles2", phase_forest_puzzles2), ("forest_puzzles3", phase_forest_puzzles3), ("day2", phase_day2), ("trip2", phase_trip2), ("room4", phase_room4), ("back", phase_back), ("day3", phase_day3), ("trip3", phase_trip3), ("well_boss", phase_well_boss), ("boss_arena", phase_boss_arena), ("boss", phase_boss), ("rescue", phase_rescue), ("chase", phase_chase), ("chase_after", phase_chase_after), ("day4", phase_day4), ("to_tomb", phase_to_tomb), ("tomb", phase_tomb), ("tomb_cid", phase_tomb_cid), ("tank_start", phase_tank_start), ("tank_battle", phase_tank_battle), ("tank_won", phase_tank_won), ("day5", phase_day4), ("websy", phase_websy), ("websy_battle", phase_tank_battle), ("websy_storm", phase_storm), ("workshop", phase_workshop), ("tomb2", phase_tomb2), ("feathers", phase_feathers), ("tomb2_home", phase_tomb2_home), ("day6", phase_day4), ("tomb3", phase_tomb3), ("pickles", phase_pickles), ("tomb3_home", phase_tomb3_home), ("day7", phase_day4), ("tomb4", phase_tomb4), ("pyjamas", phase_pyjamas), ("slimechanic", phase_slimechanic), ("tomb5", phase_tomb5), ("duckles", phase_duckles), ("hooly", phase_hooly), ("mountain", phase_mountain), ("mountain2", phase_mountain2), ("scale", phase_scale), ("slival_ring", phase_slival_ring), ("slival", phase_slival), ("gate", phase_gate), ("fango", phase_fango), ("fango_tank", phase_fango_tank), ("web122", phase_web122), ("well", phase_well), ("statues", phase_statues), ("pot_belly", phase_pot_belly), ("krak_home", phase_krak_home), ("alchemy", phase_alchemy), ("tank_up", phase_tank_up), ("backwoods", phase_backwoods), ("wood1", phase_wood1), ("wood2", phase_wood2), ("wood3", phase_wood3), ("bo_ring", phase_bo_ring), ("slival2", phase_slival2), ("callmigh", phase_callmigh), ("bluff", phase_bluff), ("cap_bluff", phase_cap_bluff), ("cap_tomb", phase_cap_tomb), ("cap_tomb2", phase_cap_tomb2), ("cap_mount", phase_cap_mount), ("cap_mount2", phase_cap_mount2), ("cap_forest", phase_cap_forest), ("cap_forest2", phase_cap_forest2), ("cap_mount3", phase_cap_mount3), ("cap_mount4", phase_cap_mount4), ("cap_well", phase_cap_well), ("cap_wood", phase_cap_wood), ("cap_mount5", phase_cap_mount5), ("cap_tomb3", phase_cap_tomb3), ("goonins", phase_goonins), ("summit", phase_summit), ("top_ring", phase_top_ring), ("top_ring_raid", phase_top_ring_raid), ("long_rope", phase_long_rope), ("loon", phase_loon), ("loon_home", phase_loon_home), ("stage6", phase_stage6), ("trick_door_east", phase_trick_door_east), ("well_slimes", phase_well_slimes), ("coaster", phase_coaster), ("necropolis_west", phase_necropolis_west), ("necropolis_east", phase_necropolis_east), ("slival3", phase_slival3), ("spit", phase_spit), ("spit_home", phase_spit_home), ("tank_up2", phase_tank_up2), ("seeds", phase_seeds), ("stage7", phase_stage7), ("clawtress", phase_clawtress), ("golem", phase_golem), ("machines", phase_machines), ("arnie", phase_arnie), ("killers", phase_killers), ("rusty", phase_rusty), ("halls", phase_halls), ("crates", phase_crates), ("kitty", phase_kitty), ("ambush", phase_ambush), ("slival4", phase_slival4), ("don", phase_don), ("flucifer", phase_flucifer),
           ("prize_forest", phase_prize_forest), ("prize_statue", phase_prize_statue), ("prize_leaves", phase_prize_leaves), ("prize_crystal", phase_prize_crystal), ("prize_first", phase_prize_first), ("prize_garden", phase_prize_garden), ("prize_tanks6", phase_prize_tanks6), ("celebration", phase_celebration), ("prize_bluff", phase_prize_bluff), ("prize_pen", phase_prize_pen), ("prize_tomb", phase_prize_tomb), ("prize_tank", phase_prize_tank), ("prize_yard", phase_prize_yard), ("prize_wires", phase_prize_wires), ("prize_pinball", phase_prize_pinball), ("prize_wall", phase_prize_wall)]
 # measuring tools, no chapters: only by name (OUT NAME NAME), never part of a run over several phases
 TOOLS = [("forest_chain", phase_forest_chain), ("forest_nav", phase_forest_nav), ("explore", phase_explore), ("story_chain", phase_story_chain),
