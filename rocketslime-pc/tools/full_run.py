@@ -17,6 +17,7 @@ LATE = dict(prize_first={35}, prize_wall={34, 67}, prize_yard={53}, prize_tank={
             prize_forest={55, 57}, prize_statue={56}, prize_leaves={18, 20}, prize_crystal={28}, prize_garden={64, 93}, prize_tanks6={36, 76}, well_slimes={60, 69}, coaster={94})
 LONG = dict(flucifer=1500000, slival2=1500000, top_ring=1200000, slival3=1200000, slival4=1200000, prize_tanks6=900000)       # frames after which a phase counts as hung
 SKIP = {"top_ring_raid", "well_slimes", "celebration"} | set(CAPS) | {p for p in LATE if p.startswith("prize_")}
+ENDS = dict(trip3={70})       # rooms a phase has to end in, where its own answer is not enough: some take a faint and the bed for a success
 FN = dict(R.PHASES)
 STORY = [n for n, _ in R.PHASES if n not in SKIP]
 
@@ -104,7 +105,10 @@ def play(out, seed):
             r.frame(())
         m.limit = m.played + LONG.get(name, 600000)
         try:
-            return bool(FN[name](run))
+            ok = bool(FN[name](run))
+            if ok and R._room_id(r) not in ENDS.get(name, {R._room_id(r)}):
+                run.say("full run:", name, "ends in the wrong room", R._room_id(r)); ok = False
+            return ok
         except Hung as e:
             run.say("full run:", name, "HUNG", e); signal.alarm(60)
         except Exception:
@@ -122,7 +126,7 @@ def play(out, seed):
         for total in range(40):
             for t in range(4):
                 k = P["repeats"].get(name, 0); P["repeats"][name] = k + 1
-                if once(name, 37 * k % 601 + (P.get("seed", 0) if name == "garden_free" else 0)):          # the seed: another line of play (the opening itself always ends at the same frame)
+                if once(name, 37 * k % 601 + (P.get("seed", 0) if name in ("garden_free", "day4", "day5", "tomb3", "day7", "mountain") else 0)):          # the seed: another line of play (the opening itself always ends at the same frame)
                     said(name, "ok, try %d" % (k + 1)); return True
                 run.say("FULL RUN lost", name, "try", k + 1, "room", R._room_id(r), "hearts", R._actor_pos(r, 0)[3], "| %.0f min" % ((time.time() - t0) / 60)); run.checkpoint(name + "_lost"); back(len(P["done"]))
             b = min(1 + total, 4, len(P["done"])); run.say("FULL RUN back by", b, "phases"); back(len(P["done"]) - b); return None

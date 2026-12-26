@@ -2096,7 +2096,7 @@ def phase_storm(run, escort=False):
                 if _deck_sig(r) != (128, 24) and _room_id(r) not in OURS and _actor_pos(r, 0)[2] != 23:
                     break
             run.checkpoint("tank_beaten")
-            return _deck_sig(r) in ((64, 26), (60, 26), (96, 46), (52, 56), (64, 36))
+            return _in_ring(r)
     field = lambda: _deck_sig(r) == (128, 24) and r.pos()[1] < 192   # the map word alone lies: it shows the field of a scene while he still stands on his own deck
     _hold(r, set(), 900, lambda: field() or _deck_sig(r) != (128, 24))
     inside = lambda: _deck_sig(r) in ((118, 64), (48, 44)) and _room_id(r) not in tuple(OURS) + FIELD      # after phase_tank_harass he is in the enemy's tank already
@@ -2162,7 +2162,11 @@ def phase_storm(run, escort=False):
             for _ in range(20):
                 r.frame(())
     if _deck_path(r, (900, 250)) is not None:
-        for _ in range(4):
+        for _ in range(12):
+            for _ in range(1500):                                 # the crew has something to say, or he was knocked down
+                if _actor_pos(r, 0)[2] in (0, 2, 138, 23, 26, 117):
+                    break
+                r.frame({K.K_z} if _actor_pos(r, 0)[2] == 157 and r.f % 24 < 3 else set())
             if _tank_walk(run, 900, 250, limit=900) or _deck_sig(r) != (118, 64):
                 break
     else:
@@ -2256,7 +2260,7 @@ def phase_storm(run, escort=False):
             break
     run.checkpoint("tank_beaten")
     # won: back in the ring the battle was started from. A lost battle ends at home in bed (32, 56), gold halved
-    return _deck_sig(r) in ((64, 26), (60, 26), (96, 46), (52, 56), (64, 36))
+    return _in_ring(r)
 
 
 def _press(r, keys, gap=36):
@@ -2785,6 +2789,12 @@ def _deck_sig(r):
     """Size of the map Rocket stands on in a tank battle. The map word alone lies: during the cuts of the battle it shows the maps of other places for single frames."""
     room = _room_id(r)
     return DECKS.get(room) or (mapsig(r) if room != 6 or mapsig(r) == (32, 56) else (128, 24))
+
+
+def _in_ring(r):
+    """Back in the ring a tank battle was started from = won (a lost one ends at home in bed). The room number alone lies here: 148 is Slival's ring in the Backwoods and a deck, too."""
+    rings = ((64, 26), (60, 26), (96, 46), (52, 56), (64, 36))
+    return _deck_sig(r) in rings or mapsig(r) in rings and _actor_pos(r, 0)[2] in (0, 2, 157) and _room_id(r) != 6
 
 
 def _shove_stone(run, k, room, away=1):
@@ -4880,11 +4890,40 @@ def phase_bo_ring(run):
     return _ring_call(run)
 
 
+def _battles(run, name, waits, battle, storms=(True, False, True, False)):
+    """From inside the own tank: battle and storm from one start point with other waits until both are won; an opened tank is stormed at several moments."""
+    r = run.real
+    u = r.emu.memory.unsigned
+    if _room_id(r) not in (31, 32):
+        return False
+    start, opened = os.path.join(run.out, name + "_start.dst"), os.path.join(run.out, name + "_open.dst")
+    r.save(start)
+    for n, w in enumerate(waits):
+        if n:
+            r.load(start)
+        for _ in range(1 + w):
+            r.frame(())
+        ok = battle()
+        run.say(name, "try", n + 1, "tank", u.read_short(FOE_HP), "own", u.read_short(TANK_HP), "hearts", _actor_pos(r, 0)[3])
+        if ok:
+            r.save(opened)
+        for k, escort in enumerate(storms if ok else ()):
+            if k:
+                r.load(opened)
+                for _ in range(1 + 19 * (k // 2)):
+                    r.frame(())
+            if phase_storm(run, escort=escort):
+                run.say(name, "try", n + 1, "won, storm", k + 1)
+                return True
+    return False
+
+
 def phase_slival2(run):
-    """Slival's tank in the Backwoods (300 HP): two raids for his ammo, then loading at home; a race with his storm once the own tank is at 0. Then the gold chest: Bo, results, home."""
+    """Slival's tank in the Backwoods (300 HP): over to his gun deck, he never gets to shoot much, the own tank keeps its HP (2 of 5 battles, then every storm; loading at home empties his tank, too, but
+    the race afterwards is lost with the own tank at 0). Then the gold chest: Bo, results, home."""
     r = run.real
     if _room_id(r) != 148:
-        if not phase_feathers(run, waits=(60, 5, 40, 150, 200, 310, 1, 260, 90, 120), battle=lambda run, **kw: phase_tank_raid(run, most=2, **kw)):
+        if not _battles(run, "slival2", (200, 30, 1, 60, 100, 150, 250, 310, 260, 90, 120, 5), lambda: phase_tank_harass(run, hearts=2, limit=40000)):
             return False
         story_control(run, "ring", limit=6000, skip=200, every=60)
     _arena_chest(run)
@@ -5084,7 +5123,7 @@ def _floor(r):
 def _exit(run, code, to=None, tries=8):
     """Walk through the room's exit `code` (0x10...) into the next room, with whatever freed slimes lie about or sit on his head. True when he got out (into room `to`)."""
     r = run.real
-    here, had = _room_id(r), _slimes_on(run)
+    here, had, caught = _room_id(r), _slimes_on(run), None
     for t in range(tries):
         if _actor_pos(r, 0)[2] in (117, 30, 23, 26):
             return False
@@ -5108,6 +5147,10 @@ def _exit(run, code, to=None, tries=8):
         last = r.pos() if _room_id(r) == here else (p[0] * 8, p[1] * 8)
         _off_cart(run)
         if _room_id(r) == here and abs(r.pos()[0] - p[0] * 8 - 4) + abs(r.pos()[1] - p[1] * 8 - 4) > 30:
+            if caught and abs(caught[0] - r.pos()[0]) + abs(caught[1] - r.pos()[1]) < 8:      # held by a post or a corner, twice at the same spot: a few steps aside, another one each time
+                for key in ((pygame.K_UP, pygame.K_LEFT), (pygame.K_DOWN, pygame.K_LEFT), (pygame.K_UP, pygame.K_RIGHT), (pygame.K_DOWN, pygame.K_RIGHT))[t % 4]:
+                    _hold(r, {key}, 24, lambda: _room_id(r) != here)
+            caught = r.pos()
             continue
         if _room_id(r) == here and (_lying(run) or t < tries - 2 and any(k in had for k in _lying(run, 3000))):      # one was knocked off on the way
             continue
@@ -6323,7 +6366,13 @@ def phase_cap_forest2(run):
     _trip(run, 1, "w:1")
     phase_trip2(run)
     _hold(r, set(), 150, lambda: False)
-    text = "g:440,300 g:441,243 c:8 h:L,80 w:30 g:322,125 g:312,90 g:360,50 g:430,40 x:U g:408,475 c:10 h:L,60"
+    text = "g:440,300 g:441,243 c:8 h:L,80 w:30 g:322,125 g:312,90 g:360,50 g:430,40 x:U"
+    _trip(run, 1, text)
+    for _ in range(5):                                            # the second rope is missed now and then
+        if _room_id(r) != 78 or r.pos()[1] < 400:
+            break
+        _steps(run, "g:408,475 c:10")
+    text = "h:L,60"
     if r.flag(276) and 43 not in _saved(run):
         text += " e:11 s:32 e:10"
     _trip(run, 1, text + " e:13 g:392,692 c:12 h:R,70 r:9,512,440 cart e:10 e:14 r:19,967,425,L^ w:60")
@@ -6424,9 +6473,32 @@ def phase_cap_wood(run):
     return _trip(run, 4, "e:10 g:140,205 h:L,90 h:U,60 x:L s:26 s:27 e:10 h:D,70 h:R,90 g:150,215 g:150,300 cart home")
 
 
+def _off_plateau(run, code, key=pygame.K_LEFT, tries=8):
+    """Down from a one-step plateau: to its edge on the side of `key` and over it, until the way to exit `code` is free. The slime that falls off on the way is fetched by _exit."""
+    r = run.real
+    for t in range(tries):
+        _hold(r, set(), 200, lambda: _actor_pos(r, 0)[2] in (0, 2))
+        _, _, seen, out = _floor(r)
+        if out.get(code, ((), []))[1]:
+            return True
+        cells = [q[-2:] if len(q) > 2 else q for q in seen]
+        if not cells:
+            break
+        far = (min if key in (pygame.K_LEFT, pygame.K_UP) else max)(cells, key=lambda q: (q[0], abs(q[1] * 8 - r.pos()[1])) if key in (pygame.K_LEFT, pygame.K_RIGHT) else (q[1], abs(q[0] * 8 - r.pos()[0])))
+        _goto(run, far[0] * 8 + 6, far[1] * 8 + 4, patience=2)
+        _hover(r, key)
+        _hold(r, set(), 40, lambda: False)
+    return False
+
+
 def phase_cap_mount5(run):
     """Slime 87 (116, east of 115, on the one-step plateau); home by 115's carts."""
-    return _trip(run, 3, MT_115 + "g:185,585 d:R g:430,560 g:520,470 e:12 g:275,275 v:R w:20 s:22 v:L e:10 cart home")
+    old = len(_saved(run))
+    _trip(run, 3, MT_115 + "g:185,585 d:R g:430,560 g:520,470 e:12 g:275,275 v:R w:20 s:22")
+    if _room_id(run.real) == 116 and _off_plateau(run, 0x10):
+        _trip(run, 3, "e:10 cart home")
+    _get_home(run)
+    return len(_saved(run)) > old
 
 
 def _hear(run, limit=6000, calm=120):
@@ -6604,7 +6676,8 @@ def phase_top_ring(run, most=99):
     r = run.real
     if _room_id(r) == 156 and not _ring_call(run):
         return False
-    if not phase_feathers(run, waits=(90, 60, 5, 40, 150, 200), battle=lambda run, **kw: phase_tank_raid(run, most=most, **kw)):
+    if not _battles(run, "top_ring", (100, 150, 30, 200, 1, 60, 250, 310), lambda: phase_tank_harass(run, hearts=2, limit=40000)) and not (      # over at his guns: 3 of 6 battles won, 5,000 frames each
+            _room_id(r) in (31, 32) and phase_feathers(run, waits=(90, 60, 5, 40, 150, 200), battle=lambda run, **kw: phase_tank_raid(run, most=most, **kw))):
         return False
     story_control(run, "ring", limit=6000, skip=200, every=60)
     run.checkpoint("top_ring")
