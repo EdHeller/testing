@@ -35,6 +35,16 @@ body { position: fixed; inset: 0; font: 14px/1.2 -apple-system, Roboto, system-u
 <div id="safe"></div>
 <div id="app"></div>
 <script id="engine">/*ENGINE*/</script>
-<script>main([]);</script>
+<script>
+// VoiceOver reads a card with several lines as one word without this.
+new MutationObserver(() => {
+  for (const card of document.querySelectorAll('#app [role=button]')) {
+    if (card.children.length < 2 || card.ariaLabel && !card.dataset.lines) continue;
+    const lines = [...card.children].map(c => c.textContent.trim()).filter(Boolean).join(', ');
+    if (card.dataset.lines !== lines) card.ariaLabel = card.dataset.lines = lines;
+  }
+}).observe(document.getElementById('app'), { childList: true, characterData: true, subtree: true });
+main([]);
+</script>
 </body>
 </html>

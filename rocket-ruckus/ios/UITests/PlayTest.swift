@@ -11,9 +11,9 @@ final class PlayTest: XCTestCase {
         add(shot)
     }
 
-    /// A card with two lines is one button, so its label only begins with the title.
+    /// A card with two lines is one button, with the lines joined by commas.
     private func text(_ label: String) -> XCUIElement {
-        app.descendants(matching: .any).matching(NSPredicate(format: "label == %@ OR label BEGINSWITH %@ OR label ENDSWITH %@", label, label + " ", " " + label)).firstMatch
+        app.descendants(matching: .any).matching(NSPredicate(format: "label == %@ OR label BEGINSWITH %@ OR label ENDSWITH %@", label, label + ", ", ", " + label)).firstMatch
     }
 
     private func see(_ label: String, wait: TimeInterval) {

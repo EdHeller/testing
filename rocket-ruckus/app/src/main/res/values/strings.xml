@@ -58,7 +58,7 @@
     <string name="run_continue">Continue run</string>
     <string name="run_info">Best: %1$d stages cleared</string>
     <string name="run_info_saved">Stage %1$d, hearts %2$d</string>
-    <string name="run_first">New stages every time. Buy upgrades between them</string>
+    <string name="run_first">New stages and upgrades every time</string>
     <string name="run_restart">Start over</string>
     <string name="run_restart_ask">End this run and start a new one? You keep the coins it earned.</string>
     <string name="cancel">Cancel</string>
