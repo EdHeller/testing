@@ -882,7 +882,9 @@ Everything below is done with real inputs from tools/real_bot.py `well_boss` (fr
 - Optional in stage 5: three more arenas behind crystal walls (158, 160, 162; exits 16 and 17 of 153), slime 73 behind the crystal wall at the foot (153, (384,3016)).
 
 ### Last battle: Flucifer (phase `flucifer`): BEATEN with real inputs
-- Story reached the end: "The Dark One, Flucifer, was laid to rest" (room 194), then home in Rocket's room with control. A staff roll has not been seen yet.
+- Story reached the end: "The Dark One, Flucifer, was laid to rest" (room 194), results (70 slimes), then home in Rocket's room with control. Hooly: "It's not over yet ... still 30 slimes you haven't rescued": there is no staff roll before all 100 are home.
+- [ ] The remaining 30 slimes, then the celebration and (expected, not seen yet) the staff roll. After Flucifer the flags 681-697 are partly set (free play).
+- [ ] Main line (`AI_don`, played in one go from the ambush on): try 1 brought his tank to 0, but Rocket's hearts were gone at the same moment. A try only counts with hearts left.
 - Won from a side state (start of the battle saved in an earlier line), not yet in one line with the chapters before it. Shoot-out: 1 of 3 start times (wait 70, 42,000 frames). Storm from the opened tank: 6 of 21 waits.
 - Own decks 127 (lower), 128 (guns), 126 (engine); his 160 / 161 / 159, field 20; own 1000 HP, his 1500. Only Slival is on board.
 - His guns load themselves; the own tank is at 0 HP after ~10,000 frames. Then they fall silent and Flucifer (type 99, 8 HP) comes over and goes for Rocket, not for the engine (still 10 HP after 60,000 frames): leave him alone, a duel only costs time.

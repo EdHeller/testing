@@ -7900,6 +7900,7 @@ def phase_flucifer(run):
                 r.frame(())
             old = _ring_reflex(r)
             ok = phase_tank_battle(run, gap=12, worth=3, limit=200000, give_up=9999, empty=True)      # no guard: a duel with him only costs time
+            ok = ok and _actor_pos(r, 0)[3] > 0                    # both can go down at once
             run.say("flucifer, try", n + 1, "tank", u.read_short(FOE_HP), "own", u.read_short(TANK_HP), "hearts", _actor_pos(r, 0)[3])
             if ok:
                 run.checkpoint("flucifer_open")
