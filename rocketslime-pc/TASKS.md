@@ -881,11 +881,16 @@ Everything below is done with real inputs from tools/real_bot.py `well_boss` (fr
 - [x] Story at home -> king: seventh heart, flag 629 'Stage 6 Appears'.
 - Optional in stage 5: three more arenas behind crystal walls (158, 160, 162; exits 16 and 17 of 153), slime 73 behind the crystal wall at the foot (153, (384,3016)).
 
-### Last battle: Flucifer (phase `flucifer`; NOT won yet)
-- Reached with real inputs from the Don. Own decks 127 (lower), 128 (guns), 126 (engine); his 160 / 161 / 159, field 20; own 1000 HP, his 1500. Only Slival is on board.
-- His guns load themselves; the own tank is at 0 HP after ~10,000 frames. Then they fall silent and Flucifer (type 99, 8 HP) comes over and goes for Rocket, not for the engine. Beaten he is away for ~2,500 frames.
+### Last battle: Flucifer (phase `flucifer`): BEATEN with real inputs
+- Story reached the end: "The Dark One, Flucifer, was laid to rest" (room 194), then home in Rocket's room with control. A staff roll has not been seen yet.
+- Won from a side state (start of the battle saved in an earlier line), not yet in one line with the chapters before it. Shoot-out: 1 of 3 start times (wait 70, 42,000 frames). Storm from the opened tank: 6 of 21 waits.
+- Own decks 127 (lower), 128 (guns), 126 (engine); his 160 / 161 / 159, field 20; own 1000 HP, his 1500. Only Slival is on board.
+- His guns load themselves; the own tank is at 0 HP after ~10,000 frames. Then they fall silent and Flucifer (type 99, 8 HP) comes over and goes for Rocket, not for the engine (still 10 HP after 60,000 frames): leave him alone, a duel only costs time.
 - States: 0 walk, 5 wind-up (91 frames), 6 ring of fire (90), 1-4 blast at close range, 7/8 change of deck, 142 stairs. The ring starts 10 frames into state 6 and runs 4 px a frame: a plain hop clears it (`_ring_reflex`).
-- With the reflex Rocket lasts ~40,000 frames instead of ~20,000; the best result so far leaves the enemy 1104 of 1500 HP. The own ammo is too weak (30 rounds = 293 damage) and loading is too slow.
-- [ ] Better ammo, faster loading, then the storm: the way through 160 to the engine room 159 is not known yet.
-- Ambush in 205: leaving through the well (195) counts as lost; flag 459 is the win.
+- Projectile type 50 = a flame on a round of ammo. The bot used to dash into burning rounds; without that Rocket lives about twice as long (`_burning`).
+- A cannon takes one round until it has fired: put the pile into both in turn (`empty=True`).
+- Cid takes no list with fewer than 30 rounds ("No" to the boulders only leads back to the menu). Krak Pot knows only the iron shield so far.
+- Way in: stairs of 160 at (460,176) -> 161 -> right part of 160 -> five bars at x 930-1100, y 176 (each dash needs ~50 px of run-up; pressed against a bar it does nothing) -> down, right -> door (1628,332) -> 159, along y 168 to the engine (type 151, (704,168), 10 HP).
+- Sign of the win: cut to room 20 with hearts left. An empty actor list is none, it is emptied when Rocket dies, too.
+- Ambush in 205: leaving through the well (195) counts as lost; flag 459 is the win. The big door is an island in the floor map: hold Up (`_ambush_door`).
 - `test_no_double_defs` was a bare function that the unittest runner never ran; it is a TestCase now.

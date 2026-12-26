@@ -2306,6 +2306,15 @@ def _tank_ammo(r, room):
     return [(k, x, y) for k, x, y, c, st in _actors(r) if k in AMMO and st == 0 and u.read_byte(0x2143b20 + k * 0x11c + 0x3e) == room]
 
 
+def _burning(r, room):
+    """Rounds on deck `room` with a flame on them (projectile type 50 sits right on the round): touching one costs half a heart. [(x, y)]"""
+    b, fire = bytes(r.emu.memory.unsigned[PROJECTILES:PROJECTILES + 80 * 0x74]), []
+    for k in range(80):
+        if b[k * 0x74 + 0x54] == 50:
+            fire.append(tuple(v / 256.0 for v in struct.unpack_from("<ii", b, k * 0x74)))
+    return [(x, y) for _, x, y in _tank_ammo(r, room) if any(abs(x - a) < 14 and abs(y - b) < 14 for a, b in fire)]
+
+
 def _tank_carried(r):
     """Ammo on Rocket's own head: raiders carry some about too (same state 138), in any room."""
     u, me, room = r.emu.memory.unsigned, r.pos(), _room_id(r)
@@ -2372,7 +2381,8 @@ def _tank_walk(run, x, y, radius=4.0, limit=500):
         if _room_id(r) != room or _actor_pos(r, 0)[2] not in (0, 2, 138):
             return False
         if path is None:
-            path = _deck_path(r, (x, y), shut)
+            hot = {(int(a // 8) + i, int(b // 8) + j) for a, b in _burning(r, room) for i in range(-2, 3) for j in range(-2, 3)}
+            path = (_deck_path(r, (x, y), shut | hot) if hot else None) or _deck_path(r, (x, y), shut)
             if path is None:
                 break
         while len(path) > 1 and abs(path[0][0] - me[0]) < 6 and abs(path[0][1] - me[1]) < 6:
@@ -2396,9 +2406,10 @@ def _dash_into(run, x, y):
     """Charged dash through (x, y) from the nearest free cell on a clear line 44 to DASH_REACH px away."""
     r = run.real
     sc, me, best = RealScene(r), r.pos(), None
+    hot = _burning(r, _room_id(r))
     for key, dx, dy in ((pygame.K_RIGHT, 1, 0), (pygame.K_LEFT, -1, 0), (pygame.K_DOWN, 0, 1), (pygame.K_UP, 0, -1)):
         for far in range(12, DASH_REACH + 9, 8):
-            if sc.solid(x - dx * far, y - dy * far):
+            if sc.solid(x - dx * far, y - dy * far) or any(abs(x - dx * far - a) < 22 and abs(y - dy * far - b) < 22 for a, b in hot):
                 break
             back = far - 8                                        # a free cell behind him
             if back < 44:
@@ -2950,11 +2961,13 @@ def _damage(r, slot):
     return abs(r.emu.memory.signed.read_short(0x02122660 + 68 * _type(r, slot) + 0x30))      # healing things (type 128) are negative: as good as a hit
 
 
-def phase_tank_battle(run, limit=90000, up=None, down=None, load=3, bombs=0, gap=20, gun=0, stay=0, give_up=999, guard=False, worth=0):
-    """Tank battle by the player's own rules: dash into ammo on either deck (it rides on Rocket's head), climb to the gun deck, throw it (B) into a cannon, until the enemy tank has no HP left."""
+def phase_tank_battle(run, limit=90000, up=None, down=None, load=3, bombs=0, gap=20, gun=0, stay=0, give_up=999, guard=False, worth=0, empty=False):
+    """Tank battle by the player's own rules: dash into ammo on either deck (it rides on Rocket's head), climb to the gun deck, throw it (B) into a cannon, until the enemy tank has no HP left.
+    empty: a cannon takes one round until it has fired, so the whole pile goes into the two in turn before Rocket fetches more; rounds without damage are left lying as long as there are others."""
     up, down = up or OURS[0], down or OURS[1]
     r = run.real
     u = r.emu.memory.unsigned
+    emptying, jam = False, 0
     f0, shots, bad, guns, hp, waited = r.f, 0, {}, ((205.0, 150.0, 20), (215.0, 190.0, 30)), None, 0
     while r.f - f0 < limit and u.read_short(FOE_HP) > 0:              # own HP 0 is not the end: only the engine is
         room, st = _room_id(r), _actor_pos(r, 0)[2]
@@ -3003,9 +3016,13 @@ def phase_tank_battle(run, limit=90000, up=None, down=None, load=3, bombs=0, gap
         if guard and _guard_engine(run, up, down):
             continue
         got = _tank_carried(r)
-        here = [a for a in _tank_ammo(r, room) if bad.get(a, 0) < 2]
+        hot = _burning(r, room)
+        here = [a for a in _tank_ammo(r, room) if bad.get(a, 0) < 2 and (a[1], a[2]) not in hot]
         full = _tank_load(r)
-        if full < load and here and not (guard and got and getattr(run, "hurry", False)):
+        if empty:
+            here = [a for a in here if _damage(r, a[0]) >= 5] or ([] if got else here)
+            emptying = emptying and room == up and bool(got)
+        if full < load and here and not emptying and not (guard and got and getattr(run, "hurry", False)):
             me = r.pos()
             bomb = {k for k, x, y, c, _ in _actors(r) if c != 30}        # anything is better than a boulder (3 damage)
             a = min(here, key=lambda a: abs(a[1] - me[0]) + abs(a[2] - me[1]) - (worth * _damage(r, a[0]) if worth else bombs * (a[0] in bomb)))
@@ -3015,8 +3032,13 @@ def phase_tank_battle(run, limit=90000, up=None, down=None, load=3, bombs=0, gap
         elif (got or full >= load) and room == up:
             x, y, n = guns[gun - 1 if gun else shots % 2]            # 1 = upper (high arc), 2 = lower (flat), 0 = in turn
             _tank_walk(run, x, y)
+            had = _tank_load(r)
             for _ in range(n):
                 r.frame({pygame.K_RIGHT})
+            if empty and _tank_load(r) < had:                     # it went in while he walked up to the cannon
+                shots += 1
+                emptying = True
+                continue
             while _tank_load(r) and u.read_short(FOE_HP) > 0:
                 k = _tank_load(r)
                 for _ in range(3):
@@ -3024,8 +3046,13 @@ def phase_tank_battle(run, limit=90000, up=None, down=None, load=3, bombs=0, gap
                 for _ in range(gap):
                     r.frame(())
                 if _tank_load(r) >= k:
+                    if empty:                                     # still loaded: the other one
+                        shots += 1
+                        jam = jam + 1
+                        emptying = jam < 6
                     break
                 shots += 1
+                jam = 0
         elif got or full >= load or (room == down and not _tank_ammo(r, down)):
             if not (632 < r.pos()[0] < 676 and r.pos()[1] < 210):       # not on the stairs yet
                 _tank_walk(run, 654.0, 196.0, radius=8.0)
@@ -7528,6 +7555,21 @@ def phase_kitty(run):
     return _enforcer_battle(run, "kitty", 216, "g:310,116", (200, 1, 60, 30, 100, 150, 250, 330, 400, 90, 120, 180, 220, 280, 370), lambda run: phase_tank_battle(run, guard=True, gap=12, bombs=80, worth=3), key=pygame.K_LEFT)
 
 
+def _ambush_door(run):
+    """205 -> 213 -> 217. The big door is an island in the floor map (its frame counts as wall), so no _exit: hold Up in front of it."""
+    r = run.real
+    if not _steps(run, "g:206,560 g:206,200 g:206,110"):
+        return False
+    _hold(r, {pygame.K_UP}, 400, lambda: _room_id(r) == 213)
+    if _room_id(r) != 213:
+        return False
+    _chat(r, 4000, calm=60)
+    if not _exit(run, 0x12, 217, tries=4):
+        return False
+    run.checkpoint("ambush")
+    return True
+
+
 def phase_ambush(run):
     """216 -> 205: ten killing machines before the door with the three spikes (one for each Plob Enforcer) -> 213, Slival's words -> 217, his ring."""
     r = run.real
@@ -7544,11 +7586,8 @@ def phase_ambush(run):
         _hold(r, {K.K_UP}, 200, lambda: any(_type(r, k) == 69 for k in range(1, 64)))
         ok = _killers(run, 12000) and bool(r.flag(459))           # out through the well (room 195) is no win
         run.say("ambush, try", n + 1, "won" if ok else "lost", "hearts", _actor_pos(r, 0)[3])
-        if ok and _steps(run, "g:206,560 g:206,200 g:206,110") and _exit(run, 0x11, 213, tries=3):
-            _chat(r, 4000, calm=60)
-            if _exit(run, 0x12, 217, tries=4):
-                run.checkpoint("ambush")
-                return True
+        if ok and _ambush_door(run):
+            return True
     return False
 
 
@@ -7766,10 +7805,81 @@ def _ring_reflex(r, slot=1):
     return old
 
 
+def _bar_run(run, y, xmax, goal=None, limit=6000):
+    """Right along the corridor at height y through everything that stands in the way: 50 px of run-up, 26 frames of charge, a dash; pressed against a bar a dash does nothing. True when Rocket is
+    past xmax (or goal() holds)."""
+    r = run.real
+    K = pygame
+    room, f0 = _room_id(r), r.f
+    while r.f - f0 < limit and _room_id(r) == room and _actor_pos(r, 0)[2] not in (117, 30, 23, 26):
+        if goal and goal():
+            return True
+        if _actor_pos(r, 0)[2] not in (0, 2):
+            r.frame({K.K_z} if _actor_pos(r, 0)[2] == 157 and r.f % 24 < 3 else set())
+            continue
+        if _pile(run):
+            _hold(r, {K.K_x}, 3, lambda: False)
+            _hold(r, set(), 12, lambda: False)
+            continue
+        x, t = r.pos()[0], r.f
+        if x > xmax:
+            return True
+        sc, w = RealScene(r), x
+        while w < xmax + 12 and not sc.solid(w, y):
+            w += 4
+        if w >= xmax + 12 and not goal:
+            _tank_walk(run, xmax + 6, y, radius=8, limit=120)
+        elif w - x > 90:
+            _tank_walk(run, w - 50, y, radius=6, limit=120)
+        else:
+            _tank_walk(run, w - 50, y, radius=6, limit=120)
+            _hold(r, {K.K_z, K.K_RIGHT}, 26, lambda: False)
+            _hold(r, {K.K_RIGHT}, 16, lambda: False)
+            _hold(r, set(), 24, lambda: _actor_pos(r, 0)[2] in (0, 2))
+        if r.f == t:
+            r.frame(())
+    return bool(goal and goal())
+
+
+def _flucifer_storm(run):
+    """Flucifer's tank at 0 HP: over the field, up his stairs, round over the gun deck, through five bars on the right part of his lower deck (160, y 176, x 930-1100), down and right to the door
+    (1628,332) and through the walls of the engine room 159 (100x40) into the engine (type 151, (704,168)). He teleports after Rocket all the way."""
+    r = run.real
+    K = pygame
+    u = r.emu.memory.unsigned
+    hearts = lambda: _actor_pos(r, 0)[3]
+    if not _storm_route(run):
+        return False
+    run.say("flucifer's deck, right part", r.pos(), "hearts", hearts())
+    _tank_walk(run, 880, 176, radius=8, limit=400)
+    if not _bar_run(run, 176, 1150):
+        run.say("bars: lost at", r.pos(), "hearts", hearts())
+        return False
+    run.say("bars down", r.pos(), "hearts", hearts())
+    for _ in range(12):
+        if _room_id(r) != 160 or _actor_pos(r, 0)[2] in (117, 30, 23, 26):
+            break
+        _hold(r, set(), 200, lambda: _actor_pos(r, 0)[2] in (0, 2, 117))
+        if _tank_walk(run, 1600, 332, radius=8, limit=500):
+            _hold(r, {K.K_RIGHT}, 100, lambda: _room_id(r) != 160)
+    if _room_id(r) != 159:
+        return False
+    run.say("engine room 159, hearts", hearts())
+    _hold(r, set(), 30, lambda: False)
+    _bar_run(run, 168, 760, goal=lambda: False, limit=9000)       # an empty actor list is no sign of a win: it is emptied when Rocket dies, too
+    won = _room_id(r) == 20 and hearts() > 0                      # the engine is gone: the cut to the field, 'I am the great Flucifer! Gwaaaargh!'
+    run.say("flucifer:", "BEATEN" if won else "lost", "room", _room_id(r), r.pos(), "state", _actor_pos(r, 0)[2], "hearts", hearts())
+    for _ in range(3000 if won else 0):
+        if _room_id(r) == 194:
+            return True
+        r.frame({K.K_z} if r.f % 24 < 3 else set())
+    return False
+
+
 def phase_flucifer(run):
     """The last battle: Gott Schleiman (1000 HP, decks 128/127, engine 126) against Flucifer (1500 HP, decks 161/160, engine 159, field 20); only Slival is on board. His guns load themselves (rounds of 70
     and 90 HP) and bring the own tank down to 0 within ~10,000 frames; then they fall silent and he comes over himself and goes for Rocket, not for the engine: eight dashes, and he is away for
-    ~2,500 frames. In these the bot loads in peace."""
+    ~2,500 frames. The bot leaves him alone, hops over his rings and keeps loading, never touching a burning round. 1 of the first 3 start times was won (70, 42,000 frames)."""
     r = run.real
     u = r.emu.memory.unsigned
     for _ in range(16000):
@@ -7784,16 +7894,24 @@ def phase_flucifer(run):
     old, ours = None, list(OURS)
     OURS[:] = [128, 127]
     try:
-        for n, w in enumerate((0, 70, 30, 120, 200, 260)):
+        for n, w in enumerate((70, 0, 30, 120, 260, 200, 40, 90)):
             r.load(start)
             for _ in range(1 + w):
                 r.frame(())
             old = _ring_reflex(r)
-            ok = phase_tank_battle(run, guard=True, gap=12, bombs=80, worth=3, limit=200000, give_up=9999)
+            ok = phase_tank_battle(run, gap=12, worth=3, limit=200000, give_up=9999, empty=True)      # no guard: a duel with him only costs time
             run.say("flucifer, try", n + 1, "tank", u.read_short(FOE_HP), "own", u.read_short(TANK_HP), "hearts", _actor_pos(r, 0)[3])
             if ok:
                 run.checkpoint("flucifer_open")
-                ok = phase_storm(run, escort=True)
+                begin = os.path.join(run.out, "flucifer_open.dst")
+                r.save(begin)
+                for v in (60, 52, 0, 350, 20, 100, 90, 130):      # 6 of 21 waits won
+                    r.load(begin)
+                    for _ in range(1 + v):
+                        r.frame(())
+                    ok = _flucifer_storm(run)
+                    if ok:
+                        break
             r.frame = old
             if ok:
                 run.checkpoint("flucifer")
