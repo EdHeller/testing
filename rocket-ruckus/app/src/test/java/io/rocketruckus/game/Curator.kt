@@ -85,9 +85,10 @@ abstract class Curator(private val part: Int) {
     @Test fun rate() {
         val dir = System.getenv("RATE")
         assumeTrue(dir != null)
-        val out = File(dir, "rated$part.txt").apply { writeText("") }
+        val out = File(dir, "rated$part.txt").apply { appendText("") }
+        val done = out.readLines().map { it.substringBefore('|').toInt() } // carries on after an interruption
         for (level in Levels.stored) {
-            if (level.id % 4 != part) continue
+            if (level.id % 4 != part || level.id in done) continue
             val r = Random(level.id + 1L)
             val wins = (1..60).count { Scout.attempt(level, r, 3) != null }
             out.appendText("${level.id}|${wins * 100 / 60}\n")
@@ -103,15 +104,23 @@ abstract class Curator(private val part: Int) {
         for (level in Levels.stored) {
             if (level.id % 4 != part) continue
             val known = old[level.id]
-            if (known != null && known.size <= level.par && Scout.play(level, known).enemiesLeft == 0) continue
+            if (known != null && known.size <= level.par && Solutions.failures(level, known).isEmpty()) continue
             val r = Random(7)
-            val best = generateSequence { Scout.attempt(level, r) ?: emptyList() }.take(60).firstOrNull { it.size in 1..level.par }
+            val best = generateSequence { Scout.attempt(level, r) ?: emptyList() }.take(300).firstOrNull { it.size in 1..level.par && Solutions.failures(level, it).isEmpty() }
             out.appendText("${level.id}|${best?.joinToString(";") ?: "NONE"}\n")
         }
     }
 }
 
 object Solutions {
+    /** Shots bounce off the screen edges, which differ between devices, and not at all on the iPhone. */
+    private val screens = mapOf(
+        "small phone" to Edges(-0.1f, 12.1f, 13.5f), "tall phone" to Edges(-0.1f, 12.1f, 22f), "tablet" to Edges(-4f, 16f, 13.5f), "iPhone" to null,
+    )
+
+    /** The screens on which these shots do not win. */
+    fun failures(level: Level, shots: List<Shot>) = screens.filterValues { Scout.play(level, shots, edges = it).enemiesLeft > 0 }.keys
+
     /** Recorded wins by level id. */
     val all: Map<Int, List<Shot>> by lazy {
         javaClass.getResource("/solutions.txt")!!.readText().trim().lines()

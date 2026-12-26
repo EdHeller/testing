@@ -16,8 +16,8 @@ class Shot(val weapon: Weapon, val angle: Float, val power: Float) {
 /** A bot that plays levels, to prove they can be won. */
 object Scout {
     /** Plays [shots] in order, waiting for the dust to settle after each. */
-    fun play(level: Level, shots: List<Shot>, mods: Mods = Mods()): Sim {
-        val sim = Sim(level, mods)
+    fun play(level: Level, shots: List<Shot>, mods: Mods = Mods(), edges: Edges? = EDGES): Sim {
+        val sim = Sim(level, mods, edges)
         repeat(20) { sim.step() }
         for (s in shots) {
             if (sim.status != Status.PLAYING || !sim.fire(s.weapon, s.angle, s.power)) break

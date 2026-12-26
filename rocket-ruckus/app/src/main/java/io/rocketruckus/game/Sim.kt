@@ -61,8 +61,22 @@ data class Mods(
     val pierce: Boolean = false, // steel no longer shields
 )
 
+/** Where the screen ends, in metres. The player's shots bounce off the sides and the top, and lose some speed. */
+class Edges(val left: Float, val right: Float, val top: Float) {
+    fun insideX(x: Float) = x.coerceIn(left + SHOT, right - SHOT)
+    fun insideY(y: Float) = min(y, top - SHOT)
+    /** The speed after a possible bounce at [x]. */
+    fun turnX(x: Float, vx: Float) = if (x < left + SHOT && vx < 0 || x > right - SHOT && vx > 0) -vx * KEPT else vx
+    fun turnY(y: Float, vy: Float) = if (y > top - SHOT && vy > 0) -vy * KEPT else vy
+
+    private companion object {
+        const val SHOT = 0.15f // a shot's radius
+        const val KEPT = 0.8f
+    }
+}
+
 /** One attempt at a level. Metres, seconds, y up, ground at 0. Knows nothing about Android. */
-class Sim(val level: Level, val mods: Mods = Mods()) {
+class Sim(val level: Level, val mods: Mods = Mods(), var edges: Edges? = null) {
     companion object {
         const val WIDTH = 12
         const val GRAVITY = 14f
@@ -270,6 +284,8 @@ class Sim(val level: Level, val mods: Mods = Mods()) {
             t.body.angularVelocity = 0f
         }
 
+        edges?.let { e -> for (t in things) if (t.kind == Kind.SHOT && t.body.type == BodyType.DYNAMIC) bounce(t, e) }
+
         for (t in things.toList()) {
             t.age += dt
             if (t.fuse > 0) {
@@ -293,6 +309,15 @@ class Sim(val level: Level, val mods: Mods = Mods()) {
         // Blasts can doom more things, so keep going until nothing is left to resolve.
         while (true) resolve(things.firstOrNull { it.doomed } ?: break)
         judge(dt)
+    }
+
+    private fun bounce(shot: Thing, e: Edges) {
+        val v = shot.body.linearVelocity
+        val turned = Vec2(e.turnX(shot.x, v.x), e.turnY(shot.y, v.y))
+        if (turned.x == v.x && turned.y == v.y) return
+        shot.body.setTransform(Vec2(e.insideX(shot.x), e.insideY(shot.y)), shot.angle)
+        shot.body.linearVelocity = turned
+        cue(Cue.BOUNCE, shot.x, shot.y)
     }
 
     private fun resolve(t: Thing) {

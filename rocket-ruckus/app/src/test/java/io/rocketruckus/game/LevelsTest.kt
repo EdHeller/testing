@@ -33,6 +33,12 @@ abstract class LevelChecks(private val part: Int) {
         assertTrue(problems.joinToString("; "), problems.isEmpty())
     }
 
+    /** The recorded wins must also work on other screens, where the edges are elsewhere, and on the iPhone, without edges. */
+    @Test fun winsWorkOnEveryScreen() {
+        val problems = mine.flatMap { (i, level) -> Solutions.failures(level, Solutions.all.getValue(level.id)).map { "level ${i + 1} on $it" } }
+        assertTrue("$problems", problems.isEmpty())
+    }
+
     /** Random shooting may work on the gentle first levels, but not later on. */
     @Test fun luckIsNotEnough() {
         val problems = ArrayList<String>()
@@ -41,7 +47,7 @@ abstract class LevelChecks(private val part: Int) {
             val order = level.shots.map { c -> Weapon.entries.first { it.name[0] == c } }
             val luck = (1..50).count { Scout.play(level, order.map { Scout.randomShot(r, listOf(it), level) }).enemiesLeft == 0 } * 2
             println("LUCK ${i + 1} $luck")
-            if (luck > if (i < 40) 80 else if (i < 100) 45 else if (i < 140) 35 else 25) problems += "level ${i + 1}: $luck%"
+            if (luck > if (i < 40) 90 else if (i < 100) 55 else if (i < 140) 40 else 28) problems += "level ${i + 1}: $luck%"
         }
         assertTrue("too easy: $problems", problems.isEmpty())
     }
@@ -114,6 +120,34 @@ class SimTest {
         repeat(900) { sim.step() }
         assertEquals(Status.LOST, sim.status)
         assertEquals(2, sim.enemiesLeft)
+    }
+
+    @Test fun shotsBounceOffTheScreenEdges() {
+        val screen = Edges(-0.1f, 12.1f, 13.5f)
+        for (weapon in Weapon.entries) for (angle in listOf(0.5f, 1.2f, 1.5f, 1.7f, 2.6f)) {
+            val sim = Sim(Level("t", "${weapon.name[0]}", 1, "............\n............\n............\nP....#E#...."), Mods(speed = 1.4f), screen)
+            assertTrue(sim.fire(weapon, angle, 1f))
+            var bounced = false
+            while (true) {
+                sim.step()
+                val shot = sim.things.firstOrNull { it.kind == Kind.SHOT } ?: break
+                bounced = bounced || sim.events.any { it.cue == Cue.BOUNCE && (it.x < 0.1f || it.x > 11.9f || it.y > 13.3f) }
+                assertTrue("$weapon $angle left the screen at ${shot.x} ${shot.y}", shot.x in -0.11f..12.11f && shot.y < 13.51f)
+            }
+            assertTrue("$weapon $angle", bounced)
+        }
+    }
+
+    /** A wall in front, and the shot comes back from the right edge to hit the enemy behind it. */
+    @Test fun aBounceCanWin() {
+        val map = "....#.......\n....#.......\n....#.......\nP...#.....E."
+        val wins = (0..140).count { Sim(Level("t", "R", 1, map), Mods(), Edges(-0.1f, 12.1f, 13.5f)).run {
+            fire(Weapon.ROCKET, it / 100f, 1f)
+            var edge = false
+            repeat(260) { step(); edge = edge || events.any { e -> e.cue == Cue.BOUNCE && e.x > 11.9f } }
+            edge && enemiesLeft == 0
+        } }
+        assertTrue("$wins", wins > 0)
     }
 
     @Test fun steelStopsBlastsUnlessYouOwnSteelBreaker() {

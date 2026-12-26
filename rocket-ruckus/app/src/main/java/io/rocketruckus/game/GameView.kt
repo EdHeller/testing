@@ -121,6 +121,7 @@ class GameView(context: Context, private val sound: Sound) : View(context) {
         scale = min(w / 12.2f, (h - footer) / 13.5f)
         left = (w - 12 * scale) / 2
         groundY = h - footer
+        if (EDGES != null) sim.edges = Edges(-left / scale, (w - left) / scale, groundY / scale)
         sky.shader = LinearGradient(0f, 0f, 0f, groundY, theme.skyTop, theme.skyLow, Shader.TileMode.CLAMP)
         hills(hillFar, 4.2f, 1.1f, 0.55f, 0.4f)
         hills(hillNear, 2.2f, 0.8f, 0.8f, 2.1f)
@@ -329,7 +330,7 @@ class GameView(context: Context, private val sound: Sound) : View(context) {
         var x = m.x
         var y = m.y
         val v = sim.speed(power)
-        val vx = cos(angle) * v
+        var vx = cos(angle) * v
         var vy = sin(angle) * v
         // Only the start of the arc is shown; the rest is skill.
         for (i in 1..sight) {
@@ -337,6 +338,12 @@ class GameView(context: Context, private val sound: Sound) : View(context) {
             x += vx * Sim.DT
             y += vy * Sim.DT
             if (y < 0) break
+            sim.edges?.let { e ->
+                vx = e.turnX(x, vx)
+                vy = e.turnY(y, vy)
+                x = e.insideX(x)
+                y = e.insideY(y)
+            }
             if (i % 3 == 0) {
                 fill.color = INK
                 c.drawCircle(sx(x), sy(y), scale * (0.125f - 0.055f * i / sight), fill)

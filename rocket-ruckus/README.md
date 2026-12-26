@@ -13,6 +13,7 @@ with generated stages and a shop, and a workshop with permanent upgrades. Kotlin
 - `Run.kt`: rules of an endless run: stages, hearts, scrap, shop
 - `Upgrades.kt`: every upgrade, with its prices and effects
 - `Sim.kt`: physics, damage, ragdolls, winning and losing. No Android code, so tests can play it.
+- `Edges.kt`: on Android, shots bounce off the left, right and top of the screen; on the iPhone they do not
 - `GameView.kt`: drawing, effects, aiming
 - `Sound.kt`: sound effects, generated in code
 - `MainActivity.kt`: menus, weapon buttons, progress

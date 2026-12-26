@@ -44,7 +44,7 @@ kotlin {
         kotlin.srcDir(android.resolve("java"))
         kotlin.srcDir(strings)
         // These have their own versions here.
-        for (own in listOf("OneAtATime", "Sound", "StageBuilder")) kotlin.exclude("io/rocketruckus/game/$own.kt")
+        for (own in listOf("Edges", "OneAtATime", "Sound", "StageBuilder")) kotlin.exclude("io/rocketruckus/game/$own.kt")
     }
 }
 
