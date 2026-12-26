@@ -910,3 +910,6 @@ Everything below is done with real inputs from tools/real_bot.py `well_boss` (fr
 - 203: 40 machines in four halls, shutter flag 464. 204: over the spikes (half a heart each ~100 px), the golem in the west is beaten on foot (4 dashes, at 3 HP its driver leaves), then it breaks the crates: captive -> rocket cart, crate wall -> 216.
 - 205: three spikes, one for each Plob Enforcer -> 213 -> 217 Slival's last battle (750 HP, field room 8, decks 70/71, engine 69) -> 213 big door -> 218 -> 219 Don Clawleone.
 - Tried from side states so far, not yet in one line: Rusty, 203-205, Hollow Kitty.
+- 217 Slival: over to his gun deck at once (`phase_tank_harass`), won with 1 and 250 frames of waiting; his key opens the big door in 213.
+- 219 Don Clawleone, real inputs, first full try: on the throne (slot 8, 20 HP) a full dash along y 163 from the side sweeps his gunmen away and costs him 1 HP; at 10 HP he is a dragon (head slot 40, body 41-46). The flames are in the projectile table 0x0213E880; `_don_dragon` walks around them with a look-ahead and hits the head from the side (states 5/6; 9 below 6 HP; 2/3, a sweep, for the last three HP). ~57,000 frames, most of them waiting at 5-4 HP.
+- Fixed: `_board` and `_ring_battle` were defined twice in `real_bot.py`, the new ones broke the cart rides and the ring of stage 5; `tests/test_no_double_defs.py` watches this now.
