@@ -1850,7 +1850,7 @@ def _storm_route(run, up=32, down=31, limit=9000, bulkhead_only=False):
     byte = lambda k: u.read_byte(0x2143b20 + k * 0x11c + 0x3e)
     f0, back = r.f, False
     while r.f - f0 < limit:
-        room, st, sig, t = _room_id(r), _actor_pos(r, 0)[2], mapsig(r), r.f
+        room, st, sig, t = _room_id(r), _actor_pos(r, 0)[2], _deck_sig(r), r.f
         if st in (23, 26, 117, 30):
             return False
         if st == 157:
@@ -1935,7 +1935,7 @@ def phase_storm(run, escort=False):
     K = pygame
     u = r.emu.memory.unsigned
     story_control(run, "enemy tank is open", limit=4000, skip=300, every=60)
-    if mapsig(r) == (128, 24) and _actor_pos(r, 0)[2] in (23, 26):        # thrown out on the field: 'YOU LOSE!' (the own engine was smashed first)
+    if _deck_sig(r) == (128, 24) and _actor_pos(r, 0)[2] in (23, 26):        # thrown out on the field: 'YOU LOSE!' (the own engine was smashed first)
         run.say("storm: already lost, own engine gone")
         return False
     if escort:
@@ -1943,10 +1943,10 @@ def phase_storm(run, escort=False):
         run.say("storm route:", ok, "room", _room_id(r), r.pos(), "hearts", _actor_pos(r, 0)[3])
         if not ok:
             return False
-    field = lambda: mapsig(r) == (128, 24) and r.pos()[1] < 192   # the map word alone lies: it shows the field of a scene while he still stands on his own deck
-    _hold(r, set(), 900, lambda: field() or mapsig(r) != (128, 24))
-    inside = lambda: mapsig(r) in ((118, 64), (48, 44)) and _room_id(r) not in (31, 32, 18)      # after phase_tank_harass he is in the enemy's tank already
-    if inside() and mapsig(r) == (48, 44):
+    field = lambda: _deck_sig(r) == (128, 24) and r.pos()[1] < 192   # the map word alone lies: it shows the field of a scene while he still stands on his own deck
+    _hold(r, set(), 900, lambda: field() or _deck_sig(r) != (128, 24))
+    inside = lambda: _deck_sig(r) in ((118, 64), (48, 44)) and _room_id(r) not in (31, 32) + FIELD      # after phase_tank_harass he is in the enemy's tank already
+    if inside() and _deck_sig(r) == (48, 44):
         for _ in range(6):
             deck = _room_id(r)
             while _pile(run) and _actor_pos(r, 0)[2] in (0, 2):
@@ -1977,20 +1977,20 @@ def phase_storm(run, escort=False):
         r.frame(())
     run.say("on the field", r.pos(), "own HP", u.read_short(TANK_HP))
     for x, y in () if inside() else ((300, 100), (590, 105), (800, 105), (880, 110)):
-        if mapsig(r) == (128, 24) and r.pos()[0] > x + 20:        # already further (phase_tank_siege waits at the enemy's ramp)
+        if _deck_sig(r) == (128, 24) and r.pos()[0] > x + 20:        # already further (phase_tank_siege waits at the enemy's ramp)
             continue
         _goto(run, x, y, patience=2)
-        if mapsig(r) == (128, 24) and _actor_pos(r, 0)[2] in (23, 26):       # 'YOU LOSE!'
+        if _deck_sig(r) == (128, 24) and _actor_pos(r, 0)[2] in (23, 26):       # 'YOU LOSE!'
             run.say("storm: the enemy was faster", r.pos())
             return False
     if not inside():
         for _ in range(20):
             r.frame({K.K_RIGHT})
-        _hold(r, {K.K_RIGHT, K.K_UP}, 200, lambda: mapsig(r) == (118, 64))
+        _hold(r, {K.K_RIGHT, K.K_UP}, 200, lambda: _deck_sig(r) == (118, 64))
     for _ in range(40):
         r.frame(())
     _deck.pop(_room_id(r), None)
-    if mapsig(r) == (118, 64) and _deck_path(r, (900, 250)) is None:      # Slival: no way through his lower deck, over the gun deck (stairs up, east exit) and down again
+    if _deck_sig(r) == (118, 64) and _deck_path(r, (900, 250)) is None:      # Slival: no way through his lower deck, over the gun deck (stairs up, east exit) and down again
         run.say("storm: round over the gun deck")
         low = _room_id(r)
         for _ in range(12):
@@ -2000,7 +2000,7 @@ def phase_storm(run, escort=False):
                     _bulkhead_dash(run)
                 if _tank_walk(run, 285, 196, radius=8.0):
                     _hold(r, {K.K_UP}, 200, lambda: _room_id(r) != low)
-            elif mapsig(r) == (48, 44):
+            elif _deck_sig(r) == (48, 44):
                 if _tank_walk(run, 345, 224, radius=8.0):
                     _hold(r, {K.K_RIGHT}, 120, lambda: _room_id(r) == low)
             else:
@@ -2009,7 +2009,7 @@ def phase_storm(run, escort=False):
                 r.frame(())
     if _deck_path(r, (900, 250)) is not None:
         for _ in range(4):
-            if _tank_walk(run, 900, 250, limit=900) or mapsig(r) != (118, 64):
+            if _tank_walk(run, 900, 250, limit=900) or _deck_sig(r) != (118, 64):
                 break
     else:
         for p in ((300, 336), (620, 250), (900, 250)):
@@ -2020,20 +2020,20 @@ def phase_storm(run, escort=False):
     _hold(r, {K.K_RIGHT}, 60, lambda: r.pos()[0] > 55)
     heart, own = _room_id(r), None
     for n in range(60):
-        size = mapsig(r)
+        size = _deck_sig(r)
         if size in ((44, 36), (62, 34), (68, 34), (64, 44), (64, 56)):
             heart, own = _room_id(r), size
         elif _room_id(r) == heart and own:                        # cuts to the field and the decks in between change the map word only, the engine still stands
-            _hold(r, set(), 900, lambda: mapsig(r) == own or _room_id(r) != heart)
+            _hold(r, set(), 900, lambda: _deck_sig(r) == own or _room_id(r) != heart)
         if _actor_pos(r, 0)[2] == 157:
             story_control(run, "engine", limit=4000, skip=60, every=60)
-        if mapsig(r) == (118, 64) and r.pos()[0] > 800:      # slipped back through the doorway (its trigger reaches x 16)
+        if _deck_sig(r) == (118, 64) and r.pos()[0] > 800:      # slipped back through the doorway (its trigger reaches x 16)
             for _ in range(40):
                 r.frame(())
             _goto(run, 900, 250)
             _cross(run, K.K_RIGHT, 30)
             _hold(r, {K.K_RIGHT}, 60, lambda: r.pos()[0] > 55)
-        if mapsig(r) in ((62, 34), (68, 34)) and n < 50:        # Pyjamas: seven bars, Slival: ten or so; ammo still on Rocket's head breaks one each
+        if _deck_sig(r) in ((62, 34), (68, 34)) and n < 50:        # Pyjamas: seven bars, Slival: ten or so; ammo still on Rocket's head breaks one each
             if _tank_carried(r):
                 for _ in range(3):
                     r.frame({K.K_x, K.K_RIGHT})
@@ -2046,7 +2046,7 @@ def phase_storm(run, escort=False):
             for _ in range(12):
                 r.frame(())
             continue
-        elif mapsig(r) == (64, 56):                                # arena 141: up through the lamps on the left, right through five bars, down, left into the engine
+        elif _deck_sig(r) == (64, 56):                                # arena 141: up through the lamps on the left, right through five bars, down, left into the engine
             x, y = r.pos()
             sc = RealScene(r)
             if sc.plane[20 * sc.W + 52] == 8:                     # ring 156: the upper corridor is a dead end (wall at (416,160)); down, right through the five bars at y 328-390, up, left into the engine
@@ -2072,7 +2072,7 @@ def phase_storm(run, escort=False):
             if n % 3 == 2:
                 run.say("engine room 64x56", r.pos(), "hearts", _actor_pos(r, 0)[3])
             continue
-        elif mapsig(r) == (64, 44):                                # Duckles: bars and lamps to the right, round the corner down, back left to the engine
+        elif _deck_sig(r) == (64, 44):                                # Duckles: bars and lamps to the right, round the corner down, back left to the engine
             x, y = r.pos()
             leg = K.K_RIGHT if y < 160 and x < 420 else K.K_DOWN if y < 235 else K.K_LEFT
             back = {K.K_RIGHT: K.K_LEFT, K.K_LEFT: K.K_RIGHT, K.K_DOWN: K.K_UP}[leg]
@@ -2089,18 +2089,18 @@ def phase_storm(run, escort=False):
             if n % 3 == 2:
                 run.say("Duckles' engine room", r.pos(), "hearts", _actor_pos(r, 0)[3])
             continue
-        elif mapsig(r) != (44, 36) or n >= 12:
-            run.say("engine loop ends, dash", n, mapsig(r), r.pos())
+        elif _deck_sig(r) != (44, 36) or n >= 12:
+            run.say("engine loop ends, dash", n, _deck_sig(r), r.pos())
             break
         _dash(r, K.K_RIGHT, 24, 30)
-    run.say("engine gone", mapsig(r), "own HP", u.read_short(TANK_HP))
+    run.say("engine gone", _deck_sig(r), "own HP", u.read_short(TANK_HP))
     for _ in range(4):
         story_control(run, "after the tank battle", limit=6000, skip=600, every=120)
-        if mapsig(r) != (128, 24):
+        if _deck_sig(r) != (128, 24):
             break
     run.checkpoint("tank_beaten")
     # won: back in the ring the battle was started from. A lost battle ends at home in bed (32, 56), gold halved
-    return mapsig(r) in ((64, 26), (60, 26), (96, 46))
+    return _deck_sig(r) in ((64, 26), (60, 26), (96, 46))
 
 
 def _press(r, keys, gap=36):
@@ -2574,6 +2574,16 @@ def phase_tank_harass(run, limit=90000, up=32, down=31):
     return u.read_short(FOE_HP) == 0
 
 
+FIELD = (18, 6)          # the battlefield: room 18, on the Flying Clawtress room 6 (elsewhere 6 is Rocket's house)
+DECKS = {31: (118, 64), 32: (48, 44), 70: (118, 64), 71: (48, 44), 166: (118, 64), 167: (48, 44)}
+
+
+def _deck_sig(r):
+    """Size of the map Rocket stands on in a tank battle. The map word alone lies: during the cuts of the battle it shows the maps of other places for single frames."""
+    room = _room_id(r)
+    return DECKS.get(room) or (mapsig(r) if room != 6 or mapsig(r) == (32, 56) else (128, 24))
+
+
 def _guard_engine(run, up, down):
     """With the own tank at 0 HP the enemy stops shooting and comes to smash the engine (door at the left end of the lower deck); one raider at a time. Wait for him before it and dash at him until he is
     beaten. True while there is something to do; False = nobody in the tank, go on loading."""
@@ -2581,12 +2591,12 @@ def _guard_engine(run, up, down):
     u = r.emu.memory.unsigned
     byte = lambda k: u.read_byte(0x2143b20 + k * 0x11c + 0x3e)
     engine = down - 1                                             # room 30
-    coming = lambda k: byte(k) == 18 and _actor_pos(r, k)[0] < 640 and _actor_pos(r, k)[2] in (0, 1, 2) and u.read_short(TANK_HP) == 0
+    coming = lambda k: byte(k) in FIELD and _actor_pos(r, k)[0] < 640 and _actor_pos(r, k)[2] in (0, 1, 2, 142) and u.read_short(TANK_HP) == 0
     foes = [k for k in range(1, 8) if _type(r, k) and (byte(k) in (up, down, engine) or coming(k)) and _actor_pos(r, k)[3] > 0 and _actor_pos(r, k)[2] != 157]
     run.hurry = bool(foes)
     if not foes:
         return False
-    far = all(byte(k) == 18 and _actor_pos(r, k)[0] > 400 for k in foes)
+    far = all(byte(k) in FIELD and _actor_pos(r, k)[0] > 400 for k in foes)
     room, t = _room_id(r), r.f
     if room == engine:
         near = [k for k in foes if byte(k) == engine]
@@ -2668,12 +2678,12 @@ def phase_tank_battle(run, limit=90000, up=32, down=31, load=3, bombs=0, gap=20,
         if room in (up, down) and _actor_pos(r, 0)[3] == 0 and st == 117:      # Rocket's own hearts are gone (fire on the deck): GAME OVER
             run.say("tank battle: Rocket has no hearts left")
             break
-        if mapsig(r) == (128, 24) and room != 18 and st not in (23, 26):      # only a cut to the field: he still stands on his own deck
+        if _deck_sig(r) == (128, 24) and room not in FIELD and st not in (23, 26):      # only a cut to the field: he still stands on his own deck
             r.frame(())
             continue
-        if mapsig(r) == (128, 24) and st not in (23, 26):         # carried out of the door by a raider, the battle goes on: back in (23, 26 = 'YOU LOSE!')
-            _hold(r, {pygame.K_LEFT, pygame.K_UP} if r.pos()[1] > 100 else {pygame.K_LEFT}, 30, lambda: mapsig(r) != (128, 24))
-            if mapsig(r) != (128, 24):
+        if _deck_sig(r) == (128, 24) and st not in (23, 26):         # carried out of the door by a raider, the battle goes on: back in (23, 26 = 'YOU LOSE!')
+            _hold(r, {pygame.K_LEFT, pygame.K_UP} if r.pos()[1] > 100 else {pygame.K_LEFT}, 30, lambda: _deck_sig(r) != (128, 24))
+            if _deck_sig(r) != (128, 24):
                 run.say("back in the tank", r.pos())
                 for _ in range(40):
                     r.frame(())
@@ -2681,10 +2691,10 @@ def phase_tank_battle(run, limit=90000, up=32, down=31, load=3, bombs=0, gap=20,
         if guard and room == down - 1 and st in (0, 2):
             _guard_engine(run, up, down) or _hold(r, {pygame.K_RIGHT}, 60, lambda: _room_id(r) != room)
             continue
-        if mapsig(r) not in ((118, 64), (48, 44), (44, 36)) and not (guard and room == down - 1):      # thrown out of the tank: lost
+        if _deck_sig(r) not in ((118, 64), (48, 44), (44, 36)) and not (guard and room == down - 1):      # thrown out of the tank: lost
             break
-        if room not in (up, down) and st in (0, 138) and mapsig(r) in ((118, 64), (48, 44)):    # dragged into the enemy tank: its decks mirror the own ones; down and out of the door
-            if mapsig(r) == (48, 44):
+        if room not in (up, down) + FIELD and st in (0, 138) and _deck_sig(r) in ((118, 64), (48, 44)):    # dragged into the enemy tank: its decks mirror the own ones; down and out of the door
+            if _deck_sig(r) == (48, 44):
                 _goto(run, 226.0, 280.0, patience=2)
                 _hold(r, {pygame.K_DOWN}, 100, lambda: _room_id(r) != room)
             else:
@@ -6409,7 +6419,7 @@ def phase_slival3(run):
         run.checkpoint("slival3_battle")
         start = os.path.join(run.out, "battle_start.dst")
         r.save(start)
-        for n, w in enumerate((200, 1, 60, 100, 150, 260, 330, 30, 90, 400)):
+        for n, w in enumerate((1, 260, 200, 60, 100, 150, 330, 30, 90, 400)):
             if n:
                 r.load(start)
             for _ in range(w):
@@ -6631,13 +6641,306 @@ def phase_spit_home(run):
 def phase_stage7(run):
     """In the square after chapter 6 (flag 630 'Stage 7 Appears'): to the island map and stage 7 (icon 7)."""
     r = run.real
-    if not r.flag(630) or not _steps(run, "g:184,300 g:184,420 x:D w:60 g:288,340 g:288,385 x:D w:30"):
-        return False
     run.layer, run.layer_sig = 0, mapsig(r)
+    if not r.flag(630):
+        return False
     phase_day4_trip_to_map(run)
     island_map_to_icon(run, "stage 7", 7)
     run.checkpoint("stage7")
     return _room_id(r) > 100
+
+
+def _chat(r, n, calm=60):
+    """Up to n frames: A through every dialogue, until Rocket is free for `calm` frames."""
+    c = 0
+    for i in range(n):
+        st = _actor_pos(r, 0)[2]
+        c = c + 1 if st == 0 else 0
+        if c > calm:
+            return True
+        r.frame({pygame.K_z} if st == 157 and i % 24 < 3 else set())
+    return False
+
+
+def _golem_own(r):
+    """Slot of the golem Rocket sits in (stage 7: type 24, class 36; Rocket state 135)."""
+    p = r.pos()
+    return next((k for k in range(1, 64) if _type(r, k) == 24 and abs(_actor_pos(r, k)[0] - p[0]) + abs(_actor_pos(r, k)[1] - p[1]) < 4), None)
+
+
+def _golem_foes(r, me):
+    u, rm = r.emu.memory.unsigned, _room_id(r)
+    return [k for k in range(1, 64) if k != me and _type(r, k) == 24 and u.read_short(0x2143b20 + k * 0x11c + 0x18) == 36 and u.read_byte(0x2143b20 + k * 0x11c + 0x3e) == rm
+            and _actor_pos(r, k)[2] not in (152, 10) and _actor_pos(r, k)[3] > 0]
+
+
+def _golem_fight(run, limit=9000):
+    """Golem against golem: he winds up 96 frames (state 4) and then punches along a line (state 5). Beside him, B with the direction (Rocket's own punch, 96 px); out of his line while he flies. He
+    has 7 HP, Rocket's golem 3. An empty golem (state 10) is no foe."""
+    r = run.real
+    K = pygame
+    f = r.f
+    while r.f - f < limit:
+        st = _actor_pos(r, 0)[2]
+        if st == 157:
+            r.frame({K.K_z} if r.f % 24 < 3 else set())
+            continue
+        me = _golem_own(r)
+        if st != 135 or me is None:
+            return False
+        foes = _golem_foes(r, me)
+        if not foes:
+            return True
+        x, y = r.pos()
+        ex, ey, es, _ = _actor_pos(r, min(foes, key=lambda k: abs(_actor_pos(r, k)[0] - x)))
+        if _actor_pos(r, me)[2] != 0:
+            r.frame(set())
+            continue
+        dx, dy = ex - x, ey - y
+        side = (K.K_RIGHT if dx > 0 else K.K_LEFT) if abs(dx) > abs(dy) else (K.K_DOWN if dy > 0 else K.K_UP)
+        if es == 5:
+            keys = {K.K_DOWN if y >= ey else K.K_UP} if abs(dx) > abs(dy) else {K.K_RIGHT if x >= ex else K.K_LEFT}
+            for _ in range(4):
+                r.frame(keys)
+        elif abs(dx) < 58 and abs(dy) < 52:
+            for _ in range(3):
+                r.frame({side})
+            for _ in range(3):
+                r.frame({K.K_x, side})
+            for _ in range(14):
+                r.frame(set())
+        elif es in (1, 2, 3, 4):
+            keys = set()
+            if abs(dx) > 6:
+                keys.add(K.K_RIGHT if dx > 0 else K.K_LEFT)
+            if abs(dy) > 6:
+                keys.add(K.K_DOWN if dy > 0 else K.K_UP)
+            for _ in range(3):
+                r.frame(keys)
+        else:
+            r.frame(set())
+    return False
+
+
+def _golem_walk(run, points, limit=900, rad=6):
+    """Rocket in the golem, free floor: hold the direction to each point; False when the golem is gone or he does not get there."""
+    r = run.real
+    K = pygame
+    for x, y in points:
+        f, rm, still = r.f, _room_id(r), 0
+        while _room_id(r) == rm:
+            p = r.pos()
+            dx, dy = x - p[0], y - p[1]
+            if abs(dx) < rad and abs(dy) < rad:
+                break
+            if _actor_pos(r, 0)[2] == 0 or r.f - f > limit:
+                return False
+            keys = set()
+            if abs(dx) >= rad - 2:
+                keys.add(K.K_RIGHT if dx > 0 else K.K_LEFT)
+            if abs(dy) >= rad - 2:
+                keys.add(K.K_DOWN if dy > 0 else K.K_UP)
+            if _actor_pos(r, 0)[2] == 157:
+                keys = {K.K_z} if r.f % 24 < 3 else set()
+            for _ in range(4):
+                r.frame(keys)
+    return True
+
+
+def _golem_punch(run, legs, limit=4000):
+    """Rocket in the golem through crates: each leg (key, axis, value) is punched along until the coordinate is passed. Golems that come near are fought. False when the golem is lost."""
+    r = run.real
+    K = pygame
+    for key, axis, value in legs:
+        f, rm = r.f, _room_id(r)
+        sign = 1 if key in (K.K_RIGHT, K.K_DOWN) else -1
+        while r.f - f < limit and _room_id(r) == rm and (value - r.pos()[axis]) * sign > 0:
+            st = _actor_pos(r, 0)[2]
+            if st == 157:
+                r.frame({K.K_z} if r.f % 24 < 3 else set())
+                continue
+            me = _golem_own(r)
+            if st != 135 or me is None:
+                return False
+            if _actor_pos(r, me)[2] != 0:
+                r.frame(set())
+                continue
+            p = r.pos()
+            if any(abs(_actor_pos(r, k)[0] - p[0]) < 130 and abs(_actor_pos(r, k)[1] - p[1]) < 100 for k in _golem_foes(r, me)):
+                if not _golem_fight(run, 3000):
+                    return False
+                continue
+            for _ in range(4):
+                r.frame({key})
+            for _ in range(3):
+                r.frame({K.K_x, key})
+            for _ in range(14):
+                r.frame(set())
+        run.say("golem leg", axis, value, "->", [round(v) for v in r.pos()], "room", _room_id(r), "own HP", [_actor_pos(r, k)[3] for k in (_golem_own(r),) if k])
+        if _room_id(r) != rm:
+            break
+    return True
+
+
+def _smash(run, y, xs):
+    """Machines on both sides of an aisle: a dash up and one down in front of each."""
+    r = run.real
+    before = sum(r.flag(f) for f in (461, 462, 463))
+    for x in xs:
+        for key in (pygame.K_UP, pygame.K_DOWN):
+            if sum(r.flag(f) for f in (461, 462, 463)) > before:      # the shutter fell with the last machine
+                return
+            _steps(run, "g:%d,%d" % (x, y))
+            _dash(r, key, 30, 40)
+            _chat(r, 400)
+
+
+def _to_rocket(run, x, y):
+    """What Rocket carries goes into the rocket cart (stage 7) left of (x, y): it flies the slimes home."""
+    r = run.real
+    K = pygame
+    _steps(run, "g:%d,%d" % (x, y))
+    while _pile(run) and _actor_pos(r, 0)[2] == 0:
+        _hold(r, {K.K_LEFT}, 3, lambda: False)
+        _hold(r, {K.K_x, K.K_LEFT}, 3, lambda: False)
+        _hold(r, set(), 40, lambda: False)
+    _chat(r, 3000, calm=300)
+
+
+def phase_clawtress(run):
+    """Stage 7, Flying Clawtress: up the anchor rope (194 -> 195), Roboglop in the chest (he shows the rocket cart that flies slimes home), the Curator in 196, the machines of 196 and 197 (their
+    shutters break with the last machine)."""
+    r = run.real
+    K = pygame
+    if _room_id(r) == 194:
+        _steps(run, "g:640,985")
+        _hold(r, {K.K_UP}, 120, lambda: False)
+        _steps(run, "c:40")
+        _hold(r, set(), 60, lambda: False)
+        _steps(run, "c:12 h:U,60")
+        _hold(r, set(), 60, lambda: False)
+        _chat(r, 3000)
+    if _room_id(r) != 195:
+        return False
+    if not r.flag(475):
+        _steps(run, "g:304,425")
+        _dash(r, K.K_UP, 30, 40)
+        _chat(r, 4000, calm=200)
+        k = next((a[0] for a in _actors(r) if a[0] and _type(r, a[0]) == 251), None)
+        if k:
+            _dash_at(run, k, 60)
+        _to_rocket(run, 200, 388)
+        _chat(r, 5000, calm=500)
+        run.say("Roboglop home", r.flag(475), len(_saved(run)))
+    _steps(run, "g:300,190")
+    _hold(r, {K.K_UP}, 120, lambda: _room_id(r) != 195)
+    _chat(r, 1500, calm=120)
+    if not _exit(run, 0x10, tries=4):
+        return False
+    if not r.flag(461):
+        _steps(run, "g:128,195")
+        _dash(r, K.K_UP, 30, 40)
+        _chat(r, 3000, calm=150)
+        if _pile(run):
+            _hold(r, {K.K_DOWN}, 3, lambda: False)
+            _hold(r, {K.K_x, K.K_DOWN}, 3, lambda: False)
+            _hold(r, set(), 60, lambda: False)
+        _smash(run, 160, (290, 390))
+        _chat(r, 600, calm=200)
+        k = next((a[0] for a in _actors(r) if a[0] and _type(r, a[0]) == 182), None)
+        if k:
+            _dash_at(run, k, 60)
+            _hold(r, set(), 40, lambda: False)
+            if _exit(run, 0x10, tries=4):
+                _to_rocket(run, 200, 388)
+                _exit(run, 0x10, tries=4)
+        run.say("shutter 196", r.flag(461), "home", len(_saved(run)))
+    if not _exit(run, 0x11, tries=4):
+        return False
+    for _ in range(3):
+        if not r.flag(462):
+            _smash(run, 390, (416, 480, 544, 608, 670))
+            _chat(r, 600, calm=200)
+    run.say("shutter 197", r.flag(462), "home", len(_saved(run)))
+    run.checkpoint("clawtress")
+    return bool(r.flag(462))
+
+
+def phase_golem(run):
+    """197: a hover onto the empty golem (248,128) puts Rocket into it (A = out, B = punch); 198 against another one, through its crates north, through the crates of the warehouse 199 to its west door."""
+    r = run.real
+    K = pygame
+    start = os.path.join(run.out, "golem_start.dst")
+    r.save(start)
+    for n in range(6):
+        if n:
+            r.load(start)
+            for _ in range(37 * n):
+                r.frame(set())
+        for _ in range(6):
+            _steps(run, "g:180,260 g:180,150 g:248,163")
+            _hold(r, {K.K_UP}, 12, lambda: r.pos()[1] < 164)
+            _steps(run, "v:U")
+            _hold(r, set(), 40, lambda: False)
+            if _actor_pos(r, 0)[2] in (135, 156, 157):
+                break
+        for i in range(900):
+            r.frame({K.K_z} if _actor_pos(r, 0)[2] == 157 and i % 24 < 3 else set())
+        ok = _golem_walk(run, ((185, 130), (185, 390), (780, 395)))
+        _hold(r, {K.K_RIGHT}, 200, lambda: _room_id(r) == 198)
+        _hold(r, set(), 40, lambda: False)
+        ok = ok and _room_id(r) == 198 and _golem_walk(run, ((500, 400),)) and (_golem_walk(run, ((530, 400),), limit=120) or True)
+        for i in range(1500):
+            if i > 300 and _actor_pos(r, 0)[2] == 135:
+                break
+            r.frame({K.K_z} if _actor_pos(r, 0)[2] == 157 and i % 24 < 3 else set())
+        ok = ok and _golem_fight(run)
+        run.say("golem fight", ok, r.pos())
+        ok = ok and _golem_walk(run, ((780, 400), (925, 360)), limit=1200) and _golem_punch(run, ((K.K_RIGHT, 0, 1100), (K.K_UP, 1, 20)))
+        _hold(r, {K.K_UP}, 100, lambda: _room_id(r) != 198)
+        if ok and _room_id(r) == 199:
+            _hold(r, set(), 60, lambda: False)
+            _golem_punch(run, ((K.K_UP, 1, 420), (K.K_LEFT, 0, 1110), (K.K_UP, 1, 150), (K.K_LEFT, 0, 130)))
+            for i in range(300):
+                if _actor_pos(r, 0)[2] == 0:
+                    break
+                r.frame(set())
+            if _actor_pos(r, 0)[2] == 135:
+                r.frame({K.K_z})
+                _hold(r, set(), 60, lambda: False)
+            if _steps(run, "g:60,360") and _exit(run, 0x11, tries=3) and _room_id(r) == 200:
+                break
+        run.say("golem, try", n + 1, "ended in room", _room_id(r), r.pos(), _actor_pos(r, 0))
+    run.checkpoint("golem")
+    return _room_id(r) == 200
+
+
+def phase_machines(run):
+    """200: Clawrence in the chest (728,576) to the rocket cart, twenty machines in two aisles, the shutter in the west, 215."""
+    r = run.real
+    K = pygame
+    _steps(run, "g:728,525")
+    _dash(r, K.K_DOWN, 30, 40)
+    _chat(r, 3000, calm=100)
+    _steps(run, "g:760,300 g:300,315 g:240,480 g:225,560")
+    _to_rocket(run, 272, 578)
+    for _ in range(3):
+        if r.flag(463):
+            break
+        _smash(run, 518, (360, 424, 488, 552, 616))
+        if not r.flag(463):
+            _steps(run, "g:240,420 g:240,120")
+            _smash(run, 125, (360, 424, 488, 552, 616))
+        _chat(r, 600, calm=200)
+        if not r.flag(463):
+            _steps(run, "g:240,120 g:240,420")
+    _throw_all(run, K.K_DOWN) if _pile(run) else None
+    run.say("shutter 200", r.flag(463), "home", len(_saved(run)))
+    _steps(run, "g:240,300 g:70,300")
+    ok = _exit(run, 0x11, tries=4)
+    _chat(r, 900, calm=100)
+    run.checkpoint("machines")
+    return bool(ok and _room_id(r) == 215)
 
 
 def phase_cap_bluff(run):
@@ -6716,7 +7019,7 @@ def phase_cap_mount2(run):
     return ok
 
 
-PHASES = [("boot", phase_boot), ("leaf", phase_leaf), ("garden_free", phase_garden_free), ("garden_town", phase_garden_town), ("town_to_forest", phase_town_to_forest), ("forest_play", phase_forest_play), ("forest_puzzles1", phase_forest_puzzles1), ("forest_puzzles2", phase_forest_puzzles2), ("forest_puzzles3", phase_forest_puzzles3), ("day2", phase_day2), ("trip2", phase_trip2), ("room4", phase_room4), ("back", phase_back), ("day3", phase_day3), ("trip3", phase_trip3), ("well_boss", phase_well_boss), ("boss_arena", phase_boss_arena), ("boss", phase_boss), ("rescue", phase_rescue), ("chase", phase_chase), ("chase_after", phase_chase_after), ("day4", phase_day4), ("to_tomb", phase_to_tomb), ("tomb", phase_tomb), ("tomb_cid", phase_tomb_cid), ("tank_start", phase_tank_start), ("tank_battle", phase_tank_battle), ("tank_won", phase_tank_won), ("day5", phase_day4), ("websy", phase_websy), ("websy_battle", phase_tank_battle), ("websy_storm", phase_storm), ("workshop", phase_workshop), ("tomb2", phase_tomb2), ("feathers", phase_feathers), ("tomb2_home", phase_tomb2_home), ("day6", phase_day4), ("tomb3", phase_tomb3), ("pickles", phase_pickles), ("tomb3_home", phase_tomb3_home), ("day7", phase_day4), ("tomb4", phase_tomb4), ("pyjamas", phase_pyjamas), ("slimechanic", phase_slimechanic), ("tomb5", phase_tomb5), ("duckles", phase_duckles), ("hooly", phase_hooly), ("mountain", phase_mountain), ("mountain2", phase_mountain2), ("scale", phase_scale), ("slival_ring", phase_slival_ring), ("slival", phase_slival), ("gate", phase_gate), ("fango", phase_fango), ("fango_tank", phase_fango_tank), ("web122", phase_web122), ("well", phase_well), ("statues", phase_statues), ("pot_belly", phase_pot_belly), ("krak_home", phase_krak_home), ("alchemy", phase_alchemy), ("tank_up", phase_tank_up), ("backwoods", phase_backwoods), ("wood1", phase_wood1), ("wood2", phase_wood2), ("wood3", phase_wood3), ("bo_ring", phase_bo_ring), ("slival2", phase_slival2), ("callmigh", phase_callmigh), ("bluff", phase_bluff), ("cap_bluff", phase_cap_bluff), ("cap_tomb", phase_cap_tomb), ("cap_tomb2", phase_cap_tomb2), ("cap_mount", phase_cap_mount), ("cap_mount2", phase_cap_mount2), ("cap_forest", phase_cap_forest), ("cap_forest2", phase_cap_forest2), ("cap_mount3", phase_cap_mount3), ("cap_mount4", phase_cap_mount4), ("cap_well", phase_cap_well), ("cap_wood", phase_cap_wood), ("cap_mount5", phase_cap_mount5), ("cap_tomb3", phase_cap_tomb3), ("goonins", phase_goonins), ("summit", phase_summit), ("top_ring", phase_top_ring), ("top_ring_raid", phase_top_ring_raid), ("long_rope", phase_long_rope), ("loon", phase_loon), ("loon_home", phase_loon_home), ("stage6", phase_stage6), ("trick_door_east", phase_trick_door_east), ("well_slimes", phase_well_slimes), ("coaster", phase_coaster), ("necropolis_west", phase_necropolis_west), ("necropolis_east", phase_necropolis_east), ("slival3", phase_slival3), ("spit", phase_spit), ("spit_home", phase_spit_home), ("stage7", phase_stage7)]
+PHASES = [("boot", phase_boot), ("leaf", phase_leaf), ("garden_free", phase_garden_free), ("garden_town", phase_garden_town), ("town_to_forest", phase_town_to_forest), ("forest_play", phase_forest_play), ("forest_puzzles1", phase_forest_puzzles1), ("forest_puzzles2", phase_forest_puzzles2), ("forest_puzzles3", phase_forest_puzzles3), ("day2", phase_day2), ("trip2", phase_trip2), ("room4", phase_room4), ("back", phase_back), ("day3", phase_day3), ("trip3", phase_trip3), ("well_boss", phase_well_boss), ("boss_arena", phase_boss_arena), ("boss", phase_boss), ("rescue", phase_rescue), ("chase", phase_chase), ("chase_after", phase_chase_after), ("day4", phase_day4), ("to_tomb", phase_to_tomb), ("tomb", phase_tomb), ("tomb_cid", phase_tomb_cid), ("tank_start", phase_tank_start), ("tank_battle", phase_tank_battle), ("tank_won", phase_tank_won), ("day5", phase_day4), ("websy", phase_websy), ("websy_battle", phase_tank_battle), ("websy_storm", phase_storm), ("workshop", phase_workshop), ("tomb2", phase_tomb2), ("feathers", phase_feathers), ("tomb2_home", phase_tomb2_home), ("day6", phase_day4), ("tomb3", phase_tomb3), ("pickles", phase_pickles), ("tomb3_home", phase_tomb3_home), ("day7", phase_day4), ("tomb4", phase_tomb4), ("pyjamas", phase_pyjamas), ("slimechanic", phase_slimechanic), ("tomb5", phase_tomb5), ("duckles", phase_duckles), ("hooly", phase_hooly), ("mountain", phase_mountain), ("mountain2", phase_mountain2), ("scale", phase_scale), ("slival_ring", phase_slival_ring), ("slival", phase_slival), ("gate", phase_gate), ("fango", phase_fango), ("fango_tank", phase_fango_tank), ("web122", phase_web122), ("well", phase_well), ("statues", phase_statues), ("pot_belly", phase_pot_belly), ("krak_home", phase_krak_home), ("alchemy", phase_alchemy), ("tank_up", phase_tank_up), ("backwoods", phase_backwoods), ("wood1", phase_wood1), ("wood2", phase_wood2), ("wood3", phase_wood3), ("bo_ring", phase_bo_ring), ("slival2", phase_slival2), ("callmigh", phase_callmigh), ("bluff", phase_bluff), ("cap_bluff", phase_cap_bluff), ("cap_tomb", phase_cap_tomb), ("cap_tomb2", phase_cap_tomb2), ("cap_mount", phase_cap_mount), ("cap_mount2", phase_cap_mount2), ("cap_forest", phase_cap_forest), ("cap_forest2", phase_cap_forest2), ("cap_mount3", phase_cap_mount3), ("cap_mount4", phase_cap_mount4), ("cap_well", phase_cap_well), ("cap_wood", phase_cap_wood), ("cap_mount5", phase_cap_mount5), ("cap_tomb3", phase_cap_tomb3), ("goonins", phase_goonins), ("summit", phase_summit), ("top_ring", phase_top_ring), ("top_ring_raid", phase_top_ring_raid), ("long_rope", phase_long_rope), ("loon", phase_loon), ("loon_home", phase_loon_home), ("stage6", phase_stage6), ("trick_door_east", phase_trick_door_east), ("well_slimes", phase_well_slimes), ("coaster", phase_coaster), ("necropolis_west", phase_necropolis_west), ("necropolis_east", phase_necropolis_east), ("slival3", phase_slival3), ("spit", phase_spit), ("spit_home", phase_spit_home), ("stage7", phase_stage7), ("clawtress", phase_clawtress), ("golem", phase_golem), ("machines", phase_machines)]
 # measuring tools, no chapters: only by name (OUT NAME NAME), never part of a run over several phases
 TOOLS = [("forest_chain", phase_forest_chain), ("forest_nav", phase_forest_nav), ("explore", phase_explore), ("story_chain", phase_story_chain),
          ("trip3_end", phase_trip3_end), ("trip4", phase_trip4), ("day4_trip", phase_day4_trip), ("pass_days", phase_pass_days), ("return_home", phase_return_home), ("day2_trip", phase_day2_trip)]   # the last six: detours of single days, parts of other phases
