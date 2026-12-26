@@ -896,3 +896,28 @@ Everything below is done with real inputs from tools/real_bot.py `well_boss` (fr
 - Sign of the win: cut to room 20 with hearts left. An empty actor list is none, it is emptied when Rocket dies, too.
 - Ambush in 205: leaving through the well (195) counts as lost; flag 459 is the win. The big door is an island in the floor map: hold Up (`_ambush_door`).
 - `test_no_double_defs` was a bare function that the unittest runner never ran; it is a TestCase now.
+
+### The last 30 slimes (needed for the real ending)
+
+How a slime is given (read from the ROM's code and scripts):
+- Captives in chests: actor type 9 in the spawn lists, param = number of the slime.
+- Prize of a tank battle: switch at ARM9 0x020d3a88 (tank id at 0x0213aed8 -> slime). The arena of each tank id is in ppt_data.bin[14] (functions 18, 122, 131 of the script).
+
+| arena | tank id | slime |   | arena | tank id | slime |
+|---|---|---|---|---|---|---|
+| 81 | 9 | 57 |   | 160 | 23 | 46 |
+| 82 | 10 | 56 |   | 162 | 24 | 28 |
+| 83 | 8 | 55 |   | 188 | 25 | 36 |
+| 114 | 11 | 59 |   | 189 | 26 | 76 |
+| 134 | 14 | 67 |   | 190 | 27 | 64 |
+| 158 | 22 | 75 |   | 191 | 28 | 93 |
+
+- Slime 35 comes from a scene: ppt_data.bin[13] at 0x0 (Tomb).
+- Red wires (type 49) are springs (user's hint): a fully charged blast (A held ~70 frames), usually a diagonal one, from the wire's own height layer bounces off them and carries him over chasms. `_spring`.
+  - 115: from the snow (402,118) down-left -> the closed plateau on the left -> 114's arena (slime 59).
+  - 129: from 117's west door (580,228) down-left -> lower meadow; from (232,572) down-left -> all the way to the chest plateau (456,104) (slime 65); from the left plateau (124,158) up-right as well.
+- Wings (type 48) are chimaera wings: thrown at a freed slime they fly it home (`_wing`).
+- Ice slopes (cells 0x52/0x66, room 130) turn him into a ball (state 64): constant speed, bounces off walls, a held key sets the direction, and only a ball gets up a slope (`_ball134`, slime 67).
+- Rooms 6, 10, 12, 14, 16 and others are decks of enemy tanks: the list FIELD/DECKS in real_bot.py tells the bot when it stands on a battlefield.
+- Phases: prize_pen (84, 88), prize_forest (55, 57), prize_statue (56), prize_tomb (51, 40), prize_tank (89), prize_bluff (73, 46, 75), prize_yard (53), prize_wires (59), prize_pinball (65), prize_wall (67, 34).
+- Still to do: 76 (18, 20), 154 (47), 180 (60, 69); arenas 162 (28), 188 (36), 189 (76), 190 (64), 191 (93); slime 35.
