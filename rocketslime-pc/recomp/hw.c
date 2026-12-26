@@ -411,7 +411,7 @@ int nds_init(const uint8_t *r, uint32_t n, const uint8_t *save, uint32_t sn) {
 }
 /* ------------------------------------------------------------ access for the front end */
 void *nds_ptr(int k) { switch (k) { case 0: return fb; case 1: return snd_buf; case 2: return g.ram; case 3: return &g; case 4: return g.save; case 5: return g.dtcm; } return 0; }
-uint32_t nds_get(int k) { switch (k) { case 0: return (uint32_t)snd_n; case 1: return g.gx_cmds; case 2: return unk_io; case 3: return g.save_dirty; case 4: return sizeof g; case 5: return g.a9.R[15]; case 6: return g.a7.R[15]; } return 0; }
-void nds_set(int k, uint32_t v) { if (k == 0) log_on = (int)v; else if (k == 1) use_recomp = (int)v; else if (k == 2) g.save_dirty = v; else if (k == 3) cpi9 = (int)v; else if (k == 4) cpi7 = (int)v; else if (k == 5) vram_remap(); }
+uint32_t nds_get(int k) { switch (k) { case 0: return (uint32_t)snd_n; case 1: return g.gx_cmds; case 2: return unk_io; case 3: return g.save_dirty; case 4: return sizeof g; case 5: return g.a9.R[15]; case 6: return g.a7.R[15]; case 7: return (uint32_t)g.frame; } return 0; }
+void nds_set(int k, uint32_t v) { if (k == 0) log_on = (int)v; else if (k == 1) use_recomp = (int)v; else if (k == 2) g.save_dirty = v; else if (k == 3) cpi9 = (int)v; else if (k == 4) cpi7 = (int)v; else if (k == 5) vram_remap(); else if (k == 6) no_picture = (int)v; }
 void nds_read(uint32_t a, uint32_t n, uint8_t *o) { if ((a >> 24) == 2 && (a + n) >> 24 == 2 && !where9(a + n)) return; for (uint32_t i = 0; i < n; i++) o[i] = (uint8_t)r8_9(a + i); }
 void nds_write(uint32_t a, uint32_t v, int sz) { if (sz == 4) w32_9(a, v); else if (sz == 2) w16_9(a, v); else w8_9(a, v); }

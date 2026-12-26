@@ -80,11 +80,16 @@ static void objs(Eng *E, uint32_t dc, int y, Obj *ln) {
 }
 static inline uint32_t mix(uint32_t a, uint32_t b, uint32_t ea, uint32_t eb) { uint32_t r = 0; for (int s = 0; s < 15; s += 5) { uint32_t v = ((a >> s & 31) * ea + (b >> s & 31) * eb) >> 4; r |= (v > 31 ? 31 : v) << s; } return r; }
 static inline uint32_t bright(uint32_t a, uint32_t ev, int up) { uint32_t r = 0; for (int s = 0; s < 15; s += 5) { uint32_t v = a >> s & 31; v = up ? v + ((31 - v) * ev >> 4) : v - (v * ev >> 4); r |= v << s; } return r; }
+int no_picture;
 static void engine(int e, int y, uint32_t *dst) {
     static uint8_t *none[4]; (void)none;
     Eng En = {e ? pg_bbg : pg_abg, e ? 7 : 31, g.pal + (e ? 0x400 : 0), e ? xp_bbg : xp_abg, e ? xp_bobj : xp_aobj, e ? pg_bobj : pg_aobj, e ? 7 : 15, g.io9 + (e ? 0x1000 : 0), e}, *E = &En;
     uint32_t dc = REG32(0), dm = dc >> 16 & (e ? 1 : 3), pw = g.io9[0x304] | g.io9[0x305] << 8; uint16_t out[256];
     static uint16_t bg[4][256]; static Obj ob[256];
+    if (no_picture && (e || !(REG32(0x64) >> 31))) {                                     /* nobody looks: only what the machine itself keeps from drawing a line */
+        if (dm == 1 && pw & 1 && pw & (e ? 0x200 : 2) && !(dc & 0x80)) for (int k = 0; k < 2; k++) { g.affx[e][k] += (int16_t)REG16(0x22 + 16 * k); g.affy[e][k] += (int16_t)REG16(0x26 + 16 * k); }
+        return;
+    }
     if (dm == 0 || !(pw & 1) || !(pw & (e ? 0x200 : 2))) { for (int x = 0; x < 256; x++) dst[x] = 0xFFFFFF; return; }
     if (dm == 2) { uint8_t *p = g.vram + (dc >> 18 & 3) * 0x20000; for (uint32_t x = 0; x < 256; x++) out[x] = (uint16_t)p16(p, (uint32_t)y * 256 + x); }
     else if (dc & 0x80) for (int x = 0; x < 256; x++) out[x] = 0x7FFF;

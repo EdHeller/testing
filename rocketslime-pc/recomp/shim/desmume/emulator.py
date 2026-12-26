@@ -42,7 +42,7 @@ class _Save:
 
 class DeSmuME:
     def __init__(self, *_): self.keys, self.touch, self.g = 0, None, None; self.memory, self.input, self.savestate = _Mem(self), _Input(self), _Save(self)
-    def open(self, rom, auto_resume=True): self.g = nds.Game(rom)
+    def open(self, rom, auto_resume=True): self.g = nds.Game(rom); self.g.blind(os.environ.get("RSPC_BLIND") == "1")      # RSPC_BLIND=1: draw only when a picture is asked for
     def cycle(self, with_joystick=False): self.g.frame(self.keys, self.touch)
     def display_buffer_as_rgbx(self): return self.g.picture()
     def resume(self): pass

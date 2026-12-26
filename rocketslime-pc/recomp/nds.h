@@ -64,7 +64,7 @@ extern int use_recomp;
 extern uint8_t *pg_abg[32], *pg_bbg[8], *pg_aobj[16], *pg_bobj[8], *pg_lcdc[64], *pg_arm7[16];
 extern uint8_t *xp_abg[4], *xp_bbg[4], *xp_aobj, *xp_bobj, *pg_tex[4], *pg_texpal[8];
 void vram_remap(void);
-void gpu_line(int line); void gpu_vblank(void);
+extern int no_picture; void gpu_line(int line); void gpu_vblank(void);
 
 /* ---- bus */
 uint32_t io9_r(uint32_t a, int sz); void io9_w(uint32_t a, uint32_t v, int sz);

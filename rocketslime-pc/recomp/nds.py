@@ -20,9 +20,10 @@ class Game:
         self.save_path = save_path; sv = open(save_path, "rb").read() if save_path and os.path.exists(save_path) else None
         rom = open(rom_path, "rb").read(); self.crc = zlib.crc32(rom)
         if l.nds_init(rom, len(rom), sv, len(sv) if sv else 0): raise MemoryError
-        self.frames = 0
+        self.frames = 0; self.dark = False; self.keys = 0
 
     def frame(self, keys=0, touch=None):
+        self.keys = keys
         self.l.nds_frame(keys, 1 if touch else 0, *(touch or (0, 0))); self.frames += 1
         if self.save_path and self.frames % 60 == 0: self.flush()
 
@@ -30,7 +31,17 @@ class Game:
         if self.save_path and self.l.nds_get(3):
             self.l.nds_set(2, 0); open(self.save_path, "wb").write(C.string_at(self.l.nds_ptr(4), 0x2000))
 
-    def picture(self): return C.string_at(self.l.nds_ptr(0), 256 * 384 * 4)            # BGRX, top screen first
+    def blind(self, on=True):
+        """Do not draw while nobody looks (the machine runs on exactly the same, only faster); picture() then plays one frame ahead, looks, and goes back."""
+        self.dark = on; self.l.nds_set(6, 1 if on else 0)
+
+    def picture(self):                                                                 # BGRX, top screen first
+        if self.dark:
+            n = self.l.nds_get(4); here = C.string_at(self.l.nds_ptr(3), n)
+            self.l.nds_set(6, 0); self.l.nds_frame(self.keys, 0, 0, 0); self.l.nds_set(6, 1)
+            C.memmove(self.l.nds_ptr(3), here, n); self.l.nds_set(5, 0)
+        return C.string_at(self.l.nds_ptr(0), 256 * 384 * 4)
+
     def sound(self): return C.string_at(self.l.nds_ptr(1), self.l.nds_get(0) * 4)      # s16 stereo, 32,728 Hz
     def read(self, a, n): b = C.create_string_buffer(n); self.l.nds_read(a, n, b); return b.raw
 
