@@ -24,6 +24,8 @@ plays whole endless runs. Recorded wins are in `app/src/test/resources/solutions
 or a level, run `SECONDS_PER_PART=0 tools/curate.sh` to record new ones and sort the campaign again. Without
 that setting it also searches for new levels.
 
+The iPhone version is in `ios/` and uses the same code.
+
 Physics: JBox2D, BSD license (see `app/src/main/assets/licenses.txt`).
 
 The release build is signed with the local debug key. Set up your own signing key and application ID

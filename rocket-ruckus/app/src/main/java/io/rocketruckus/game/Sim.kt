@@ -1,7 +1,5 @@
 package io.rocketruckus.game
 
-import java.util.concurrent.locks.ReentrantLock
-import kotlin.concurrent.withLock
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.cos
@@ -73,12 +71,6 @@ class Sim(val level: Level, val mods: Mods = Mods()) {
         private const val SOLID = 1
         private const val LOOSE = 2
         private const val MISSILE = 4
-
-        /**
-         * JBox2D keeps a few static scratch variables, so two worlds must never step at once.
-         * Fair, so the game on screen never waits for more than one step of a background one.
-         */
-        private val oneAtATime = ReentrantLock(true)
     }
 
     val things = ArrayList<Thing>()
@@ -254,7 +246,7 @@ class Sim(val level: Level, val mods: Mods = Mods()) {
     // ---- Stepping ----
 
     /** Advances one tick. [scale] below 1 gives slow motion. */
-    fun step(scale: Float = 1f) = oneAtATime.withLock { tick(scale) }
+    fun step(scale: Float = 1f) = oneAtATime { tick(scale) }
 
     private var quiet = 0f
     /** Looser than [calm]: resting things can flicker at one tick of gravity (0.23). Anything falling is faster at once. */

@@ -12,14 +12,15 @@ import android.os.Build
 import android.os.Bundle
 import android.view.Gravity
 import android.view.View
-import android.view.ViewGroup.LayoutParams.MATCH_PARENT
-import android.view.ViewGroup.LayoutParams.WRAP_CONTENT
+import android.view.ViewGroup
 import android.view.WindowInsets
 import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
-import java.util.concurrent.Executors
+
+private const val MATCH_PARENT = ViewGroup.LayoutParams.MATCH_PARENT
+private const val WRAP_CONTENT = ViewGroup.LayoutParams.WRAP_CONTENT
 
 class MainActivity : Activity() {
     private enum class Page { HOME, LEVELS, WORKSHOP, SHOP, NONE }
@@ -88,8 +89,7 @@ class MainActivity : Activity() {
     override fun onResume() { super.onResume(); game.resume() }
     override fun onPause() { game.pause(); saveRun(); super.onPause() }
     override fun onDestroy() {
-        builder.shutdownNow()
-        job++
+        builder.close()
         sound.release()
         super.onDestroy()
     }
@@ -149,9 +149,7 @@ class MainActivity : Activity() {
 
     // ---- Endless run ----
 
-    private val builder = Executors.newSingleThreadExecutor { Thread(it, "stages").apply { priority = Thread.MIN_PRIORITY; isDaemon = true } }
-    /** Raised to cancel whatever is being built. */
-    @Volatile private var job = 0
+    private val builder = StageBuilder(this)
     private var buildingStage = 0
     private var ready: Pair<Int, String>? = null
     private var waiting = false
@@ -159,23 +157,17 @@ class MainActivity : Activity() {
     /** Starts building [stage] in the background, unless it is built or on its way. */
     private fun prepare(r: Run, stage: Int) {
         if (ready?.first == stage || buildingStage == stage) return
-        val mine = ++job
         buildingStage = stage
         ready = null
-        val kit = r.kit + owned
-        builder.execute {
-            val map = Run.build(r.seed, stage, kit) { job != mine } ?: return@execute
-            runOnUiThread {
-                if (job != mine) return@runOnUiThread
-                buildingStage = 0
-                ready = stage to map
-                if (waiting) enterStage()
-            }
+        builder.build(r.seed, stage, r.kit + owned) { map ->
+            buildingStage = 0
+            ready = stage to map
+            if (waiting) enterStage()
         }
     }
 
     private fun newRun() {
-        job++
+        builder.cancel()
         buildingStage = 0
         ready = null
         runLive = false
@@ -250,7 +242,7 @@ class MainActivity : Activity() {
         coins += r.coins
         run = null
         runLive = false
-        job++
+        builder.cancel()
         buildingStage = 0
         saveRun()
         hidePages()

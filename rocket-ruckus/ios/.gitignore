@@ -1,0 +1,6 @@
+build/
+shots/
+Payload/
+*.log
+xcuserdata/
+.DS_Store

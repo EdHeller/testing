@@ -219,7 +219,7 @@ class GameView(context: Context, private val sound: Sound) : View(context) {
         if (sim.status != Status.PLAYING && !reported) {
             reported = true
             val won = sim.status == Status.WON
-            sound.play(if (won) Sound.Clip.WIN else Sound.Clip.LOSE)
+            sound.play(if (won) Clip.WIN else Clip.LOSE)
             post { onFinished(won) }
         }
     }
@@ -234,29 +234,29 @@ class GameView(context: Context, private val sound: Sound) : View(context) {
     private fun react() {
         for (e in sim.events) when (e.cue) {
             Cue.LAUNCH -> {
-                sound.play(Sound.Clip.LAUNCH)
+                sound.play(Clip.LAUNCH)
                 repeat(6) { puff(e.x, e.y, 1.6f, 0.16f, 0.4f, 0xFFFFFFFF.toInt(), 1.5f, 0f) }
             }
             Cue.BOOM -> {
-                sound.play(Sound.Clip.BOOM, 0.5f + e.size * 0.22f, 1.6f - e.size * 0.3f)
+                sound.play(Clip.BOOM, 0.5f + e.size * 0.22f, 1.6f - e.size * 0.3f)
                 performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
                 flashes.add(Flash(e.x, e.y, e.size))
                 shake = min(1f, shake + e.size * 0.3f)
                 repeat((e.size * 9).toInt()) { puff(e.x, e.y, e.size * 2.6f, e.size * 0.2f, 0.75f, SMOKE[Random.nextInt(SMOKE.size)], 1.3f, -1.2f) }
                 repeat((e.size * 8).toInt()) { puff(e.x, e.y, e.size * 7f, 0.07f, 0.6f, FIRE[Random.nextInt(FIRE.size)], -0.8f, 9f) }
             }
-            Cue.BREAK_WOOD -> sound.play(Sound.Clip.WOOD, 0.8f, 0.8f + Random.nextFloat() * 0.5f)
-            Cue.BREAK_STONE -> sound.play(Sound.Clip.STONE, 0.9f, 0.8f + Random.nextFloat() * 0.4f)
+            Cue.BREAK_WOOD -> sound.play(Clip.WOOD, 0.8f, 0.8f + Random.nextFloat() * 0.5f)
+            Cue.BREAK_STONE -> sound.play(Clip.STONE, 0.9f, 0.8f + Random.nextFloat() * 0.4f)
             Cue.BREAK_GLASS -> {
-                sound.play(Sound.Clip.GLASS, 0.7f, 0.85f + Random.nextFloat() * 0.4f)
+                sound.play(Clip.GLASS, 0.7f, 0.85f + Random.nextFloat() * 0.4f)
                 repeat(6) { puff(e.x, e.y, 3f, 0.05f, 0.5f, 0xFFE8FBFF.toInt(), -0.5f, 9f) }
             }
             Cue.KILL -> {
-                sound.play(Sound.Clip.KILL, 0.8f, 0.8f + Random.nextFloat() * 0.6f)
+                sound.play(Clip.KILL, 0.8f, 0.8f + Random.nextFloat() * 0.6f)
                 repeat(8) { puff(e.x, e.y, 3.2f, 0.08f, 0.5f, ENEMY, -0.6f, 6f) }
             }
-            Cue.VORTEX -> sound.play(Sound.Clip.VORTEX)
-            Cue.BOUNCE -> sound.play(Sound.Clip.TICK, 0.5f)
+            Cue.VORTEX -> sound.play(Clip.VORTEX)
+            Cue.BOUNCE -> sound.play(Clip.TICK, 0.5f)
         }
         sim.events.clear()
     }

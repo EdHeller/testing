@@ -1,0 +1,93 @@
+# Builds the iPhone version of Rocket Ruckus (rocket-ruckus/ios), plays it in the iPhone simulator, and saves the
+# result on the same branch: rocket-ruckus/ios/RocketRuckus.ipa (not signed) and screenshots.
+name: Rocket Ruckus for iPhone
+
+on:
+  push:
+    branches: [claude/rocket-ruckus]
+    paths:
+      - rocket-ruckus/ios/**
+      - '!rocket-ruckus/ios/RocketRuckus.ipa'
+      - '!rocket-ruckus/ios/screenshots/**'
+      - '!rocket-ruckus/ios/README.md'
+      - .github/workflows/rocket-ruckus-ios.yml
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: rocket-ruckus-ios
+  cancel-in-progress: true
+
+jobs:
+  app:
+    runs-on: macos-15
+    timeout-minutes: 40
+    defaults:
+      run:
+        working-directory: rocket-ruckus/ios
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: |
+            rocket-ruckus
+            .github
+
+      - name: Replay every level's recorded win
+        run: node test/engine.js
+
+      - name: Build for iPhone
+        run: |
+          set -o pipefail
+          xcodebuild -version
+          xcodebuild -project RocketRuckus.xcodeproj -scheme RocketRuckus -configuration Release -destination 'generic/platform=iOS' \
+            -derivedDataPath build/device CODE_SIGNING_ALLOWED=NO build 2>&1 | tee build.log | grep -E 'error:|warning:|BUILD' | sort -u
+          mkdir -p Payload
+          cp -R build/device/Build/Products/Release-iphoneos/RocketRuckus.app Payload/
+          rm -f RocketRuckus.ipa
+          zip -qry RocketRuckus.ipa Payload
+          ls -la RocketRuckus.ipa
+
+      - name: Play it in the simulator
+        run: |
+          set -o pipefail
+          id=$(xcrun simctl list devices available -j | python3 -c "
+          import json, sys
+          all = [d for r, l in sorted(json.load(sys.stdin)['devices'].items()) if 'iOS' in r for d in l if d['name'].startswith('iPhone')]
+          print(all[-1]['udid']); print(all[-1]['name'], file=sys.stderr)")
+          xcrun simctl boot "$id" || true
+          xcrun simctl bootstatus "$id"
+          xcodebuild -project RocketRuckus.xcodeproj -scheme RocketRuckus -destination "id=$id" -derivedDataPath build/sim \
+            -resultBundlePath build/play.xcresult test 2>&1 | tee test.log | grep -E 'error:|Test Case|TEST|BUILD'
+
+      - name: Collect screenshots and errors
+        if: always()
+        run: |
+          mkdir -p shots screenshots
+          if [ -d build/play.xcresult ]; then
+            xcrun xcresulttool export attachments --path build/play.xcresult --output-path shots || true
+            python3 - <<'PY'
+          import json, os, shutil
+          p = 'shots/manifest.json'
+          for t in json.load(open(p)) if os.path.exists(p) else []:
+              for a in t['attachments']:
+                  name = a['suggestedHumanReadableName'].split('_')[0]
+                  if name[:1].isdigit(): shutil.copy('shots/' + a['exportedFileName'], f'screenshots/{name}.png')
+          PY
+            sips -Z 1200 screenshots/*.png > /dev/null || true
+          fi
+          # Errors also go where they can be read without signing in.
+          grep -hE 'error:|failed' build.log test.log 2>/dev/null | sort -u | head -8 | while read -r l; do echo "::error::$l"; done
+
+      - name: Save to the branch
+        if: always()
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -f screenshots
+          [ "${{ job.status }}" = success ] && git add -f RocketRuckus.ipa
+          git diff --cached --quiet && exit 0
+          git commit -qm "Rocket Ruckus for iPhone: build from ${GITHUB_SHA::7} (${{ job.status }})"
+          git pull -q --rebase origin claude/rocket-ruckus
+          git push -q origin HEAD:claude/rocket-ruckus
