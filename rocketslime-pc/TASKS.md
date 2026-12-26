@@ -880,3 +880,20 @@ Everything below is done with real inputs from tools/real_bot.py `well_boss` (fr
 - [x] Phase `loon_home`: 166, chest, Flabbot (type 162) has to ride on the head into the portal. 53 slimes.
 - [x] Story at home -> king: seventh heart, flag 629 'Stage 6 Appears'.
 - Optional in stage 5: three more arenas behind crystal walls (158, 160, 162; exits 16 and 17 of 153), slime 73 behind the crystal wall at the foot (153, (384,3016)).
+
+### Flucifer's Necropolis (stage 6): trick doors, Slival 3, Lickety Spit
+- [x] Phases `trick_door_east`, `necropolis_west`, `necropolis_east`: both trick doors open (flags 431, 432, 435, 436), 59 slimes. Riddle pedestals: table 0x0212cac8 (room 170: 5, 47, 5; room 180: 47, 29, 1).
+- Currents (cells 0x60 left, 0x61 right, 0x62 down, 0x63 up) push 3 px a frame, taken at Rocket's own point; he swims 2.5 px. River 177 cannot be swum west: take the cart.
+- [x] Phase `slival3`: 170 exit 13 -> 186 -> well 11 -> 169 -> exit 12 -> ring 187. 550 HP against our 160. Way to win: open his bulkhead first, go home, fire; at 0 HP he stops shooting and only
+  comes for the engine, so meet him before its door each time (`_guard_engine`). Storm with escort (`_storm_route`): beat him on the way, then the engine. Main line: third try. Queen in the chest of 193 (flag 442).
+- [x] Boss 6 Lickety Spit (phase `spit`, 179; 4 of 5 runs, main line first try). Rules read from the code:
+  - 16 HP in slot 50 (+0xb8). The tongue (slot 16, type 91) lies out in state 2; every cactiball (type 46) that goes in with it costs 1 HP: stack three, throw them quickly from (128,128).
+  - Cactiball: state 0 (191 frames) harmless; state 13 (221 frames) = a jump to the place where Rocket stood at its take-off, then bounces with spikes. Landing place from speed +8/+c/+10, gravity 24 a frame.
+    State 9 = buried, comes out when Rocket is about 45 px away. From 8 HP on two fingers (slots 17, 18) come up in the dust rings (states 15-17).
+- [x] Phase `spit_home`: 184, Lord Roly, portal; Don Clawleone's scene; flag 630 'Stage 7 Appears', eighth heart.
+- [ ] Phase `well_slimes` (60, 69 in 180) is not reliable yet; other slimes still open there.
+
+### Flying Clawtress (stage 7)
+- [x] Phase `clawtress`: 194, up the anchor rope -> 195 Roboglop (rocket cart = flies slimes home) -> 196 Curator, machines. A shutter breaks with the last machine of its room: flags 461 (196), 462 (197), 463 (200).
+- [x] Phase `golem`: hover onto the empty golem in 197 = Rocket drives it (state 135; A out, B punch = 96 px, breaks crates; 3 HP). 198: the other golem (7 HP) winds up 96 frames (state 4), then punches along a line (5).
+- [x] Phase `machines`: 200, Clawrence, twenty machines -> 215 = ring of Arm Arnie (Argonaut, 600 HP). His battlefield is room 6, not 18 (`FIELD`); his decks are 166 / 167.
