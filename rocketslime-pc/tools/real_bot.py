@@ -2518,9 +2518,9 @@ def _dodge_stones(run, room, reach=66):
     return True
 
 
-def phase_tank_harass(run, limit=90000, up=32, down=31):
+def phase_tank_harass(run, limit=90000, up=32, down=31, hearts=0):
     """Tank battle against a tank with a crew of one or two (Slival loads everything himself): Rocket has himself shot over, goes to his gun deck and dashes at whoever works there, again and again. Nobody
-    loads, the own tank keeps its HP, and the own crew fires in peace, ~14 HP in 1,000 frames."""
+    loads, the own tank keeps its HP, and the own crew fires in peace, ~14 HP in 1,000 frames. With `hearts` left (half ones) he gives up; phase_tank_battle takes him home from there."""
     r = run.real
     u = r.emu.memory.unsigned
     K = pygame
@@ -2532,6 +2532,8 @@ def phase_tank_harass(run, limit=90000, up=32, down=31):
             t0 = r.f - f0 + 4000
             run.say("harass: own %d enemy %d, hearts %d, room %d, frame %d," % (u.read_short(TANK_HP), u.read_short(FOE_HP), _actor_pos(r, 0)[3], room, r.f - f0), "fired him off", shot)
         if st in (23, 26, 117) or sig not in ((118, 64), (48, 44), (128, 24)) and st != 157:
+            break
+        if hearts and _actor_pos(r, 0)[3] <= hearts:
             break
         if st not in (0, 2):
             r.frame(())
@@ -7191,8 +7193,9 @@ def _harvest(run, kinds, rounds=8, skip=()):
 
 
 def phase_arnie(run):
-    """215: Arm Arnie's Argonaut (600 HP; his rounds do 50-100 damage). Gooshido steals them, Rocket loads the strongest thing first; while the own tank has HP nobody can hurt its engine, afterwards the
-    gargoyles are pushed back."""
+    """215: Arm Arnie's Argonaut (600 HP; his rounds do 50-100 damage). Won only with own HP left: at 0 his three gargoyles, which nobody can kill, need ~1,100 frames to our engine and the way to his takes
+    2,000. So Rocket goes over at once and keeps his gun deck busy: a single salvo (310 of our 340 HP) gets through, afterwards Gooshido steals the big rounds and the own crew shoots him down. It is
+    Rocket's hearts that run out: about one try in six is won."""
     r = run.real
     K = pygame
     u = r.emu.memory.unsigned
@@ -7208,12 +7211,12 @@ def phase_arnie(run):
     start = os.path.join(run.out, "battle_start.dst")
     r.save(start)
     ok = False
-    for n, w in enumerate((1, 100, 60, 260, 30, 200, 330, 400, 460, 520, 600, 700)):
-        if n:
-            r.load(start)
+    for n, w in enumerate((250, 300, 370, 400, 500, 530, 560, 600, 30, 60, 350, 280, 220, 180, 120, 80, 640, 680, 720, 760)):
+        r.load(start)
+        r.frame(())
         for _ in range(w):
             r.frame(())
-        ok = phase_tank_battle(run, guard=True, gap=12, bombs=80, worth=3)
+        ok = phase_tank_harass(run, hearts=1, limit=40000)
         run.say("Arnie, try", n + 1, "tank", u.read_short(FOE_HP), "own", u.read_short(TANK_HP))
         ok = ok and phase_storm(run, escort=True)
         run.say("Arnie, try", n + 1, "won" if ok else "lost", "room", _room_id(r))

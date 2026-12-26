@@ -897,3 +897,9 @@ Everything below is done with real inputs from tools/real_bot.py `well_boss` (fr
 - [x] Phase `clawtress`: 194, up the anchor rope -> 195 Roboglop (rocket cart = flies slimes home) -> 196 Curator, machines. A shutter breaks with the last machine of its room: flags 461 (196), 462 (197), 463 (200).
 - [x] Phase `golem`: hover onto the empty golem in 197 = Rocket drives it (state 135; A out, B punch = 96 px, breaks crates; 3 HP). 198: the other golem (7 HP) winds up 96 frames (state 4), then punches along a line (5).
 - [x] Phase `machines`: 200, Clawrence, twenty machines -> 215 = ring of Arm Arnie (Argonaut, 600 HP). His battlefield is room 6, not 18 (`FIELD`); his decks are 166 / 167.
+
+### Stage 7, Arm Arnie and the way on (bot)
+- Ring 215 is won with real inputs (phase `arnie`): own HP must stay above 0. His three gargoyles cannot be killed and reach our engine ~1,100 frames after our HP is 0; the way to his engine takes ~2,000. So Rocket goes over at once and keeps his gun deck busy (`phase_tank_harass`). One salvo (310 HP) gets through, Gooshido steals the big rounds. About one try in six is won, the phase tries 20 start waits.
+- Tank before stage 7: Evolution Jump, Raging, Zingy HP (160 -> 340), Gooshido in the crew.
+- Golem fight (198): punch only while he walks or in his first frames of wind-up, then punch away from him; 7 of 8 start waits won.
+- Rooms ahead (doors): 215 -10-> 201 -10-> 202 -11-> 214 (ring) -10-> 203 -11-> 204 -10-> 216 (ring) -10-> 205 -11-> 213. Short cuts to 195 from 199, 203, 205.
