@@ -4,3 +4,4 @@ Payload/
 *.log
 xcuserdata/
 .DS_Store
+sim-id

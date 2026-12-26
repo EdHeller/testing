@@ -40,7 +40,7 @@ body { position: fixed; inset: 0; font: 14px/1.2 -apple-system, Roboto, system-u
 new MutationObserver(() => {
   for (const card of document.querySelectorAll('#app [role=button]')) {
     if (card.children.length < 2 || card.ariaLabel && !card.dataset.lines) continue;
-    const lines = [...card.children].map(c => c.textContent.trim()).filter(Boolean).join(', ');
+    const lines = card.innerText.trim().split(/\s*\n\s*/).join(', ');
     if (card.dataset.lines !== lines) card.ariaLabel = card.dataset.lines = lines;
   }
 }).observe(document.getElementById('app'), { childList: true, characterData: true, subtree: true });

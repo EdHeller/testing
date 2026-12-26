@@ -34,6 +34,15 @@ jobs:
             rocket-ruckus
             .github
 
+      - name: Start the simulator
+        run: |
+          id=$(xcrun simctl list devices available -j | python3 -c "
+          import json, sys
+          all = [d for r, l in sorted(json.load(sys.stdin)['devices'].items()) if 'iOS' in r for d in l if d['name'].startswith('iPhone')]
+          d = [d for d in all if d['name'].endswith(' Pro')][-1]; print(d['udid']); print(d['name'], file=sys.stderr)")
+          echo "$id" > sim-id
+          xcrun simctl boot "$id"
+
       - name: Replay every level's recorded win
         run: node test/engine.js
 
@@ -53,11 +62,7 @@ jobs:
         timeout-minutes: 20
         run: |
           set -o pipefail
-          id=$(xcrun simctl list devices available -j | python3 -c "
-          import json, sys
-          all = [d for r, l in sorted(json.load(sys.stdin)['devices'].items()) if 'iOS' in r for d in l if d['name'].startswith('iPhone')]
-          d = [d for d in all if d['name'].endswith(' Pro')][-1]; print(d['udid']); print(d['name'], file=sys.stderr)")
-          xcrun simctl boot "$id" || true
+          id=$(cat sim-id)
           xcrun simctl bootstatus "$id"
           xcodebuild -project RocketRuckus.xcodeproj -scheme RocketRuckus -destination "id=$id" -derivedDataPath build/sim \
             -resultBundlePath build/play.xcresult test 2>&1 | tee test.log | grep -E 'error:|Test Case|TEST|BUILD'
@@ -79,6 +84,7 @@ jobs:
             sips -Z 1200 screenshots/*.png > /dev/null || true
           fi
           # Errors also go where they can be read without signing in.
+          grep -hoE 'TIMING.*' test.log | while read -r l; do echo "::notice::$l"; done
           grep -hE 'error:|failed' build.log test.log 2>/dev/null | sort -u | grep -v "^Test Suite" | head -8 | while read -r l; do echo "::error::$l"; done
 
       - name: Save to the branch
