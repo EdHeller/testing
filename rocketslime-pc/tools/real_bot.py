@@ -5351,6 +5351,31 @@ def _stage6_hub(run):
     r = run.real
     if _room_id(r) == 170 and _floor(r)[3].get(0x10, ((), ()))[1] and 540 < r.pos()[0] < 740:
         return True
+    if _room_id(r) == 183 and _swim(run, (890, 380, 950, 440)):   # no carts here either: back to 182
+        _exit(run, 0x13, to=182, tries=3)
+    if _room_id(r) == 181:                                        # lost in the cellar: up the nearest rope
+        for _ in range(4):
+            floor = _floor(r)[2]
+            ropes = []
+            for g, _ in _floor(r)[3].values():                    # the rope hangs in the middle of the opening down to the first floor below it
+                a, b = min(a for a, _ in g) + 3, max(b for _, b in g)
+                low = [q for p, q in floor if p == a and b < q < b + 20]
+                if low:
+                    ropes.append((abs(a * 8 - r.pos()[0]) + abs(min(low) * 8 - r.pos()[1]), a * 8, min(low) * 8 + 29))
+            if ropes:
+                _steps(run, "g:%d,%d c:14" % min(ropes)[1:])
+            if _room_id(r) != 181:
+                break
+            _hold(r, set(), 60, lambda: False)
+    if _room_id(r) == 180:                                        # no carts in 180: through the cellar to its west end, then 170
+        for t in range(3):
+            if _exit(run, 0x10, to=170, tries=1):
+                break
+            here = [w[0] for w in _wells(r)]
+            if 0x14 in here:
+                _cellar_carry(run, 0x14, [(480, 450), (400, 400), (320, 390), (285, 440), (250, 452), (160, 445)], [])
+            elif 0x13 in here:
+                _cellar_carry(run, 0x13, [(310, 345), (285, 440), (160, 445)], [])
     if _room_id(r) not in (0, 6, 168):
         _get_home(run)
     if _room_id(r) in (0, 6):
@@ -5459,7 +5484,7 @@ def _swim_plan(sc, x, y, area, step=4):
 
     def move(x, y, a, b):
         for _ in range(step):
-            c = push.get(codes[(int(y + 5) >> 3) * W + (int(x) >> 3)])
+            c = push.get(codes[(int(y) >> 3) * W + (int(x) >> 3)])
             v = (2.0 if a and b else 2.5) if c else (1.2 if a and b else 1.5)
             dx, dy = a * v + (c[0] if c else 0), b * v + (c[1] if c else 0)
             if not solid(x + dx, y + dy):
@@ -5644,7 +5669,7 @@ def _rotate(run):
     return _kinds(run) == before[1:] + before[:1]
 
 
-def _collect(run, want, limit=40):
+def _collect(run, want, limit=40, area=(0, 0, 9999, 9999)):
     """Get the monsters `want` (actor types, lowest first) of this room onto Rocket's head: dash at whatever is missing, in any order (what a fight knocks off stays in the room), then sort with _rotate."""
     r = run.real
     here = _room_id(r)
@@ -5669,7 +5694,7 @@ def _collect(run, want, limit=40):
             continue
         floor = _floor(r)[2]
         x, y = r.pos()
-        near = [(abs(a[1] - x) + abs(a[2] - y), a[0]) for a in _actors(r) if a[0] and _type(r, a[0]) in missing and a[4] != 138 and u.read_byte(0x2143b20 + a[0] * 0x11c + 0x3e) == here
+        near = [(abs(a[1] - x) + abs(a[2] - y), a[0]) for a in _actors(r) if a[0] and _type(r, a[0]) in missing and a[4] not in (138, 141, 157) and area[0] <= a[1] <= area[2] and area[1] <= a[2] <= area[3] and u.read_byte(0x2143b20 + a[0] * 0x11c + 0x3e) == here
                 and any((int(a[1]) // 8 + i, int(a[2]) // 8 + j) in floor for i in (-2, -1, 0, 1, 2) for j in (-2, -1, 0, 1, 2))]
         hard = [(-_actor_pos(r, k)[3], d, k) for d, k in near]    # the strongest first, while there is nothing to lose
         if not near:
@@ -5754,6 +5779,118 @@ def phase_well_slimes(run):
     return len(_saved(run)) >= old + 2
 
 
+def _throw_down(run, stand, cart, near=(0, 0, 200, 9999)):
+    """Send every slime on his head home from `stand`: thrown down at the lower rail (a wall behind it, so none flies into the water). True when all of them are home."""
+    r = run.real
+    n, want = len(_saved(run)), len(_slimes_on(run))
+    for _ in range(8):
+        if len(_saved(run)) >= n + want:
+            break
+        for q in _lying(run, 3000):
+            if near[0] <= _actor_pos(r, q)[0] <= near[2] and near[1] <= _actor_pos(r, q)[1] <= near[3]:
+                _fetch(run, q, tries=2)
+        if not _slimes_on(run):
+            _hold(r, set(), 300, lambda: len(_saved(run)) >= n + want or bool(_lying(run, 3000)))
+            continue
+        _goto(run, *stand, patience=2)
+        _into_cart(run, pygame.K_DOWN, [cart])
+    _hold(r, set(), 500, lambda: len(_saved(run)) >= n + want)
+    return len(_saved(run)) >= n + want
+
+
+def _cannon_ride(run, slot=18):
+    """Room 174: the cannon rides round the loop on its cart. A hop into it at (168,274), and it shoots Rocket along the channel to the well."""
+    r = run.real
+    K = pygame
+    for _ in range(4):
+        _goto(run, 120, 240, patience=2)
+        _hold(r, set(), 1200, lambda: abs(_actor_pos(r, slot)[0] - 168) < 2 and 262 < _actor_pos(r, slot)[1] < 275 and _actor_pos(r, 0)[2] == 0)
+        _hold(r, {K.K_z, K.K_RIGHT}, 3, lambda: False)
+        _hold(r, {K.K_RIGHT}, 40, lambda: _actor_pos(r, 0)[2] in (145, 146))
+        if _actor_pos(r, 0)[2] in (145, 146):
+            _hold(r, set(), 700, lambda: _actor_pos(r, 0)[2] == 0 and r.pos()[0] > 700)
+            if r.pos()[0] > 700:
+                return True
+    return False
+
+
+def _room174(run):
+    """Upstream over the stepping stones to slime 62, up the right side, back over the upper channel, both slimes (62, 66) into the carts, with the cannon to the well."""
+    r = run.real
+    K = pygame
+
+    def over():
+        for t in range(6):
+            _steps(run, "g:80,440 g:250,440 g:270,372 g:297,372" if t == 0 else "g:270,372 g:297,372")
+            if _stones(run, [(352, 370), (424, 368), (488, 368), (520, 368)]):
+                _steps(run, "g:532,368")
+                if _stones(run, [(584, 368), (656, 376), (728, 352), (800, 375), (868, 370)]):
+                    return True
+            if r.pos()[0] > 850:
+                return True
+            if r.pos()[0] > 330:
+                _hold(r, {K.K_LEFT}, 200, lambda: r.pos()[0] < 300)
+        return False
+    if not over():
+        return False
+    _steps(run, "g:955,300 g:955,200")
+    for _ in range(5):                                            # the platypunk up there knocks the slime off his head: floor it first
+        if _type(r, 14) != 74 or _actor_pos(r, 14)[3] <= 0 or _actor_pos(r, 14)[0] < 860:
+            break
+        _dash_at(run, 14)
+        if _pile(run):
+            _steps(run, "g:955,240 h:D,3 b:D w:20")
+    _steps(run, "g:955,300 g:955,350")
+    if _actor_pos(r, 10)[2] != 4:
+        _free_slime(run, 10)
+    ok = False
+    for _ in range(5):
+        for q in _lying(run, 3000):
+            _fetch(run, q, tries=3)
+        if _steps(run, "g:955,300 g:955,200 g:930,140 g:890,136 g:870,136"):
+            ok = _stone_dashes(run, [(784, 128), (688, 114), (592, 140), (496, 114), (400, 140), (304, 130), (200, 130)], K.K_LEFT)
+        if ok:
+            break
+    run.say("174: across", ok, "pile", _pile(run), "hearts", _actor_pos(r, 0)[3])
+    if not ok:
+        return False
+    if _slimes_on(run):
+        _steps(run, "g:120,131 g:110,200")
+        _throw_down(run, (100, 282), 20)
+    _steps(run, "g:130,240")
+    if _free_slime(run, 11):
+        _throw_down(run, (100, 282), 20)
+    return _cannon_ride(run)
+
+
+def phase_necropolis_west(run):
+    """Stage 6, west half: slime 94 (172) -> coaster -> 173 -> 174 (slimes 62, 66, the cannon) -> well -> 175 (slime 52) -> 176 -> rope -> 178 -> 185 left -> up its well into the middle of 170, which
+    opens the left well cover for good (flag 431)."""
+    r = run.real
+    old = len(_saved(run))
+    for t in range(5):
+        if r.flag(431):
+            break
+        if not _stage6_hub(run):
+            _get_home(run)
+            continue
+        ok = _exit(run, 0x11, to=172)
+        if ok and _actor_pos(r, 13)[2] != 4:
+            ok = _free_slime(run, 13) and _coaster(run, False)
+        ok = _coaster(run, True) and _exit(run, 0x12, to=173) and _exit(run, 0x12, to=174) and _room174(run) and _well(run, 0x11)
+        run.say("west", t, ok, "room", _room_id(r), "slimes", len(_saved(run)), "hearts", _actor_pos(r, 0)[3])
+        if ok:
+            if _actor_pos(r, 10)[2] != 4 and _free_slime(run, 10):
+                _send(run)
+            ok = _exit(run, 0x10, to=176) and _steps(run, "g:232,160 c:14") and _room_id(r) == 178 and _exit(run, 0x10, to=185) and _well(run, 0x14)
+        run.say("west", t, ok, "room", _room_id(r), "slimes", len(_saved(run)), "hearts", _actor_pos(r, 0)[3], "cover", r.flag(431))
+        if not r.flag(431):
+            _get_home(run)
+    run.say("necropolis west: slimes", old, "->", len(_saved(run)))
+    run.checkpoint("necropolis_west")
+    return bool(r.flag(431))
+
+
 def phase_trick_door_east(run):
     """Stage 6, room 180: the pedestal (480,88) opens the door (flag 436) for a slime with imp (47), monster chest (29) and platypunk (1) on his head, lowest first - the cellar's three statues show one each
     in red, the game compares with the table at 0x0212cac8. The imp lives beside the third well, the chest where slime 69 sits, the platypunk before the door."""
@@ -5780,6 +5917,118 @@ def phase_trick_door_east(run):
             _get_home(run)
     run.checkpoint("trick_door_east")
     return bool(r.flag(436))
+
+
+def _bomb185(run, right):
+    """Room 185: a sleeping rockbomb (type 5) in either half, onto his head on top of what he carries."""
+    r = run.real
+    K = pygame
+    k = 29 if right else 28
+    for _ in range(5):
+        have = _kinds(run)
+        if _type(r, k) != 5 or _actor_pos(r, k)[2] == 138:
+            return _actor_pos(r, k)[2] == 138
+        x, y = _actor_pos(r, k)[:2]
+        _steps(run, "g:%d,%d" % (x + (-84 if right else 84), y))
+        _dash(r, K.K_RIGHT if right else K.K_LEFT, 24, 45)
+        if _kinds(run) == have + [5]:
+            return True
+    return False
+
+
+def _ride177(run):
+    """Room 177: the river pushes 3 px a frame to the right and he swims 2.5, so only a cart takes him to the west side; it stops at x 90 and asks 'Return to town?' - no."""
+    r = run.real
+    for t in range(10):
+        if _actor_pos(r, 0)[2] in (117, 30, 23, 26) or _room_id(r) != 177:
+            return False
+        if _actor_pos(r, 0)[2] != 141:
+            _goto(run, 690, 432, patience=2)
+            _board(run, (17, 18))
+        if _actor_pos(r, 0)[2] == 141:
+            _hold(r, set(), 900, lambda: r.pos()[0] < 92 or _actor_pos(r, 0)[2] != 141)
+            _off_cart(run)
+        if r.pos()[0] < 230 and _actor_pos(r, 0)[2] in (0, 2, 133):
+            _hold(r, set(), 200, lambda: _actor_pos(r, 0)[2] in (0, 2))
+            return True
+    return False
+
+
+def _riddle170(run):
+    """The pedestal (712,184) in the middle of room 170, which hangs together with 168: rockbomb, imp, rockbomb (types 5, 47, 5) on his head, the lowest first. The bombs lie below the two wells."""
+    r = run.real
+    middle = (530, 120, 745, 335)
+    for _ in range(14):                                    # both wells are open: bombs come back whenever none is carried
+        if r.flag(435) or _actor_pos(r, 0)[2] in (117, 30, 23, 26):
+            break
+        here, pile = _room_id(r), _kinds(run)
+        if pile == [5, 47, 5] and here == 170:
+            for y in (184, 188, 180, 192):
+                _steps(run, "g:640,250 g:680,205 g:712,%d" % y if y == 184 else "g:712,%d" % y)
+                _hold(r, set(), 200, lambda: r.flag(435))
+                if r.flag(435):
+                    break
+        elif pile == [5, 47] and here == 170:
+            _well(run, 0x14)
+        elif pile == [5, 47] and here == 185:
+            left = r.pos()[0] < 384
+            if not _bomb185(run, not left) and _kinds(run) == pile:
+                _well(run, 0x14 if left else 0x15)
+        elif here == 185:
+            if not pile:
+                _bomb185(run, r.pos()[0] > 384)
+            _well(run, 0x14 if r.pos()[0] < 384 else 0x15)
+        elif pile == [5]:
+            _collect(run, [5, 47], 6, middle)
+        elif pile:
+            _hold(r, {pygame.K_x}, 3, lambda: False)
+            _hold(r, set(), 45, lambda: False)
+        else:
+            _well(run, 0x15)
+        run.say("riddle 170:", _room_id(r), _kinds(run), "hearts", _actor_pos(r, 0)[3], r.flag(435))
+    return bool(r.flag(435))
+
+
+def phase_necropolis_east(run):
+    """Stage 6, east half, behind the door of 180 (flag 436): 182 (slime 74, carts) -> 183, swum with _swim (slime 77) -> well -> 177 (carts) -> 176 -> rope -> the walkway of 178 -> 185 right, a rockbomb,
+    up its well into the middle of 170 (flag 432). There the pedestal (712,184) wants rockbomb, imp, rockbomb (types 5, 47, 5): the imp of the square, the second bomb from below the left well."""
+    r = run.real
+    old = len(_saved(run))
+    for t in range(6):
+        if r.flag(435):
+            break
+        if r.flag(431) and r.flag(432):                           # both covers are open: from 168 straight into the middle
+            if _stage6_hub(run) and _steps(run, "g:640,300"):
+                _riddle170(run)
+            continue
+        if _room_id(r) != 180 or not (0x11 in _floor(r)[3] and _floor(r)[3][0x11][1]):
+            if not _stage6_hub(run) or not _exit(run, 0x12, to=180) or not _cellar_carry(run, 0x12, [(250, 450), (300, 390), (400, 400), (520, 445)], []) and _room_id(r) != 180:
+                _get_home(run)
+                continue
+        if _pile(run) and not _slimes_on(run):                    # the riddle's three are still on his head: no room for a slime
+            _throw_all(run, pygame.K_DOWN)
+        ok = _exit(run, 0x11, to=182)
+        if ok and _actor_pos(r, 10)[2] != 4 and _free_slime(run, 10):
+            _send(run)
+        ok = ok and _exit(run, 0x11, to=183) and _steps(run, "g:895,420")
+        if ok and _actor_pos(r, 11)[2] != 4 and _swim(run, (290, 400, 322, 440)):
+            _hold(r, set(), 60, lambda: False)
+            _free_slime(run, 11)
+        ok = ok and _swim(run, (484, 196, 506, 250)) and _well(run, 0x10)
+        run.say("east", t, ok, "room", _room_id(r), "slimes", len(_saved(run)), "hearts", _actor_pos(r, 0)[3])
+        if ok and (_slimes_on(run) or _lying(run, 300)):
+            _shove(run, (80,), 120, 3)
+            _throw_down(run, (672, 385), 17, (600, 200, 760, 999))
+        ok = ok and _ride177(run) and _exit(run, 0x10, to=176) and _steps(run, "g:296,165 c:14") and _room_id(r) == 178 and _exit(run, 0x12, to=185) and _bomb185(run, True) and _well(run, 0x15)
+        run.say("east", t, ok, "room", _room_id(r), "slimes", len(_saved(run)), "hearts", _actor_pos(r, 0)[3], "cover", r.flag(432), _kinds(run))
+        if ok:
+            _riddle170(run)
+        if not r.flag(435):
+            _stage6_hub(run)
+    _hold(r, set(), 500, lambda: False)
+    run.say("necropolis east: slimes", old, "->", len(_saved(run)), "door", r.flag(435))
+    run.checkpoint("necropolis_east")
+    return bool(r.flag(435))
 
 
 def phase_cap_bluff(run):
@@ -5858,7 +6107,7 @@ def phase_cap_mount2(run):
     return ok
 
 
-PHASES = [("boot", phase_boot), ("leaf", phase_leaf), ("garden_free", phase_garden_free), ("garden_town", phase_garden_town), ("town_to_forest", phase_town_to_forest), ("forest_play", phase_forest_play), ("forest_puzzles1", phase_forest_puzzles1), ("forest_puzzles2", phase_forest_puzzles2), ("forest_puzzles3", phase_forest_puzzles3), ("day2", phase_day2), ("trip2", phase_trip2), ("room4", phase_room4), ("back", phase_back), ("day3", phase_day3), ("trip3", phase_trip3), ("well_boss", phase_well_boss), ("boss_arena", phase_boss_arena), ("boss", phase_boss), ("rescue", phase_rescue), ("chase", phase_chase), ("chase_after", phase_chase_after), ("day4", phase_day4), ("to_tomb", phase_to_tomb), ("tomb", phase_tomb), ("tomb_cid", phase_tomb_cid), ("tank_start", phase_tank_start), ("tank_battle", phase_tank_battle), ("tank_won", phase_tank_won), ("day5", phase_day4), ("websy", phase_websy), ("websy_battle", phase_tank_battle), ("websy_storm", phase_storm), ("workshop", phase_workshop), ("tomb2", phase_tomb2), ("feathers", phase_feathers), ("tomb2_home", phase_tomb2_home), ("day6", phase_day4), ("tomb3", phase_tomb3), ("pickles", phase_pickles), ("tomb3_home", phase_tomb3_home), ("day7", phase_day4), ("tomb4", phase_tomb4), ("pyjamas", phase_pyjamas), ("slimechanic", phase_slimechanic), ("tomb5", phase_tomb5), ("duckles", phase_duckles), ("hooly", phase_hooly), ("mountain", phase_mountain), ("mountain2", phase_mountain2), ("scale", phase_scale), ("slival_ring", phase_slival_ring), ("slival", phase_slival), ("gate", phase_gate), ("fango", phase_fango), ("fango_tank", phase_fango_tank), ("web122", phase_web122), ("well", phase_well), ("statues", phase_statues), ("pot_belly", phase_pot_belly), ("krak_home", phase_krak_home), ("alchemy", phase_alchemy), ("tank_up", phase_tank_up), ("backwoods", phase_backwoods), ("wood1", phase_wood1), ("wood2", phase_wood2), ("wood3", phase_wood3), ("bo_ring", phase_bo_ring), ("slival2", phase_slival2), ("callmigh", phase_callmigh), ("bluff", phase_bluff), ("cap_bluff", phase_cap_bluff), ("cap_tomb", phase_cap_tomb), ("cap_tomb2", phase_cap_tomb2), ("cap_mount", phase_cap_mount), ("cap_mount2", phase_cap_mount2), ("cap_forest", phase_cap_forest), ("cap_forest2", phase_cap_forest2), ("cap_mount3", phase_cap_mount3), ("cap_mount4", phase_cap_mount4), ("cap_well", phase_cap_well), ("cap_wood", phase_cap_wood), ("cap_mount5", phase_cap_mount5), ("cap_tomb3", phase_cap_tomb3), ("goonins", phase_goonins), ("summit", phase_summit), ("top_ring", phase_top_ring), ("top_ring_raid", phase_top_ring_raid), ("long_rope", phase_long_rope), ("loon", phase_loon), ("loon_home", phase_loon_home), ("stage6", phase_stage6), ("trick_door_east", phase_trick_door_east), ("well_slimes", phase_well_slimes), ("coaster", phase_coaster)]
+PHASES = [("boot", phase_boot), ("leaf", phase_leaf), ("garden_free", phase_garden_free), ("garden_town", phase_garden_town), ("town_to_forest", phase_town_to_forest), ("forest_play", phase_forest_play), ("forest_puzzles1", phase_forest_puzzles1), ("forest_puzzles2", phase_forest_puzzles2), ("forest_puzzles3", phase_forest_puzzles3), ("day2", phase_day2), ("trip2", phase_trip2), ("room4", phase_room4), ("back", phase_back), ("day3", phase_day3), ("trip3", phase_trip3), ("well_boss", phase_well_boss), ("boss_arena", phase_boss_arena), ("boss", phase_boss), ("rescue", phase_rescue), ("chase", phase_chase), ("chase_after", phase_chase_after), ("day4", phase_day4), ("to_tomb", phase_to_tomb), ("tomb", phase_tomb), ("tomb_cid", phase_tomb_cid), ("tank_start", phase_tank_start), ("tank_battle", phase_tank_battle), ("tank_won", phase_tank_won), ("day5", phase_day4), ("websy", phase_websy), ("websy_battle", phase_tank_battle), ("websy_storm", phase_storm), ("workshop", phase_workshop), ("tomb2", phase_tomb2), ("feathers", phase_feathers), ("tomb2_home", phase_tomb2_home), ("day6", phase_day4), ("tomb3", phase_tomb3), ("pickles", phase_pickles), ("tomb3_home", phase_tomb3_home), ("day7", phase_day4), ("tomb4", phase_tomb4), ("pyjamas", phase_pyjamas), ("slimechanic", phase_slimechanic), ("tomb5", phase_tomb5), ("duckles", phase_duckles), ("hooly", phase_hooly), ("mountain", phase_mountain), ("mountain2", phase_mountain2), ("scale", phase_scale), ("slival_ring", phase_slival_ring), ("slival", phase_slival), ("gate", phase_gate), ("fango", phase_fango), ("fango_tank", phase_fango_tank), ("web122", phase_web122), ("well", phase_well), ("statues", phase_statues), ("pot_belly", phase_pot_belly), ("krak_home", phase_krak_home), ("alchemy", phase_alchemy), ("tank_up", phase_tank_up), ("backwoods", phase_backwoods), ("wood1", phase_wood1), ("wood2", phase_wood2), ("wood3", phase_wood3), ("bo_ring", phase_bo_ring), ("slival2", phase_slival2), ("callmigh", phase_callmigh), ("bluff", phase_bluff), ("cap_bluff", phase_cap_bluff), ("cap_tomb", phase_cap_tomb), ("cap_tomb2", phase_cap_tomb2), ("cap_mount", phase_cap_mount), ("cap_mount2", phase_cap_mount2), ("cap_forest", phase_cap_forest), ("cap_forest2", phase_cap_forest2), ("cap_mount3", phase_cap_mount3), ("cap_mount4", phase_cap_mount4), ("cap_well", phase_cap_well), ("cap_wood", phase_cap_wood), ("cap_mount5", phase_cap_mount5), ("cap_tomb3", phase_cap_tomb3), ("goonins", phase_goonins), ("summit", phase_summit), ("top_ring", phase_top_ring), ("top_ring_raid", phase_top_ring_raid), ("long_rope", phase_long_rope), ("loon", phase_loon), ("loon_home", phase_loon_home), ("stage6", phase_stage6), ("trick_door_east", phase_trick_door_east), ("well_slimes", phase_well_slimes), ("coaster", phase_coaster), ("necropolis_west", phase_necropolis_west), ("necropolis_east", phase_necropolis_east)]
 # measuring tools, no chapters: only by name (OUT NAME NAME), never part of a run over several phases
 TOOLS = [("forest_chain", phase_forest_chain), ("forest_nav", phase_forest_nav), ("explore", phase_explore), ("story_chain", phase_story_chain),
          ("trip3_end", phase_trip3_end), ("trip4", phase_trip4), ("day4_trip", phase_day4_trip), ("pass_days", phase_pass_days), ("return_home", phase_return_home), ("day2_trip", phase_day2_trip)]   # the last six: detours of single days, parts of other phases
