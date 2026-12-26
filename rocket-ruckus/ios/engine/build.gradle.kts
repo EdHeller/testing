@@ -76,6 +76,11 @@ val single by tasks.registering {
                             if (op in setOf(Opcodes.FADD, Opcodes.FSUB, Opcodes.FMUL, Opcodes.FDIV, Opcodes.FREM, Opcodes.I2F, Opcodes.L2F, Opcodes.D2F))
                                 visitMethodInsn(Opcodes.INVOKESTATIC, "io/rocketruckus/game/Single", "of", "(F)F", false)
                         }
+                        // Processors disagree about the last digit of these; see Exact.java.
+                        override fun visitMethodInsn(op: Int, owner: String, name: String, d: String, itf: Boolean) {
+                            val swap = owner in setOf("java/lang/Math", "java/lang/StrictMath") && name in setOf("sin", "cos", "atan2", "hypot")
+                            super.visitMethodInsn(op, if (swap) "io/rocketruckus/game/Exact" else owner, name, d, itf)
+                        }
                         // 0.1f must not turn into the 64-bit 0.1.
                         override fun visitLdcInsn(value: Any) {
                             if (value is Float) { super.visitLdcInsn(value.toDouble()); super.visitInsn(Opcodes.D2F) } else super.visitLdcInsn(value)

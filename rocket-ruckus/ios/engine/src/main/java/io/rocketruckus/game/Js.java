@@ -54,6 +54,10 @@ public final class Js {
     @JSBody(script = "return typeof document === 'undefined';")
     public static native boolean inWorker();
 
+    /** For test/engine.js. */
+    @JSBody(params = "text", script = "globalThis.replayResult = text;")
+    public static native void report(String text);
+
     /** Follows one finger: 0 down, 1 up, 2 move, 3 cancelled, as in Android's MotionEvent. */
     @JSBody(params = {"e", "f"}, script = """
         var my_finger = null;

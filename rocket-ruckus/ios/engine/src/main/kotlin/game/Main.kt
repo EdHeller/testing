@@ -8,10 +8,10 @@ fun main(args: Array<String>) = when {
 }
 
 private fun replay(wins: Array<String>) {
-    for (line in wins) {
+    val failed = wins.mapNotNull { line ->
         val level = Levels.stored[line.substringBefore('|').toInt()]
         val left = Scout.play(level, line.substringAfter('|').split(";").map(Shot::parse)).enemiesLeft
-        if (left > 0) println("FAILED ${level.name}: $left left")
+        if (left > 0) "${level.name}: $left left" else null
     }
-    println("replayed ${wins.size}")
+    Js.report("replayed ${wins.size}, failed ${failed.size}. ${failed.joinToString()}")
 }
