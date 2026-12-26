@@ -920,4 +920,11 @@ How a slime is given (read from the ROM's code and scripts):
 - Ice slopes (cells 0x52/0x66, room 130) turn him into a ball (state 64): constant speed, bounces off walls, a held key sets the direction, and only a ball gets up a slope (`_ball134`, slime 67).
 - Rooms 6, 10, 12, 14, 16 and others are decks of enemy tanks: the list FIELD/DECKS in real_bot.py tells the bot when it stands on a battlefield.
 - Phases: prize_pen (84, 88), prize_forest (55, 57), prize_statue (56), prize_tomb (51, 40), prize_tank (89), prize_bluff (73, 46, 75), prize_yard (53), prize_wires (59), prize_pinball (65), prize_wall (67, 34).
-- Still to do: 76 (18, 20), 154 (47), 180 (60, 69); arenas 162 (28), 188 (36), 189 (76), 190 (64), 191 (93); slime 35.
+- Every door of the game: table of pointers at ARM9 0x0212e694 (index room - 153, so room 0 is 153 words earlier); 8 bytes per exit code from 0x10 on: flag, room, x, y, shift, kind of arrival (19 = well or shell, 32 / 33 = falling in). Rooms that no scan had found: 76 (66, 72), 161 (153) -> 162, 190 and 191 (185).
+- 72: a heap of leaves (plane 1 0x41) in the lower left corner hides a well (0x13) to 76: slimes 18 and 20 and a cart line (`phase_prize_leaves`).
+- 153: an exit still shut has its code without the 0x10 bit (0x08 at the left edge = 0x18); the crystal in front (plane 1 0x6a) breaks only at a dash from right beside it (`phase_prize_crystal`, slime 28).
+- 185: the rubble (plane 1 0x54) in the outer walls breaks at the sleeping bombs' blast; shells of 170 lead into both halves (`phase_prize_garden`, slimes 64, 93).
+- Shell-shaped pads are wells that work both ways (153 bottom <-> top, 72 -> 64, 170 <-> 185).
+- Slime 35 is the first captive of the Tomb, still in his box in 89 (`phase_prize_first`). Smiley carts are type 35; type 4 on the same rail can be a cannon's wagon.
+- Storm of a tank: when raiders are at our engine already, they come first, whoever else is still on the lower deck.
+- Still to do: 180 (60), 185 (64, 93), arenas 188 (36) and 189 (76): won in side runs except 188 and 189.
