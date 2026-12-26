@@ -883,7 +883,7 @@ Everything below is done with real inputs from tools/real_bot.py `well_boss` (fr
 
 ### Last battle: Flucifer (phase `flucifer`): BEATEN with real inputs
 - Story reached the end: "The Dark One, Flucifer, was laid to rest" (room 194), results (70 slimes), then home in Rocket's room with control. Hooly: "It's not over yet ... still 30 slimes you haven't rescued": there is no staff roll before all 100 are home.
-- [ ] The remaining 30 slimes, then the celebration and (expected, not seen yet) the staff roll. After Flucifer the flags 681-697 are partly set (free play).
+- [x] The remaining 30 slimes, then the celebration and the staff roll. After Flucifer the flags 681-697 are partly set (free play).
 - [ ] Main line (`AI_don`, played in one go from the ambush on): try 1 brought his tank to 0, but Rocket's hearts were gone at the same moment. A try only counts with hearts left.
 - Won from a side state (start of the battle saved in an earlier line), not yet in one line with the chapters before it. Shoot-out: 1 of 3 start times (wait 70, 42,000 frames). Storm from the opened tank: 6 of 21 waits.
 - Own decks 127 (lower), 128 (guns), 126 (engine); his 160 / 161 / 159, field 20; own 1000 HP, his 1500. Only Slival is on board.
@@ -927,4 +927,7 @@ How a slime is given (read from the ROM's code and scripts):
 - Shell-shaped pads are wells that work both ways (153 bottom <-> top, 72 -> 64, 170 <-> 185).
 - Slime 35 is the first captive of the Tomb, still in his box in 89 (`phase_prize_first`). Smiley carts are type 35; type 4 on the same rail can be a cannon's wagon.
 - Storm of a tank: when raiders are at our engine already, they come first, whoever else is still on the lower deck.
-- Still to do: 180 (60), 185 (64, 93), arenas 188 (36) and 189 (76): won in side runs except 188 and 189.
+- **ALL 100 SLIMES HOME, REAL ENDING AND STAFF ROLL SEEN** (real inputs, one chain of saves from the end of the story with 70 slimes; tank battles are tried again from a save at their start). Last ones: 28 (162), 35, 64 (190), 93 (191), 36 (188, 4th try), 76 (189, 3rd try), 69, 60.
+- Phase `celebration`: with 100 slimes Bo and Hooly send Rocket to the king; B in front of the throne (49, (184,284)) -> thanks of the king and the princess -> staff roll (~17,000 frames) -> "that's all, slimes!" -> home, free play.
+- The optional tanks are won in about one try of three: `_arena` varies what is loaded (worth 3 / worth 6 / whole piles) and the moment of the storm.
+- Still to do: the last story battle in one line with the chapters before it; one run from power-on to the staff roll without a stop; self-check of the recompiled code in rooms 52-55, 126-128, 147, 152-156, 159-161, 163-205, 213-219; a run on a real Windows PC.

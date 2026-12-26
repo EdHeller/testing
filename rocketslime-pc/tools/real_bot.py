@@ -5813,6 +5813,38 @@ def phase_prize_first(run):
     return 35 in _saved(run)
 
 
+def phase_celebration(run):
+    """All 100 slimes are home: Bo and Hooly at the house door, up the street to the castle (room 1, hall 49), B in front of the king: 'Slimenia thanks you', then the staff roll, up to 'The End' or
+    whatever stands still longest. True when the credits ran."""
+    r = run.real
+    K = pygame
+    if len(_saved(run)) < 100:
+        run.say("celebration: only", len(_saved(run)), "slimes are home")
+        return False
+    if _room_id(r) == 6 and not _steps(run, "g:200,190 g:200,330 g:132,345 g:132,390 x:D w:60"):
+        return False
+    if _room_id(r) == 0:
+        _steps(run, "g:350,290 g:350,200 g:350,100 g:350,24 x:U")
+    if _room_id(r) == 1:
+        _exit(run, 0x11, to=49)
+    if _room_id(r) != 49 or not _steps(run, "g:184,312"):
+        return False
+    _hold(r, {K.K_UP}, 20, lambda: False)
+    _hold(r, {K.K_x}, 3, lambda: False)
+    _hold(r, set(), 60, lambda: False)
+    run.checkpoint("king_hundred")
+    f, away = r.f, 0
+    while r.f - f < 30000:                                        # in the credits Rocket's actor is parked outside the room
+        busy = _actor_pos(r, 0)[2] == 157
+        away = max(away, r.f - f) if r.pos()[0] < 0 else away
+        if not busy and r.f - f > 600:
+            break
+        r.frame({K.K_z} if busy and r.f % 50 < 3 else set())
+    run.say("celebration: credits", away > 0, "room", _room_id(r), r.pos(), r.f - f, "frames")
+    run.checkpoint("staff_roll")
+    return away > 0
+
+
 def phase_prize_garden(run):
     """Stage 6, slimes 64 and 93: the shells of 170 lead into the two gardens of 185, the rubble there hides the arenas 190 and 191."""
     r = run.real
@@ -9006,7 +9038,7 @@ def phase_cap_mount2(run):
 
 
 PHASES = [("boot", phase_boot), ("leaf", phase_leaf), ("garden_free", phase_garden_free), ("garden_town", phase_garden_town), ("town_to_forest", phase_town_to_forest), ("forest_play", phase_forest_play), ("forest_puzzles1", phase_forest_puzzles1), ("forest_puzzles2", phase_forest_puzzles2), ("forest_puzzles3", phase_forest_puzzles3), ("day2", phase_day2), ("trip2", phase_trip2), ("room4", phase_room4), ("back", phase_back), ("day3", phase_day3), ("trip3", phase_trip3), ("well_boss", phase_well_boss), ("boss_arena", phase_boss_arena), ("boss", phase_boss), ("rescue", phase_rescue), ("chase", phase_chase), ("chase_after", phase_chase_after), ("day4", phase_day4), ("to_tomb", phase_to_tomb), ("tomb", phase_tomb), ("tomb_cid", phase_tomb_cid), ("tank_start", phase_tank_start), ("tank_battle", phase_tank_battle), ("tank_won", phase_tank_won), ("day5", phase_day4), ("websy", phase_websy), ("websy_battle", phase_tank_battle), ("websy_storm", phase_storm), ("workshop", phase_workshop), ("tomb2", phase_tomb2), ("feathers", phase_feathers), ("tomb2_home", phase_tomb2_home), ("day6", phase_day4), ("tomb3", phase_tomb3), ("pickles", phase_pickles), ("tomb3_home", phase_tomb3_home), ("day7", phase_day4), ("tomb4", phase_tomb4), ("pyjamas", phase_pyjamas), ("slimechanic", phase_slimechanic), ("tomb5", phase_tomb5), ("duckles", phase_duckles), ("hooly", phase_hooly), ("mountain", phase_mountain), ("mountain2", phase_mountain2), ("scale", phase_scale), ("slival_ring", phase_slival_ring), ("slival", phase_slival), ("gate", phase_gate), ("fango", phase_fango), ("fango_tank", phase_fango_tank), ("web122", phase_web122), ("well", phase_well), ("statues", phase_statues), ("pot_belly", phase_pot_belly), ("krak_home", phase_krak_home), ("alchemy", phase_alchemy), ("tank_up", phase_tank_up), ("backwoods", phase_backwoods), ("wood1", phase_wood1), ("wood2", phase_wood2), ("wood3", phase_wood3), ("bo_ring", phase_bo_ring), ("slival2", phase_slival2), ("callmigh", phase_callmigh), ("bluff", phase_bluff), ("cap_bluff", phase_cap_bluff), ("cap_tomb", phase_cap_tomb), ("cap_tomb2", phase_cap_tomb2), ("cap_mount", phase_cap_mount), ("cap_mount2", phase_cap_mount2), ("cap_forest", phase_cap_forest), ("cap_forest2", phase_cap_forest2), ("cap_mount3", phase_cap_mount3), ("cap_mount4", phase_cap_mount4), ("cap_well", phase_cap_well), ("cap_wood", phase_cap_wood), ("cap_mount5", phase_cap_mount5), ("cap_tomb3", phase_cap_tomb3), ("goonins", phase_goonins), ("summit", phase_summit), ("top_ring", phase_top_ring), ("top_ring_raid", phase_top_ring_raid), ("long_rope", phase_long_rope), ("loon", phase_loon), ("loon_home", phase_loon_home), ("stage6", phase_stage6), ("trick_door_east", phase_trick_door_east), ("well_slimes", phase_well_slimes), ("coaster", phase_coaster), ("necropolis_west", phase_necropolis_west), ("necropolis_east", phase_necropolis_east), ("slival3", phase_slival3), ("spit", phase_spit), ("spit_home", phase_spit_home), ("tank_up2", phase_tank_up2), ("stage7", phase_stage7), ("clawtress", phase_clawtress), ("golem", phase_golem), ("machines", phase_machines), ("arnie", phase_arnie), ("killers", phase_killers), ("rusty", phase_rusty), ("halls", phase_halls), ("crates", phase_crates), ("kitty", phase_kitty), ("ambush", phase_ambush), ("slival4", phase_slival4), ("don", phase_don), ("flucifer", phase_flucifer),
-          ("prize_forest", phase_prize_forest), ("prize_statue", phase_prize_statue), ("prize_leaves", phase_prize_leaves), ("prize_crystal", phase_prize_crystal), ("prize_first", phase_prize_first), ("prize_garden", phase_prize_garden), ("prize_tanks6", phase_prize_tanks6), ("prize_bluff", phase_prize_bluff), ("prize_pen", phase_prize_pen), ("prize_tomb", phase_prize_tomb), ("prize_tank", phase_prize_tank), ("prize_yard", phase_prize_yard), ("prize_wires", phase_prize_wires), ("prize_pinball", phase_prize_pinball), ("prize_wall", phase_prize_wall)]
+          ("prize_forest", phase_prize_forest), ("prize_statue", phase_prize_statue), ("prize_leaves", phase_prize_leaves), ("prize_crystal", phase_prize_crystal), ("prize_first", phase_prize_first), ("prize_garden", phase_prize_garden), ("prize_tanks6", phase_prize_tanks6), ("celebration", phase_celebration), ("prize_bluff", phase_prize_bluff), ("prize_pen", phase_prize_pen), ("prize_tomb", phase_prize_tomb), ("prize_tank", phase_prize_tank), ("prize_yard", phase_prize_yard), ("prize_wires", phase_prize_wires), ("prize_pinball", phase_prize_pinball), ("prize_wall", phase_prize_wall)]
 # measuring tools, no chapters: only by name (OUT NAME NAME), never part of a run over several phases
 TOOLS = [("forest_chain", phase_forest_chain), ("forest_nav", phase_forest_nav), ("explore", phase_explore), ("story_chain", phase_story_chain),
          ("trip3_end", phase_trip3_end), ("trip4", phase_trip4), ("day4_trip", phase_day4_trip), ("pass_days", phase_pass_days), ("return_home", phase_return_home), ("day2_trip", phase_day2_trip)]   # the last six: detours of single days, parts of other phases
