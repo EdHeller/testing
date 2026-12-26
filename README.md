@@ -391,3 +391,35 @@ both programs on Windows, macOS and Linux runners and uploads the packages.
 
 The programs read every page file from the `site` folder next to them, so a new site needs no new program:
 `build/repackage_native.py <package.zip> <site folder> <output.zip>` replaces the `site` folder of a package.
+
+## Branches, and how to pull just one
+
+The branches hold separate projects. To download a single one, without the others:
+
+```bash
+git clone --single-branch --branch <branch> https://github.com/EdHeller/testing.git
+```
+
+Add `--depth 1` to skip the history, which makes the download much smaller. If you already have a clone:
+
+```bash
+git remote set-branches --add origin <branch>
+```
+
+```bash
+git fetch origin <branch>
+```
+
+```bash
+git switch <branch>
+```
+
+What each branch is (a best guess from its files and commits, 2026-12-26):
+
+| Branch | What it is |
+|---|---|
+| `claude/stoic-hamilton-0hgccp` | The default branch and the one you are reading: the C/C++ playground (clang and lld in the browser) and its native apps. |
+| `claude/rocket-ruckus` | Rocket Ruckus, a bazooka physics puzzle game for Android and iPhone, in `rocket-ruckus/` with a built APK and IPA. The rest is a slightly older copy of the playground (2.2.2). |
+| `rocketslime-progress` | Work in progress on a PC port of *Dragon Quest Heroes: Rocket Slime* (DS), in `rocketslime-pc/`: engine, recompiler and a bot that plays the whole game. Needs your own ROM. The rest is an older copy of the playground. |
+| `claude/coropata-port-backup` | Backup of a C/SDL3 port of the puzzle game *Coropata*, with a level editor, Android project and stage solutions. Only that project, no playground. Needs your own copy of the PC game. |
+| `build-out/sdl3-macos` | Not source: SDL3 for macOS (arm64 and x86-64) as built by a GitHub Actions run, probably so the playground can link Mac programs. Safe to ignore unless you work on that. |
