@@ -1,6 +1,6 @@
 # Metal Slug 3 (Xbox) for Android and Linux
 
-Unofficial builds, version 1.2. No disc image, graphics, sound or other data files are included: you need your own
+Unofficial builds, version 1.3. No disc image, graphics, sound or other data files are included: you need your own
 *Metal Slug 3 (USA, Japan)* Xbox disc image (.iso). The programs do contain the game's own code, translated automatically
 for these systems.
 
