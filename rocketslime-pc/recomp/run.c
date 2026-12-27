@@ -26,19 +26,23 @@ void run_cpu(CPU *c, int32_t n) {
     static int ready; if (!ready) { gen_init(tm, ti); ready = 1; }
 #endif
     c->budget += n;
+#ifdef HAVE_GEN
+    if (!c->is9 || !use_recomp)
+#endif
+    { interpret(c); return; }
+#ifdef HAVE_GEN
     while (c->budget > 0) {
         irq_check(c);
         if (c->halted) { c->budget = 0; return; }
-#ifdef HAVE_GEN
-        if (c->is9 && use_recomp && !(c->cpsr & 0x20)) {
+        if (!(c->cpsr & 0x20)) {
             uint32_t p = c->R[15], s = p - 0x02000000u < 0x400000u ? (p - 0x02000000u) >> 2 : p - 0x01FF8000u < 0x8000u ? 0x100000 + ((p - 0x01FF8000u) >> 2) : ~0u;
             rfn f = s == ~0u ? 0 : s < 0x100000 ? tm[s] : ti[s - 0x100000];
             if (f) { if (check_n && seen[s] < check_n) checked(c, f, s, p); else f(c); continue; }
         }
-#endif
-        if (c->is9) n_interp++;
+        n_interp++;
         step(c);
     }
+#endif
 }
 uint64_t nds_stat(int k) { uint64_t v = 0; if (k == 0) { v = n_interp; n_interp = 0; } else if (k == 1) v = n_checked; else if (k == 2) v = n_entries; else if (k == 3) v = n_bad; return v; }
 void nds_check(int n) { check_n = n; }

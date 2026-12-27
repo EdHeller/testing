@@ -4,6 +4,10 @@ A Python/pygame engine and ROM toolkit for *Dragon Quest Heroes: Rocket Slime* (
 **You must supply your own legally obtained ROM.** Nothing from the game is included; everything
 is decoded from your ROM at run time and cached under `.cache/` (which is git-ignored).
 
+## Just play: Android, Windows, Linux
+
+See `apps/README.md`: apps without any game data; you choose your own ROM.
+
 ## Setup
 ```bash
 pip install -r requirements.txt          # pygame, pillow, capstone

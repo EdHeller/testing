@@ -110,12 +110,25 @@ static void und(CPU *c, uint32_t w, uint32_t pc) { static int n; if (n++ < 20) f
 
 static uint32_t sat(CPU *c, int64_t v) { (void)c; return v > 0x7FFFFFFF ? 0x7FFFFFFFu : v < -0x80000000LL ? 0x80000000u : (uint32_t)v; }
 
-static void arm(CPU *c) {
+/* The two instruction sets are compiled once per CPU, so that "which CPU" costs nothing at run time. */
+#undef RD32
+#undef RD16
+#undef RD8
+#undef WR32
+#undef WR16
+#undef WR8
+#define RD32(a) (nine ? r32_9(a) : r32_7(a))
+#define RD16(a) (nine ? r16_9(a) : r16_7(a))
+#define RD8(a) (nine ? r8_9(a) : r8_7(a))
+#define WR32(a, v) do { if (nine) w32_9(a, v); else w32_7(a, v); } while (0)
+#define WR16(a, v) do { if (nine) w16_9(a, v); else w16_7(a, v); } while (0)
+#define WR8(a, v) do { if (nine) w8_9(a, v); else w8_7(a, v); } while (0)
+static inline __attribute__((always_inline)) void arm(CPU *c, const int nine) {
     uint32_t *R = c->R, pc = R[15], w = RD32(pc), cc = w >> 28;
     R[15] = pc + 4;
 #define G(n) ((n) == 15 ? pc + 8 : R[n])
     if (cc == 15) {
-        if ((w >> 25 & 7) == 5 && c->is9) { R[14] = pc + 4; bx_to(c, (pc + 8 + (uint32_t)((int32_t)(w << 8) >> 6) + (w >> 23 & 2)) | 1); return; }
+        if ((w >> 25 & 7) == 5 && nine) { R[14] = pc + 4; bx_to(c, (pc + 8 + (uint32_t)((int32_t)(w << 8) >> 6) + (w >> 23 & 2)) | 1); return; }
         return;
     }
     if (cc != 14 && !cond(c, cc)) return;
@@ -188,7 +201,7 @@ static void arm(CPU *c) {
         if (w >> 20 & 1) v = w >> 22 & 1 ? RD8(a) : ror32(RD32(a), (a & 3) * 8);
         else { uint32_t s = rd == 15 ? pc + 12 : R[rd]; if (w >> 22 & 1) WR8(a, s); else WR32(a, s); }
         if (wb) R[rn] = nb;
-        if (w >> 20 & 1) { if (rd == 15) { if (c->is9) bx_to(c, v); else R[15] = v & ~3u; } else R[rd] = v; }
+        if (w >> 20 & 1) { if (rd == 15) { if (nine) bx_to(c, v); else R[15] = v & ~3u; } else R[rd] = v; }
         return; }
     case 4: {
         uint32_t list = w & 0xFFFF, n = (uint32_t)__builtin_popcount(list), b = R[rn], up = w >> 23 & 1, pre = w >> 24 & 1, a = up ? b + (pre ? 4 : 0) : b - 4 * n + (pre ? 0 : 4), nb = up ? b + 4 * n : b - 4 * n, ld = w >> 20 & 1, s = w >> 22 & 1, npc = 0, i;
@@ -198,9 +211,9 @@ static void arm(CPU *c) {
             uint32_t tmp[16];
             for (i = 0; i < 16; i++) if (list >> i & 1) { tmp[i] = RD32(a); a += 4; }
             if (user && bk) { for (i = 0; i < 15; i++) if (list >> i & 1) R[i] = tmp[i]; set_mode(c, old); if (w >> 21 & 1) R[rn] = nb; return; }
-            if (w >> 21 & 1) { if (!(list >> rn & 1) || (c->is9 && ((list == (1u << rn)) || (list >> rn) != 1))) R[rn] = nb; if (list >> rn & 1 && !(c->is9 && (list == (1u << rn) || (list >> rn) != 1))) R[rn] = tmp[rn]; else if (list >> rn & 1) tmp[rn] = nb; }
+            if (w >> 21 & 1) { if (!(list >> rn & 1) || (nine && ((list == (1u << rn)) || (list >> rn) != 1))) R[rn] = nb; if (list >> rn & 1 && !(nine && (list == (1u << rn) || (list >> rn) != 1))) R[rn] = tmp[rn]; else if (list >> rn & 1) tmp[rn] = nb; }
             for (i = 0; i < 15; i++) if (list >> i & 1) R[i] = tmp[i];
-            if (list >> 15) { npc = tmp[15]; if (s) { uint32_t ps = c->spsr[bk]; set_cpsr(c, ps, ~0u); R[15] = npc & (ps & 0x20 ? ~1u : ~3u); } else if (c->is9) bx_to(c, npc); else R[15] = npc & ~3u; }
+            if (list >> 15) { npc = tmp[15]; if (s) { uint32_t ps = c->spsr[bk]; set_cpsr(c, ps, ~0u); R[15] = npc & (ps & 0x20 ? ~1u : ~3u); } else if (nine) bx_to(c, npc); else R[15] = npc & ~3u; }
             return;
         }
         for (i = 0; i < 16; i++) if (list >> i & 1) { uint32_t v = i == 15 ? pc + 12 : (i == rn && user && bk && rn != 13 && rn != 14) ? b : R[i]; WR32(a, v); a += 4; }
@@ -210,7 +223,7 @@ static void arm(CPU *c) {
     case 5: if (w >> 24 & 1) R[14] = pc + 4; R[15] = pc + 8 + (uint32_t)((int32_t)(w << 8) >> 6); return;
     case 7:
         if (w >> 24 & 1) { swi(c, w >> 16 & 255); return; }
-        if (w >> 4 & 1 && rs == 15 && c->is9) {
+        if (w >> 4 & 1 && rs == 15 && nine) {
             uint32_t op2 = w >> 5 & 7;
             if (w >> 20 & 1) { uint32_t v = rn == 0 ? (op2 == 1 ? 0x0F0D2112u : op2 == 2 ? 0x00140180u : 0x41059461u) : rn == 9 && rm == 1 ? (op2 ? 0x20u : 0x027E000Au) : c->cp15[rn]; if (rd != 15) R[rd] = v; }
             else { if (rn == 7 && ((rm == 0 && op2 == 4) || (rm == 8 && op2 == 2))) c->halted = 1; else if (rn != 7) c->cp15[rn] = R[rd]; }
@@ -222,7 +235,7 @@ static void arm(CPU *c) {
 #undef G
 }
 
-static void thumb(CPU *c) {
+static inline __attribute__((always_inline)) void thumb(CPU *c, const int nine) {
     uint32_t *R = c->R, pc = R[15], w = RD16(pc), d = w & 7, s = w >> 3 & 7, n3 = w >> 6 & 7, r, co = c->C, vo = c->V;
     R[15] = pc + 2;
 #define NZ(v) do { c->N = (v) >> 31; c->Z = !(v); } while (0)
@@ -253,7 +266,7 @@ static void thumb(CPU *c) {
     case 10: R[w >> 8 & 7] = (w >> 11 & 1 ? R[13] : ((pc + 4) & ~3u)) + (w & 255) * 4; return;
     case 11:
         if ((w & 0xFF00) == 0xB000) { uint32_t i = (w & 127) * 4; R[13] += w & 0x80 ? -i : i; return; }
-        if ((w & 0xF600) == 0xB400) { uint32_t l = w & 255, a, i; if (w >> 11 & 1) { a = R[13]; for (i = 0; i < 8; i++) if (l >> i & 1) { R[i] = RD32(a); a += 4; } if (w >> 8 & 1) { uint32_t t = RD32(a); a += 4; if (c->is9) bx_to(c, t); else R[15] = t & ~1u; } R[13] = a; }
+        if ((w & 0xF600) == 0xB400) { uint32_t l = w & 255, a, i; if (w >> 11 & 1) { a = R[13]; for (i = 0; i < 8; i++) if (l >> i & 1) { R[i] = RD32(a); a += 4; } if (w >> 8 & 1) { uint32_t t = RD32(a); a += 4; if (nine) bx_to(c, t); else R[15] = t & ~1u; } R[13] = a; }
             else { a = R[13] - 4 * (uint32_t)__builtin_popcount(w & 0x1FF); R[13] = a; for (i = 0; i < 8; i++) if (l >> i & 1) { WR32(a, R[i]); a += 4; } if (w >> 8 & 1) WR32(a, R[14]); } return; }
         und(c, w, pc); return;
     case 12: { uint32_t k = w >> 8 & 7, a = R[k], l = w & 255, i; if (w >> 11 & 1) { for (i = 0; i < 8; i++) if (l >> i & 1) { R[i] = RD32(a); a += 4; } if (!(l >> k & 1)) R[k] = a; } else { for (i = 0; i < 8; i++) if (l >> i & 1) { WR32(a, R[i]); a += 4; } R[k] = a; } return; }
@@ -262,8 +275,23 @@ static void thumb(CPU *c) {
     default: if (w >> 11 & 1) { uint32_t t = R[14] + (w & 0x7FF) * 2; R[14] = (pc + 2) | 1; R[15] = t & ~1u; } else R[14] = pc + 4 + (uint32_t)((int32_t)(w << 21) >> 9); return;
     }
 }
+#define LOOP(n, nine, bios) \
+static void arm_##n(CPU *c) { arm(c, nine); } \
+static void thumb_##n(CPU *c) { thumb(c, nine); } \
+static void run_##n(CPU *c) { \
+    while (c->budget > 0) { \
+        if (c->IE & c->IF) irq_check(c); \
+        if (c->halted) { c->budget = 0; return; } \
+        c->budget--; \
+        if (bios) { irq_ret(c); continue; } \
+        if (c->cpsr & 0x20) thumb_##n(c); else arm_##n(c); \
+    } \
+}
+LOOP(9, 1, c->R[15] >= 0xFFFF0000u)
+LOOP(7, 0, c->R[15] < 0x4000u)
+void interpret(CPU *c) { if (c->is9) run_9(c); else run_7(c); }          /* until the budget is used up */
 void step(CPU *c) {
     c->budget--;
     if (c->is9 ? c->R[15] >= 0xFFFF0000u : c->R[15] < 0x4000u) { irq_ret(c); return; }
-    if (c->cpsr & 0x20) thumb(c); else arm(c);
+    if (c->cpsr & 0x20) { if (c->is9) thumb_9(c); else thumb_7(c); } else if (c->is9) arm_9(c); else arm_7(c);
 }

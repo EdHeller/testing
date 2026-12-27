@@ -18,13 +18,14 @@ static void bg_text(Eng *E, uint32_t dc, int n, int y, uint16_t *out) {
     if (!(sz & 2)) vy &= 255;
     uint32_t row = sb + (vy >> 3 & 31) * 64 + (vy >> 8 ? (sz == 3 ? 0x1000 : 0x800) : 0);
     int ext = dc >> 30 & 1; uint8_t *xp = E->xp[n < 2 && c & 0x2000 ? n + 2 : n];
-    uint32_t last = ~0u, m = 0, ta = 0;
-    for (int x = 0; x < 256; x++) {
-        uint32_t px = (hx + (uint32_t)x) & 511, col = px >> 3 & 31, ma = row + col * 2 + (px >> 8 && sz & 1 ? 0x800 : 0);
-        if (ma != last) { last = ma; m = v16(E->pg, E->mask, ma); uint32_t ty = m & 0x800 ? 7 - (vy & 7) : vy & 7; ta = c & 0x80 ? cb + (m & 1023) * 64 + ty * 8 : cb + (m & 1023) * 32 + ty * 4; }
-        uint32_t tx = m & 0x400 ? 7 - (px & 7) : px & 7, i;
-        if (c & 0x80) { i = v8(E->pg, E->mask, ta + tx); if (i) out[x] = (uint16_t)(OP | (ext ? p16(xp, (m >> 12) * 256 + i) : p16(E->pal, i))); }
-        else { i = v8(E->pg, E->mask, ta + (tx >> 1)) >> (tx & 1 ? 4 : 0) & 15; if (i) out[x] = (uint16_t)(OP | p16(E->pal, (m >> 12) * 16 + i)); }
+    for (int x = -(int)(hx & 7); x < 256; x += 8) {                                      /* tile by tile; a tile's row never crosses a page */
+        uint32_t px = (hx + (uint32_t)x) & 511, m = v16(E->pg, E->mask, row + (px >> 3 & 31) * 2 + (px >> 8 && sz & 1 ? 0x800 : 0)), ty = m & 0x800 ? 7 - (vy & 7) : vy & 7, fl = m & 0x400 ? 7 : 0;
+        uint32_t ta = c & 0x80 ? cb + (m & 1023) * 64 + ty * 8 : cb + (m & 1023) * 32 + ty * 4; const uint8_t *q = E->pg[ta >> 14 & (uint32_t)E->mask]; if (!q) continue; q += ta & 0x3FFF;
+        int a = x < 0 ? -x : 0, b = x > 248 ? 256 - x : 8;
+        if (c & 0x80) { uint64_t w; memcpy(&w, q, 8); if (!w) continue; const uint8_t *pp = ext ? (xp ? xp + (m >> 12) * 512 : 0) : E->pal;
+            for (int k = a; k < b; k++) { uint32_t n8 = q[(uint32_t)k ^ fl]; if (n8) out[x + k] = (uint16_t)(OP | p16(pp, n8)); } }
+        else { uint32_t w = q[0] | q[1] << 8 | q[2] << 16 | (uint32_t)q[3] << 24; if (!w) continue; const uint8_t *pp = E->pal + (m >> 12) * 32;
+            for (int k = a; k < b; k++) { uint32_t n4 = w >> (((uint32_t)k ^ fl) * 4) & 15; if (n4) out[x + k] = (uint16_t)(OP | p16(pp, n4)); } }
     }
     if (c & 0x40) { uint32_t mh = REG16(0x4C) & 15; if (mh) for (int x = 0; x < 256; x++) out[x] = out[x - x % (int)(mh + 1)]; }
 }
@@ -57,6 +58,22 @@ static void objs(Eng *E, uint32_t dc, int y, Obj *ln) {
         if (a0 & 0x1000) { int mv = E->io[0x4D] >> 4; ry -= y % (mv + 1); if (ry < 0) ry = 0; }
         if (aff) { uint32_t q = (a1 >> 9 & 31) * 16; pa = (int16_t)p16(oam, q + 3); pb = (int16_t)p16(oam, q + 7); pc = (int16_t)p16(oam, q + 11); pd = (int16_t)p16(oam, q + 15); }
         uint32_t t = a2 & 1023, pr = a2 >> 10 & 3, pl = a2 >> 12, big = a0 >> 13 & 1;
+        if (!aff && mode != 3) {                                                         /* plain sprite: one row of tiles */
+            uint32_t sy = (uint32_t)(a1 & 0x2000 ? h - 1 - ry : ry), ty = sy >> 3, st = big ? 64 : 32, base = dc & 0x10 ? (t << (5 + (dc >> 20 & 3))) + ty * ((uint32_t)w >> 3) * st : (big ? (t & ~1u) : t) * 32 + ty * 1024; const uint8_t *pp = big ? (dc >> 31 ? (E->oxp ? E->oxp + pl * 512 : 0) : E->pal + 0x200) : E->pal + 0x200 + pl * 32;
+            for (int bx = 0; bx < w; bx += 8) {
+                if (ox + bx > 255 || ox + bx < -7) continue;
+                uint32_t tx = (uint32_t)(a1 & 0x1000 ? w - 8 - bx : bx) >> 3, ad = base + tx * st + (sy & 7) * (big ? 8 : 4), fl = a1 & 0x1000 ? 7 : 0; const uint8_t *q = E->opg[ad >> 14 & (uint32_t)E->omask]; if (q) q += ad & 0x3FFF;
+                for (int k = 0; k < 8; k++) {
+                    int x = ox + bx + k; if (x < 0 || x > 255) continue;
+                    uint32_t s = (uint32_t)k ^ fl, i = !q ? 0 : big ? q[s] : (uint32_t)q[s >> 1] >> (s & 1 ? 4 : 0) & 15; Obj *o = ln + x;
+                    if (mode == 2) { if (i) o->win = 1; continue; }
+                    if (!i) { if (o->c & OP && o->pr > pr) o->pr = (uint8_t)pr; continue; }
+                    if ((o->c & OP) && o->pr <= pr) continue;
+                    o->c = (uint16_t)(OP | p16(pp, i)); o->pr = (uint8_t)pr; o->mode = (uint8_t)mode; o->al = 0;
+                }
+            }
+            continue;
+        }
         for (int bx = 0; bx < bw; bx++) {
             int x = ox + bx, sx, sy; if (x < 0 || x > 255) continue;
             if (aff) { int cx = bx - bw / 2, cy = ry - bh / 2; sx = ((pa * cx + pb * cy) >> 8) + w / 2; sy = ((pc * cx + pd * cy) >> 8) + h / 2; if (sx < 0 || sy < 0 || sx >= w || sy >= h) continue; }
@@ -103,15 +120,26 @@ static void engine(int e, int y, uint32_t *dst) {
         uint32_t pr[4], wi = REG16(0x48), wo = REG16(0x4A), anyw = dc >> 13 & 7, bl = REG16(0x50), ev = REG16(0x52), ey = REG16(0x54) & 31, ea = ev & 31, eb = ev >> 8 & 31; if (ea > 16) ea = 16; if (eb > 16) eb = 16; if (ey > 16) ey = 16;
         for (int n = 0; n < 4; n++) pr[n] = REG16(8 + 2 * n) & 3;
         int wy[2]; for (int k = 0; k < 2; k++) { int y1 = E->io[0x45 + 2 * k], y2 = E->io[0x44 + 2 * k]; wy[k] = y1 <= y2 ? y >= y1 && y < y2 : y >= y1 || y < y2; }
-        uint32_t back = p16(E->pal, 0);
+        uint32_t back = p16(E->pal, 0), nl = 0, lay[4]; int plain = !anyw && !(bl >> 6 & 3);
+        for (uint32_t p = 0; p < 4; p++) for (uint32_t n = 0; n < 4; n++) if (pr[n] == p && dc >> (8 + n) & 1) lay[nl++] = n;       /* the layers in use, front to back */
+        for (int x = 0; plain && x < 256; x++) if (ob[x].c & OP && ob[x].mode) plain = 0;
+        if (plain) {                                                                     /* no windows, nothing blended: paint back to front */
+            for (int x = 0; x < 256; x++) out[x] = (uint16_t)(back & 0x7FFF);
+            for (uint32_t p = 4, l = nl; p-- > 0;) {
+                while (l && pr[lay[l - 1]] == p) { const uint16_t *b = bg[lay[--l]]; for (int x = 0; x < 256; x++) out[x] = b[x] & OP ? b[x] & 0x7FFF : out[x]; }
+                if (dc & 0x1000) for (int x = 0; x < 256; x++) if (ob[x].c & OP && ob[x].pr == p) out[x] = ob[x].c & 0x7FFF;
+            }
+        } else
         for (int x = 0; x < 256; x++) {
             uint32_t en = 63;
             if (anyw) { int hit = 0; en = wo & 63; for (int k = 0; k < 2 && !hit; k++) if (anyw >> k & 1 && wy[k]) { int x1 = E->io[0x41 + 2 * k], x2 = E->io[0x40 + 2 * k]; if (x1 <= x2 ? x >= x1 && x < x2 : x >= x1 || x < x2) { en = wi >> (8 * k) & 63; hit = 1; } } if (!hit && anyw & 4 && ob[x].win) en = wo >> 8 & 63; }
             uint32_t c[2] = {back, back}, id[2] = {5, 5}; int k = 0;
-            for (uint32_t p = 0; p < 4 && k < 2; p++) {
-                if (ob[x].c & OP && ob[x].pr == p && en & 16) { c[k] = ob[x].c; id[k++] = 4; }
-                for (uint32_t n = 0; n < 4 && k < 2; n++) if (pr[n] == p && bg[n][x] & OP && en >> n & 1) { c[k] = bg[n][x]; id[k++] = n; }
+            uint32_t op = ob[x].c & OP && en & 16 ? ob[x].pr : 9;
+            for (uint32_t l = 0; l < nl && k < 2; l++) {
+                uint32_t n = lay[l]; if (op <= pr[n]) { c[k] = ob[x].c; id[k++] = 4; op = 9; if (k == 2) break; }
+                if (bg[n][x] & OP && en >> n & 1) { c[k] = bg[n][x]; id[k++] = n; }
             }
+            if (k < 2 && op < 4) { c[k] = ob[x].c; id[k++] = 4; }
             uint32_t v = c[0] & 0x7FFF, fx = bl >> 6 & 3, t2 = bl >> (8 + id[1]) & 1;
             if (id[0] == 4 && ob[x].mode == 1 && t2) v = mix(v, c[1], ea, eb);
             else if (id[0] == 4 && ob[x].mode == 3 && t2) v = mix(v, c[1], ob[x].al, 16u - ob[x].al);
@@ -125,9 +153,9 @@ static void engine(int e, int y, uint32_t *dst) {
         if ((uint32_t)y < h && (g.vcnt[bk] & 0x87) == 0x80) { uint32_t o = (cc >> 18 & 3) * 0x8000 + (uint32_t)y * w * 2; for (uint32_t x = 0; x < w; x++) { uint16_t v = (uint16_t)(out[x] | OP); memcpy(g.vram + bk * 0x20000 + ((o + x * 2) & 0x1FFFF), &v, 2); } }
     }
     uint32_t mb = REG16(0x6C), mf = mb >> 14, mv = mb & 31; if (mv > 16) mv = 16;
-    for (int x = 0; x < 256; x++) { uint32_t r = out[x] & 31, gr = out[x] >> 5 & 31, b = out[x] >> 10 & 31; r = r << 3 | r >> 2; gr = gr << 3 | gr >> 2; b = b << 3 | b >> 2;
-        if (mf == 1) { r += (255 - r) * mv >> 4; gr += (255 - gr) * mv >> 4; b += (255 - b) * mv >> 4; } else if (mf == 2) { r -= r * mv >> 4; gr -= gr * mv >> 4; b -= b * mv >> 4; }
-        dst[x] = r << 16 | gr << 8 | b; }
+    static uint32_t tab[32], key = ~0u;
+    if (key != (mf << 8 | mv)) { key = mf << 8 | mv; for (uint32_t i = 0; i < 32; i++) { uint32_t v = i << 3 | i >> 2; if (mf == 1) v += (255 - v) * mv >> 4; else if (mf == 2) v -= v * mv >> 4; tab[i] = v; } }
+    for (int x = 0; x < 256; x++) dst[x] = tab[out[x] & 31] << 16 | tab[out[x] >> 5 & 31] << 8 | tab[out[x] >> 10 & 31];
 }
 void gpu_line(int y) { int sw = g.io9[0x305] >> 7; engine(0, y, fb[sw ? 0 : 1] + y * 256); engine(1, y, fb[sw ? 1 : 0] + y * 256); }
 void gpu_vblank(void) {

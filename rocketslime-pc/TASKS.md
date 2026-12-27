@@ -944,3 +944,11 @@ How a slime is given (read from the ROM's code and scripts):
 - `prize_cave`: slimes 86, 90, 91 in the cave 167 behind the crystal of 152.
 - [x] Self-check on that line: 300 frames of the recorded buttons from the start of every phase, and one save each of the rooms seen (rooms 49-217) with other buttons: 209 places, 548,589 runs of compiled functions compared with the interpreter, 0 differences.
 - [x] **Proof**: a fresh game from power-on got only the recorded buttons, no save states: 2,918,498 frames, all 136 marks (sha1 of the whole machine) the same, 0 differences, 100 slimes. The recording is in `docs/full_run/` (`line.mov`: buttons per frame; `progress.json`: phase names, frame numbers, checksums; no game data). Again, about 85 minutes: `RSPC_ROM=your.nds RSPC_BLIND=1 python tools/full_run.py replay docs/full_run/line.mov`.
+
+### Apps for Android, Windows and Linux (apps/)
+
+- [x] `apps/core/host.c` (ROM check, save file, quick states), `apps/desktop/main.c` (SDL2), `apps/android` (Java + JNI, no Gradle). Interpreter only: no translated code, no game data in any package.
+- [x] Engine faster: ARM/Thumb interpreters specialised per CPU, text layers per tile, sprites per row of tiles: 189-205 frames/s with picture on one PC core (before 100-117). Pictures, sound and machine state identical to the old engine; 5,904 pictures from 246 saves compared, 0 differences.
+- [x] Same buttons on x86-64, arm64 and arm32 (qemu): checksums over all pictures, sound and memory of 1,600 frames equal.
+- [x] Tried: Linux under Xvfb, Windows under Wine 9, Android 11 emulator (x86_64): choose ROM, title, buttons, menu, quick save/load, both orientations, resume after a kill, update over the old version.
+- [ ] Not tried on real devices: speed on phones, sound latency, controllers.

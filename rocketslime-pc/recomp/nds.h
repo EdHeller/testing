@@ -70,7 +70,7 @@ extern int no_picture; void gpu_line(int line); void gpu_vblank(void);
 uint32_t io9_r(uint32_t a, int sz); void io9_w(uint32_t a, uint32_t v, int sz);
 uint32_t io7_r(uint32_t a, int sz); void io7_w(uint32_t a, uint32_t v, int sz);
 uint8_t *slow9(uint32_t a, int wr); uint8_t *slow7(uint32_t a, int wr);
-void step(CPU *c);                                /* one instruction by the interpreter */
+void interpret(CPU *c); void step(CPU *c);                                /* one instruction by the interpreter */
 void set_cpsr(CPU *c, uint32_t v, uint32_t mask);
 void swi(CPU *c, uint32_t n);
 void run_cpu(CPU *c, int32_t n);
