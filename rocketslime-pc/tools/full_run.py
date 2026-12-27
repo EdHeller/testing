@@ -8,6 +8,7 @@ While playing, the buttons of every frame are recorded along the line that count
 import array, faulthandler, hashlib, json, os, signal, sys, time, traceback, zlib
 os.environ.setdefault("RSPC_BLIND", "1")
 import ctypes
+_root = os.path.dirname(os.path.dirname(os.path.abspath(__file__))); sys.path[:0] = [os.path.join(_root, "recomp", "shim"), os.path.join(_root, "tools"), _root]      # the port in place of the emulator
 import real_bot as R
 
 # slime phases: which slimes they bring home (numbers of the game's own list); a number alone = how many, where they are not known one by one
