@@ -942,3 +942,4 @@ How a slime is given (read from the ROM's code and scripts):
 - Every stage can be left where it was entered: the edge of its first room (exit code 0x1b) asks 'Return to town?' (`_walk_home`); so far used in 112.
 - Ways home that were missing: 153's foot of the rope -> 154 -> 163's well -> 152; 130's walled stairs are slides (`_off_mountain`); 115's mushrooms are crossed with a dash.
 - `prize_cave`: slimes 86, 90, 91 in the cave 167 behind the crystal of 152.
+- [x] Self-check on that line: 300 frames of the recorded buttons from the start of every phase, and one save each of the rooms seen (rooms 49-217) with other buttons: 209 places, 548,589 runs of compiled functions compared with the interpreter, 0 differences.

@@ -195,14 +195,15 @@ def play(out, seed):
         story(name)
     if not home() or not sweep(dict(LATE, **CAPS), 100):
         run.say("FULL RUN: not all slimes home:", sorted(set(range(100)) - set(R._saved(run)))); return False
-    home()
-    if once("celebration", 0):
-        said("celebration", "ok")
-        for _ in range(4000):                                     # that's all, slimes
-            r.frame(())
-        said("end", "ok"); g_line = m.line(); open(os.path.join(out, "line.mov"), "wb").write(zlib.compress(g_line.tobytes(), 9)); run.say("FULL RUN COMPLETE: line", len(g_line), "frames, played", m.played, "reloads", m.loads)
-        return True
-    return False
+    for n in range(8):
+        if n: back(len(P["done"]))
+        if home() and once("celebration", 37 * n): break
+    else: run.say("FULL RUN: no celebration"); return False
+    said("celebration", "ok")
+    for _ in range(4000):                                     # that's all, slimes
+        r.frame(())
+    said("end", "ok"); g_line = m.line(); open(os.path.join(out, "line.mov"), "wb").write(zlib.compress(g_line.tobytes(), 9)); run.say("FULL RUN COMPLETE: line", len(g_line), "frames, played", m.played, "reloads", m.loads)
+    return True
 
 
 def replay(fn, n=None):
