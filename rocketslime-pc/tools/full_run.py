@@ -13,7 +13,7 @@ import real_bot as R
 # slime phases: which slimes they bring home (numbers of the game's own list); a number alone = how many, where they are not known one by one
 CAPS = dict(cap_bluff=2, cap_tomb={25, 39, 23}, cap_tomb2=4, cap_mount=3, cap_mount2=3, cap_forest={54, 19, 21, 26}, cap_forest2={43, 44}, cap_mount3={71, 29}, cap_mount4={50}, cap_well={80, 45},
             cap_wood={49, 58}, cap_mount5={87}, cap_tomb3={48})
-LATE = dict(prize_first={35}, prize_wall={34, 67}, prize_yard={53}, prize_tank={89}, prize_tomb={51, 40}, prize_pen={84, 88}, prize_wires={59}, prize_pinball={65}, prize_bluff={73, 46, 75, 47},
+LATE = dict(prize_first={35}, prize_wall={34, 67}, prize_yard={53}, prize_tank={89}, prize_tomb={51, 40}, prize_pen={84, 88}, prize_wires={59}, prize_pinball={65}, prize_bluff={73, 46, 75, 47}, prize_cave={86, 90, 91},
             prize_forest={55, 57}, prize_statue={56}, prize_leaves={18, 20}, prize_crystal={28}, prize_garden={64, 93}, prize_tanks6={36, 76}, well_slimes={60, 69}, coaster={94})
 LONG = dict(flucifer=1500000, slival2=1500000, top_ring=1200000, slival3=1200000, slival4=1200000, prize_tanks6=900000)       # frames after which a phase counts as hung
 SKIP = {"top_ring_raid", "well_slimes", "celebration"} | set(CAPS) | {p for p in LATE if p.startswith("prize_")}
@@ -141,14 +141,17 @@ def play(out, seed):
             for name, want in table.items():
                 if len(R._saved(run)) >= enough and enough < 100 and lap:
                     return True
-                if not lacks(name, want):
+                missing = set(range(100)) - set(R._saved(run))
+                if not lacks(name, want) or enough == 100 and not isinstance(want, set) and not missing - set().union(*(w for w in table.values() if isinstance(w, set))):
                     continue
                 old = len(R._saved(run)); here = len(P["done"])
                 for t in range(3):
                     k = P["repeats"].get(name, 0); P["repeats"][name] = k + 1
                     if name != "cap_bluff" or lap or R._room_id(r) == 6:
-                        m.limit = m.played + 200000
-                        try: R._get_home(run)
+                        m.limit = m.played + 60000
+                        try:
+                            for _ in range(37 * t): r.frame(())
+                            R._get_home(run)
                         except Hung: run.say("full run: way home HUNG")
                     once(name, 37 * k % 601)
                     if len(R._saved(run)) > old:
@@ -162,9 +165,22 @@ def play(out, seed):
                 return True
         return False
 
-    def home():
-        m.limit = m.played + 200000
-        try: return R._get_home(run)
+    def home(tries=8):
+        for t in range(tries):
+            if t: back(len(P["done"]))
+            if way_home(37 * t): return True
+        return False
+
+    def way_home(wait):
+        m.limit = m.played + 60000; calm = 0
+        try:
+            for _ in range(wait): r.frame(())
+            for _ in range(20000):                                # the story may still be talking (after the last battle: results, the way home)
+                s = R._actor_pos(r, 0)[2]; calm = calm + 1 if s == 0 else 0
+                if calm > 200:
+                    break
+                r.frame({R.pygame.K_z} if s != 0 and r.f % 24 < 3 else set())
+            return R._get_home(run)
         except Hung: return False
         finally: m.limit = None
 

@@ -844,7 +844,7 @@ Everything below is done with real inputs from tools/real_bot.py `well_boss` (fr
 - Behind the spike door: 143 (leaves) -> last arena 149, Slival's tank, 300 HP (phases `bo_ring`, `slival2`).
 
 ### Bo's tank, Callmigh, and the way to 50 rescued slimes (real inputs)
-- [x] Slival's second tank (149) beaten and Callmigh reached. NOT reliable: about 1 of 12-15 battles won.
+- [x] Slival's second tank (149) beaten and Callmigh reached. (Was 1 of 12-15 battles; since the full run the battles are tried in several ways and at several start moments, see "The full run".)
 - The Goonin Spy Hole (palace gardens, room 1) opens at 50 rescued slimes. Count at 0x022143a9, list from 0x02214345. Captives are actors of type 9; spawn param +0xfa = which slime.
 - [x] 50 SLIMES ON THE MAIN LINE. Phases: `cap_bluff`, `cap_tomb`, `cap_tomb2`, `cap_tomb3`, `cap_mount` ... `cap_mount5`, `cap_forest`, `cap_forest2`, `cap_well`, `cap_wood`. Not every trip succeeds each time (`cap_forest2` failed in 78 in one of two runs of its last version); they can be repeated.
 - Riding home: a rolling cart runs Rocket over when he stands on the rail and takes him in when he hops just before (it hits from 33 px away, takes him in from 40). In the cart no A until everything stands still: that is the town question.
@@ -931,3 +931,14 @@ How a slime is given (read from the ROM's code and scripts):
 - Phase `celebration`: with 100 slimes Bo and Hooly send Rocket to the king; B in front of the throne (49, (184,284)) -> thanks of the king and the princess -> staff roll (~17,000 frames) -> "that's all, slimes!" -> home, free play.
 - The optional tanks are won in about one try of three: `_arena` varies what is loaded (worth 3 / worth 6 / whole piles) and the moment of the storm.
 - Still to do: the last story battle in one line with the chapters before it; one run from power-on to the staff roll without a stop; self-check of the recompiled code in rooms 52-55, 126-128, 147, 152-156, 159-161, 163-205, 213-219; a run on a real Windows PC.
+
+### The full run: one line of play from power-on to the end of the credits (tools/full_run.py)
+
+- `RSPC_BLIND=1 python tools/full_run.py play OUT [SEED]` plays all phases in order with real buttons, no memory pokes. A lost phase is played again from its start with another wait before it; after four losses it goes back 1 to 4 phases. Only the buttons of the winning way stay in the line (OUT/line.mov: 16 bits of buttons per frame, nothing else). The same command goes on after a stop.
+- `RSPC_BLIND=1 python tools/full_run.py replay OUT/line.mov` switches a fresh game on and presses only those buttons; after every phase the sha1 of the whole machine is compared with the recorded one.
+- `RSPC_BLIND=1`: the native game does not draw unless a picture is asked for (186 -> 568 frames/s, machine state identical in 42 of 42 comparisons).
+- [x] Complete line: 135 phases, 2,918,498 frames (about 13.5 h of game time), all 100 slimes, celebration and credits. The search for it: 4.8 million frames, 136 reloads. A second line (2,920,848 frames) shares its first 132 phases.
+- **Seeds of Life**: every chapter hides one (flags 18-24, red chest with a heart, actor type 37 param 7), one heart each: rooms 79 (slot 42), 92 (39), 130 (26), 139 (30), 155 (19), 178 (29), 200 (22). One dash opens the chest, the fruit lies where the chest stood (`_seed`). Phase `seeds` fetches 139 and 155 before stage 7, `machines` the one of 200. Arnie: about 0 of 40 battles won with 14 half hearts, 2 of 6 with 20 (both wins from the same start moment).
+- Every stage can be left where it was entered: the edge of its first room (exit code 0x1b) asks 'Return to town?' (`_walk_home`); so far used in 112.
+- Ways home that were missing: 153's foot of the rope -> 154 -> 163's well -> 152; 130's walled stairs are slides (`_off_mountain`); 115's mushrooms are crossed with a dash.
+- `prize_cave`: slimes 86, 90, 91 in the cave 167 behind the crystal of 152.

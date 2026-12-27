@@ -5446,6 +5446,57 @@ def _rocket_home(run):
     return False
 
 
+def _off_mountain(run):
+    """From 130 down to 113 and 112: the walled stairs are slides, so it goes by where he is, not by a fixed list."""
+    r = run.real
+    K = pygame
+    for i in range(40):
+        room, (x, y) = _room_id(r), r.pos()
+        if room == 113:
+            _exit(run, 0x10, to=112, tries=2)
+        elif room == 114:
+            _exit(run, 0x10, to=113, tries=2)
+        elif room == 131:
+            _exit(run, 0x12, to=130, tries=2)
+        elif room != 130:
+            break
+        elif x > 1080 and y > 600:
+            _exit(run, 0x12, to=113, tries=1)
+        elif x > 1100:                                            # the corner on top: let him slide
+            _steps(run, "g:%d,%d" % ((1190, 190), (1200, 215), (1180, 170), (1210, 200))[i % 4])
+            _hold(r, {K.K_DOWN, K.K_LEFT}, 200, lambda: r.pos()[0] < 900)
+        elif x > 660 and y < 480:
+            _hold(r, {K.K_DOWN, K.K_LEFT}, 90, lambda: r.pos()[0] < 640)
+        else:
+            if y > 690:                                           # in the dip: a run-up on one side, over to the other
+                _hold(r, {K.K_UP, K.K_LEFT}, 100, lambda: r.pos()[1] < 680)
+            else:
+                _steps(run, "g:%d,%d g:400,650 g:480,680" % ((640, 480), (560, 540), (380, 560))[i % 3])
+            _hold(r, {K.K_DOWN, K.K_RIGHT}, 150, lambda: r.pos()[0] > 760)
+            _hold(r, {K.K_UP, K.K_RIGHT}, 150, lambda: r.pos()[0] > 1120)
+        run.say("off the mountain", i, (room, round(x), round(y)), "->", _room_id(r), [round(v) for v in r.pos()])
+
+
+def _walk_home(run):
+    """Out by the way he came into the stage (exit code 0x1b, the edge of the first room): 'Return to town?' - yes."""
+    r = run.real
+    here, cells = _room_id(r), _floor(r)[3].get(0x1b, ((), ()))[1]
+    for c in sorted(cells, key=lambda c: abs(c[0] * 8 - r.pos()[0]) + abs(c[1] * 8 - r.pos()[1]))[::12][:4]:
+        _goto(run, c[0] * 8 + 4, c[1] * 8 + 4, patience=2)
+        for key in (pygame.K_LEFT, pygame.K_DOWN, pygame.K_RIGHT, pygame.K_UP):
+            if _actor_pos(r, 0)[2] in (0, 2) and _room_id(r) == here:
+                _hold(r, {key}, 40, lambda: _actor_pos(r, 0)[2] not in (0, 2))
+        for _ in range(9000):
+            if _room_id(r) == 6 and _actor_pos(r, 0)[2] == 0:
+                _hold(r, set(), 60, lambda: False)
+                run.checkpoint("home")
+                return True
+            if _room_id(r) == here and _actor_pos(r, 0)[2] in (0, 2):
+                break
+            r.frame({pygame.K_z} if r.f % 24 < 3 else set())
+    return False
+
+
 def _get_home(run):
     """Home from anywhere: on a cart, else (fainted) A until the bed; costs half the gold then."""
     r = run.real
@@ -5471,10 +5522,24 @@ def _get_home(run):
                     break
     if up() and _room_id(r) == 180 and _floor(r)[3].get(0x11, ((), ()))[1]:
         _exit(run, 0x11, to=182, tries=2)
+    for i in range(8):                                            # 115: off the left plateau, then through the mushrooms to the carts
+        if not up() or _room_id(r) != 115 or r.pos()[0] > (250 if r.pos()[1] < 470 else 350):
+            break
+        if r.pos()[1] < 470:
+            _steps(run, ("g:200,330 h:R,30", "g:225,350 d:R", "g:155,415 h:D,60 w:60", "g:155,400 d:D w:60")[i % 4])
+        elif r.pos()[0] > 240:                                    # half way through: on from where he stands
+            _dash(r, pygame.K_RIGHT)
+        else:
+            _steps(run, ("g:185,585 d:R", "g:185,560 d:R", "g:200,547 d:R", "g:185,600 d:R")[i % 4])
+        run.say("115 to the carts", i, [round(v) for v in r.pos()])
+    if up() and _room_id(r) in (130, 131, 113, 114):
+        _off_mountain(run)
+    if up() and _room_id(r) == 112 and _walk_home(run):
+        return True
     for _ in range(4):
         if _room_id(r) == 6 and _actor_pos(r, 0)[2] == 0:
             return True
-        if _actor_pos(r, 0)[2] not in (117, 30, 23, 26) and _actor_pos(r, 0)[3] > 0 and (_rocket_home(run) or _ride_home(run)):
+        if _actor_pos(r, 0)[2] not in (117, 30, 23, 26) and _actor_pos(r, 0)[3] > 0 and (_rocket_home(run) or _ride_home(run) or bool(_floor(r)[3].get(0x1b, ((), ()))[1]) and _walk_home(run)):
             return True
         for _ in range(6000):
             if _room_id(r) == 6 and _actor_pos(r, 0)[2] == 0:
@@ -5704,6 +5769,17 @@ def phase_prize_bluff(run):
                     _send(run)
                 run.checkpoint("prize_47")
     return len(_saved(run)) > old
+
+
+def phase_prize_cave(run):
+    """The little cave 167 behind the crystal at the foot of Callmigh Bluff (152): three chests, slimes 86, 90 and 91; home by 152's carts."""
+    for _ in range(3):
+        if {86, 90, 91} <= set(_saved(run)):
+            break
+        _trip(run, 5, "g:600,410 g:650,410 d:R w:30 e:11 s:10 s:11 s:12 e:10 cart home")
+        _get_home(run)
+    run.checkpoint("prize_cave")
+    return {86, 90, 91} <= set(_saved(run))
 
 
 def _level5(run):
@@ -6274,9 +6350,6 @@ def phase_prize_wall(run):
             run.checkpoint("prize_34")
         if _room_id(r) == 130:                                    # down the walled stairs, through 113's crystal, down to the carts
             _exit(run, 0x12, to=113) or _steps(run, "g:1196,880 h:D,90")
-        if _room_id(r) == 113:
-            _steps(run, "g:365,110 d:L w:30 g:270,110 g:115,130")
-            _steps(run, "g:200,310 g:285,380")
         _get_home(run)
     return 34 in _saved(run) and 67 in _saved(run)
 
@@ -6370,7 +6443,7 @@ def phase_cap_forest(run):
             continue
         _steps(run, "g:150,272 h:R,4 f:R w:200")
     run.say("line open", r.flag(271))
-    if _steps(run, "g:120,610 d:R"):
+    if not r.flag(276) and _steps(run, "g:120,610 d:R"):
         _ram(run, 17, pygame.K_RIGHT, lambda: r.flag(276))
         run.say("lower captive off his cart", r.flag(276))
         if r.pos()[0] > 400:                                      # the dash took him over the bridge: captive 43 lies here, round once more with him
@@ -6385,6 +6458,12 @@ def phase_cap_forest(run):
     run.say("upper captive's cart on the line", r.flag(486), _actor_pos(r, 18)[:3])
     if not _exit(run, 0x11, to=80):
         return len(_saved(run)) > old
+    return _forest_hall(run, old)
+
+
+def _forest_hall(run, old):
+    """From 80's upper door: down the left rope to the chest of slime 21, with him over into the hall 65 and out by its well."""
+    r = run.real
     _steps(run, "g:192,140 d:D h:D,20 g:72,262 h:D,160 w:30")
     _free_slime(run, 12)
     for _ in range(4):
@@ -6393,6 +6472,9 @@ def phase_cap_forest(run):
     for k in _lying(run):
         _fetch(run, k)
     _steps(run, "g:72,722 c:16 g:72,262 g:312,262 h:D,160 w:30")
+    if r.flag(273) and _room_id(r) == 80:                         # the riddle is solved already: just through the hall
+        _exit(run, 0x12, to=65)
+        story_control(run, "hall", limit=2000, skip=30, every=60)
     if _hall_riddle(run):
         _steps(run, "g:330,240 h:D,60 g:232,425 v:D w:20")
         _free_slime(run, 20)
@@ -9172,7 +9254,7 @@ def phase_cap_mount2(run):
 
 
 PHASES = [("boot", phase_boot), ("leaf", phase_leaf), ("garden_free", phase_garden_free), ("garden_town", phase_garden_town), ("town_to_forest", phase_town_to_forest), ("forest_play", phase_forest_play), ("forest_puzzles1", phase_forest_puzzles1), ("forest_puzzles2", phase_forest_puzzles2), ("forest_puzzles3", phase_forest_puzzles3), ("day2", phase_day2), ("trip2", phase_trip2), ("room4", phase_room4), ("back", phase_back), ("day3", phase_day3), ("trip3", phase_trip3), ("well_boss", phase_well_boss), ("boss_arena", phase_boss_arena), ("boss", phase_boss), ("rescue", phase_rescue), ("chase", phase_chase), ("chase_after", phase_chase_after), ("day4", phase_day4), ("to_tomb", phase_to_tomb), ("tomb", phase_tomb), ("tomb_cid", phase_tomb_cid), ("tank_start", phase_tank_start), ("tank_battle", phase_tank_battle), ("tank_won", phase_tank_won), ("day5", phase_day4), ("websy", phase_websy), ("websy_battle", phase_tank_battle), ("websy_storm", phase_storm), ("workshop", phase_workshop), ("tomb2", phase_tomb2), ("feathers", phase_feathers), ("tomb2_home", phase_tomb2_home), ("day6", phase_day4), ("tomb3", phase_tomb3), ("pickles", phase_pickles), ("tomb3_home", phase_tomb3_home), ("day7", phase_day4), ("tomb4", phase_tomb4), ("pyjamas", phase_pyjamas), ("slimechanic", phase_slimechanic), ("tomb5", phase_tomb5), ("duckles", phase_duckles), ("hooly", phase_hooly), ("mountain", phase_mountain), ("mountain2", phase_mountain2), ("scale", phase_scale), ("slival_ring", phase_slival_ring), ("slival", phase_slival), ("gate", phase_gate), ("fango", phase_fango), ("fango_tank", phase_fango_tank), ("web122", phase_web122), ("well", phase_well), ("statues", phase_statues), ("pot_belly", phase_pot_belly), ("krak_home", phase_krak_home), ("alchemy", phase_alchemy), ("tank_up", phase_tank_up), ("backwoods", phase_backwoods), ("wood1", phase_wood1), ("wood2", phase_wood2), ("wood3", phase_wood3), ("bo_ring", phase_bo_ring), ("slival2", phase_slival2), ("callmigh", phase_callmigh), ("bluff", phase_bluff), ("cap_bluff", phase_cap_bluff), ("cap_tomb", phase_cap_tomb), ("cap_tomb2", phase_cap_tomb2), ("cap_mount", phase_cap_mount), ("cap_mount2", phase_cap_mount2), ("cap_forest", phase_cap_forest), ("cap_forest2", phase_cap_forest2), ("cap_mount3", phase_cap_mount3), ("cap_mount4", phase_cap_mount4), ("cap_well", phase_cap_well), ("cap_wood", phase_cap_wood), ("cap_mount5", phase_cap_mount5), ("cap_tomb3", phase_cap_tomb3), ("goonins", phase_goonins), ("summit", phase_summit), ("top_ring", phase_top_ring), ("top_ring_raid", phase_top_ring_raid), ("long_rope", phase_long_rope), ("loon", phase_loon), ("loon_home", phase_loon_home), ("stage6", phase_stage6), ("trick_door_east", phase_trick_door_east), ("well_slimes", phase_well_slimes), ("coaster", phase_coaster), ("necropolis_west", phase_necropolis_west), ("necropolis_east", phase_necropolis_east), ("slival3", phase_slival3), ("spit", phase_spit), ("spit_home", phase_spit_home), ("tank_up2", phase_tank_up2), ("seeds", phase_seeds), ("stage7", phase_stage7), ("clawtress", phase_clawtress), ("golem", phase_golem), ("machines", phase_machines), ("arnie", phase_arnie), ("killers", phase_killers), ("rusty", phase_rusty), ("halls", phase_halls), ("crates", phase_crates), ("kitty", phase_kitty), ("ambush", phase_ambush), ("slival4", phase_slival4), ("don", phase_don), ("flucifer", phase_flucifer),
-          ("prize_forest", phase_prize_forest), ("prize_statue", phase_prize_statue), ("prize_leaves", phase_prize_leaves), ("prize_crystal", phase_prize_crystal), ("prize_first", phase_prize_first), ("prize_garden", phase_prize_garden), ("prize_tanks6", phase_prize_tanks6), ("celebration", phase_celebration), ("prize_bluff", phase_prize_bluff), ("prize_pen", phase_prize_pen), ("prize_tomb", phase_prize_tomb), ("prize_tank", phase_prize_tank), ("prize_yard", phase_prize_yard), ("prize_wires", phase_prize_wires), ("prize_pinball", phase_prize_pinball), ("prize_wall", phase_prize_wall)]
+          ("prize_forest", phase_prize_forest), ("prize_statue", phase_prize_statue), ("prize_leaves", phase_prize_leaves), ("prize_crystal", phase_prize_crystal), ("prize_first", phase_prize_first), ("prize_garden", phase_prize_garden), ("prize_tanks6", phase_prize_tanks6), ("celebration", phase_celebration), ("prize_bluff", phase_prize_bluff), ("prize_cave", phase_prize_cave), ("prize_pen", phase_prize_pen), ("prize_tomb", phase_prize_tomb), ("prize_tank", phase_prize_tank), ("prize_yard", phase_prize_yard), ("prize_wires", phase_prize_wires), ("prize_pinball", phase_prize_pinball), ("prize_wall", phase_prize_wall)]
 # measuring tools, no chapters: only by name (OUT NAME NAME), never part of a run over several phases
 TOOLS = [("forest_chain", phase_forest_chain), ("forest_nav", phase_forest_nav), ("explore", phase_explore), ("story_chain", phase_story_chain),
          ("trip3_end", phase_trip3_end), ("trip4", phase_trip4), ("day4_trip", phase_day4_trip), ("pass_days", phase_pass_days), ("return_home", phase_return_home), ("day2_trip", phase_day2_trip)]   # the last six: detours of single days, parts of other phases
